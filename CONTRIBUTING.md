@@ -45,6 +45,15 @@ git config core.hooksPath .githooks
 
 Checks prévus en Phase 1 (E0) : CI backend, CI dashboard, E2E Playwright, SAST et SCA complets, contrôle des licences, release multi-arch.
 
+### Revues IA et consommation de tokens
+
+Les agents IA consomment le quota de l'abonnement Claude du CEO. Pour le maîtriser :
+
+- Ils tournent **une fois** à l'ouverture de la PR (ou à sa sortie de brouillon), **pas à chaque push**.
+- Ouvrez la PR en **brouillon** tant qu'elle n'est pas prête : les brouillons ne sont pas revus.
+- Pour une nouvelle revue après des corrections, posez le label **`ai-review`** sur la PR. Il est retiré automatiquement à la fin.
+- Les agents tournent sur Sonnet, limités à 20 tours chacun. Suivi de la consommation : `/usage` dans Claude Code.
+
 ## Definition of Done
 
 Voir [docs/backlog.md](docs/backlog.md#definition-of-done-dod).
