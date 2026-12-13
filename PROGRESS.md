@@ -23,12 +23,13 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - hook local `pre-push` qui bloque `main` et `develop` ;
   - push direct testé et refusé (hook local et GitHub).
 - **CI de gouvernance et de sécurité** (dans la PR #1) : `branch-name`, `target-branch`, `pr-title`, `gitleaks`, `trivy`, tous au vert.
-- **Reprise de session** : `CLAUDE.md`, `PROGRESS.md`, commande `/end-of-day`.
+- **Reprise de session** : `CLAUDE.md`, `PROGRESS.md` et commande `/end-of-day`. La commande a été exécutée avec succès le 2026-12-13.
 
 ## Fonctionnalités en cours
 
 - **TS-001 — Pipeline de gouvernance et revue IA** : PR #1 `feature/TS-001_pipeline-gouvernance-et-revue-ia` → `develop`, **pas encore mergée**.
   - Fait : workflows `pr-governance`, `security`, `ai-review` (deux agents indépendants, revue à la demande via le label `ai-review`, Sonnet, 20 tours maximum, outils d'écriture et web interdits).
+  - État au dernier commit (`0d5c493`) : les 5 checks requis sont au vert ; `ai-code-review` et `ai-security-review` sont en échec (token).
   - Reste : faire fonctionner les agents IA (voir bug ci-dessous), vérifier leurs deux commentaires, puis merge par le CEO.
 
 ## Bugs connus
@@ -36,6 +37,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 - **BUG — Agents IA de revue en échec `401 OAuth access token is invalid`.**
   - Le secret `CLAUDE_CODE_OAUTH_TOKEN` a été défini deux fois et il est toujours refusé.
   - Hypothèses : token mal copié (retours à la ligne ou troncature), ou abonnement incompatible (Pro ou Max requis).
+  - Statut en fin de journée : test local du token **pas encore fait**.
   - Action CEO : tester le token en local avec `CLAUDE_CODE_OAUTH_TOKEN="…" claude -p "réponds juste: ok"`, puis le réenregistrer via le presse-papiers (`xclip -o -selection clipboard | tr -d ' \n\r' | gh secret set CLAUDE_CODE_OAUTH_TOKEN -R MikeCorpTrade/ai-company-os`).
 - *(attendu, sans action)* Dependabot `github-actions` échoue sur `develop` tant que la PR #1 (qui ajoute les workflows) n'est pas mergée.
 
