@@ -63,7 +63,7 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 
 ## E0 — Fondations & DevOps
 
-### TS-001 — Pipeline de gouvernance et revue IA des PR · M · M · ✅
+### TS-001 — Pipeline de gouvernance et revue IA des PR · M · M · 🟦
 Mettre en place `pr-governance.yml` (nom de branche, cible, titre Conventional Commit), `security.yml` (gitleaks, Trivy config) et `ai-review.yml` (deux jobs indépendants *review* et *security* via Claude Code Action, avec des prompts séparés).
 - **CA1** : une PR dont le nom de branche est invalide échoue au check `branch-name`.
 - **CA2** : une PR `feature/*` qui cible `main` échoue au check `target-branch`.

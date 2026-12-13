@@ -17,8 +17,14 @@
 - Toute nouvelle action GitHub doit être épinglée par SHA, puis ajoutée (avec ses sous-actions) à l'allowlist du repo.
 - `gh` est installé dans `~/.local/bin`.
 
+## Reprise de session (« on reprend »)
+
+Au début de chaque session, lire **[PROGRESS.md](PROGRESS.md)** en premier : objectif, ce qui est fait, ce qui est en cours, les bugs et la prochaine tâche. Ensuite, résumer au CEO l'état du projet et la prochaine tâche en 3 lignes, puis attendre sa confirmation avant d'agir.
+En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.md`, commit et push sur la branche de travail.
+
 ## À lire en premier
 
+0. [PROGRESS.md](PROGRESS.md) : état d'avancement
 1. [docs/backlog.md](docs/backlog.md) : EPICs, stories, DoR/DoD
 2. [docs/adr/](docs/adr/) : décisions d'architecture acceptées (ne pas les contredire sans nouvel ADR)
 3. [CONTRIBUTING.md](CONTRIBUTING.md) : workflow et checks
