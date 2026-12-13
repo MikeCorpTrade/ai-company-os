@@ -1,0 +1,91 @@
+# Stratégie de sécurité
+
+*Phase 0. Validée par le CEO le 2026-12-13.*
+
+## Modèle de menace (résumé)
+
+| Acteur ou vecteur | Exemple | Contre-mesure principale |
+|---|---|---|
+| Agent compromis par injection de prompt | Un document demande à l'agent d'exfiltrer des données ou de s'attribuer des droits | Capacités appliquées côté serveur ; aucun outil de gouvernance côté agent |
+| Agent en boucle | Délégations infinies, épuisement du quota | Limites dures (profondeur, appels, messages, durée) |
+| Attaquant réseau | Bruteforce, CSRF, XSS sur le dashboard | Aucune exposition en P1 ; sessions durcies, CSRF, CSP, rate limit |
+| Fuite de secrets | Clé API commitée | gitleaks, push protection GitHub, `.env` ignoré |
+| Chaîne d'approvisionnement | Dépendance malveillante | Lockfiles, Dependabot, pip-audit/npm audit, actions épinglées par SHA |
+| Approbation détournée | Une approbation réutilisée pour une autre action | Hash du payload, expiration, usage unique |
+
+## Contrôles
+
+### Authentification
+
+- Compte CEO unique au MVP, mot de passe en argon2id.
+- Sessions serveur en cookie `HttpOnly; Secure; SameSite=Strict`.
+- CSRF par double-submit.
+- TOTP optionnel en local, **obligatoire avant toute exposition réseau**.
+- Rate limit sur le login.
+
+### RBAC et isolation des Business Units
+
+- Toute requête passe par un `AccessContext(subject, bu_ids, capabilities)`.
+- Les repositories exigent ce contexte : on ne peut pas requêter sans scope.
+- Postgres RLS en défense en profondeur à partir de P3.
+
+### Agents ≠ utilisateurs
+
+- Un agent n'appelle jamais l'API HTTP. Il agit uniquement via le registre d'outils.
+- Chaque outil déclare sa capacité requise, son scope de BU et son niveau de risque.
+- Les outils de gouvernance (permissions, sécurité, budgets) **n'existent pas côté agent**. Le seul outil disponible est la demande d'approbation.
+- Un agent ne peut donc jamais modifier ses propres permissions, ni celles d'un autre.
+
+### Approbations
+
+1. Le payload de l'action est mis sous forme canonique (JSON trié, sans espaces).
+2. On calcule son SHA-256.
+3. L'approbation porte ce hash, une expiration et un statut à usage unique.
+4. À l'exécution, le payload est recalculé et comparé, puis l'approbation est consommée de manière atomique.
+
+Toute modification de l'action impose une nouvelle approbation. Voir [ADR-0006](../adr/0006-hash-bound-approvals.md).
+
+Actions qui exigent une approbation : paiements, dépenses, abonnements, publications publiques, emails externes, création de comptes, suppressions irréversibles, déploiements en production, changements de permissions ou de sécurité, engagements contractuels.
+
+### Injection de prompt
+
+- Le contenu externe (documents, web, emails) est encapsulé et étiqueté « donnée non fiable ».
+- Les décisions de politique ne dépendent jamais de la sortie du modèle.
+- La sortie d'un outil ne peut pas élever les privilèges.
+- Le réseau sortant du worker est limité à une allowlist.
+
+### Isolation de l'exécution
+
+- Pas d'accès shell, pas de socket Docker, pas d'accès au système de fichiers hôte.
+- L'exécution de code future (P4) se fera dans un conteneur éphémère, sans réseau, rootless, avec CPU, RAM et durée limités.
+
+### Secrets
+
+- `.env` reste hors git ; Docker secrets sur le VPS.
+- Clés des fournisseurs chiffrées en BDD, avec une clé maître stockée hors BDD.
+- Les clés payantes ne sont pas chargées tant que `paid_providers=false`.
+
+### Audit
+
+- Journal append-only, chaîné par hash.
+- On y trace toutes les mutations et toutes les décisions de politique (y compris les refus).
+
+### Sauvegardes
+
+- `pg_dump` quotidien, chiffré avec age, copié hors de la machine.
+- Restauration testée et documentée.
+
+### Réseau
+
+- En local, rien n'est exposé.
+- Sur VPS : seul le port 443 (Caddy) est ouvert, Postgres n'est pas exposé, SSH par clé uniquement, administration via WireGuard.
+
+### Dépôt et CI
+
+- Le repo est public : branches protégées, secret scanning et push protection.
+- Scanners SAST/SCA en CI et deux agents IA de revue indépendants (code et sécurité).
+- Voir [ADR-0013](../adr/0013-git-workflow-and-ci.md).
+
+## Gouvernance
+
+Seul le CEO a accès aux réglages de sécurité fondamentaux. Ces réglages ne sont pas modifiables via les outils des agents, et toute modification est auditée.

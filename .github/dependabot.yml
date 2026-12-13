@@ -1,0 +1,10 @@
+# Les écosystèmes pip, npm et docker seront ajoutés avec le code (TS-002 à TS-004).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    commit-message: { prefix: "ci" }
+    groups:
+      actions: { patterns: ["*"] }

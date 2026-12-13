@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Bloque tout push direct vers main ou develop (garde-fou local ; GitHub l'impose aussi).
+# Activation : git config core.hooksPath .githooks
+protected='^refs/heads/(main|develop)$'
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [[ "$remote_ref" =~ $protected ]]; then
+    echo "✋ Push direct vers ${remote_ref#refs/heads/} interdit. Passez par une branche feature/… et une PR." >&2
+    exit 1
+  fi
+done
+exit 0

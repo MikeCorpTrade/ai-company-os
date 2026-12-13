@@ -1,0 +1,30 @@
+name: User story
+description: Valeur visible pour le CEO
+title: "US-NNN — "
+labels: ["user-story"]
+body:
+  - type: input
+    id: epic
+    attributes: { label: EPIC, placeholder: "E2" }
+    validations: { required: true }
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      value: "En tant que …, je veux …, afin de …"
+    validations: { required: true }
+  - type: textarea
+    id: ac
+    attributes:
+      label: Critères d'acceptation
+      value: "- CA1 : étant donné …, quand …, alors …"
+    validations: { required: true }
+  - type: dropdown
+    id: priority
+    attributes: { label: Priorité, options: [Must, Should, Could, "Won't"] }
+  - type: dropdown
+    id: size
+    attributes: { label: Taille, options: [S, M, L] }
+  - type: textarea
+    id: security
+    attributes: { label: Impact sécurité / coûts }

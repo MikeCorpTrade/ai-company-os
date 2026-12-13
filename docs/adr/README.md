@@ -1,0 +1,19 @@
+# Architecture Decision Records
+
+Format MADR court. Un ADR n'est jamais modifié après son acceptation : on le remplace par un nouvel ADR (statut « Remplacé par ADR-NNNN »).
+
+| ADR | Décision | Statut |
+|---|---|---|
+| [0001](0001-monorepo-structure.md) | Monorepo, backend Python unique, client TS généré | Accepté |
+| [0002](0002-postgres-source-of-truth.md) | PostgreSQL source de vérité, BU HQ, scope obligatoire | Accepté |
+| [0003](0003-home-orchestration-engine.md) | Moteur d'orchestration maison | Accepté |
+| [0004](0004-postgres-job-queue.md) | File de jobs sur PostgreSQL (pas ARQ/Valkey) | Accepté |
+| [0005](0005-llm-provider-layer.md) | Couche fournisseurs LLM OpenAI-compatible | Accepté (fournisseur MVP ouvert) |
+| [0006](0006-hash-bound-approvals.md) | Approbations liées au hash | Accepté |
+| [0007](0007-backend-enforced-cost-guard.md) | Cost Guard côté backend | Accepté |
+| [0008](0008-capability-based-tools.md) | Outils à capacités, aucun accès hôte | Accepté |
+| [0009](0009-memory-fts-first.md) | Mémoire FTS d'abord | Accepté |
+| [0010](0010-deployment-local-first.md) | Local d'abord, Compose identique, multi-arch | Accepté |
+| [0011](0011-realtime-sse.md) | SSE + LISTEN/NOTIFY | Accepté |
+| [0012](0012-session-auth.md) | Sessions serveur | Accepté |
+| [0013](0013-git-workflow-and-ci.md) | Workflow Git, protection, CI/CD | Accepté |

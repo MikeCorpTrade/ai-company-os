@@ -1,0 +1,56 @@
+# Roadmap, MVP et risques
+
+*Phase 0. Chaque phase démarre uniquement sur feu vert explicite du CEO. Le détail des stories se trouve dans [backlog.md](backlog.md).*
+
+## 15. Découpage du MVP (Phase 1)
+
+| Lot | EPIC | Contenu | Critère de fin |
+|---|---|---|---|
+| 1.0 Socle | E0 | Docker Engine, Compose `core`, Postgres, backend (uv), Next.js, CI backend/dashboard/E2E | `docker compose up` → `/healthz` vert ; CI verte |
+| 1.1 Auth | E1 | Compte CEO (bootstrap CLI), sessions, CSRF, audit du login | Tests login, logout, expiration |
+| 1.2 Agents | E2 | CRUD, instructions versionnées, permissions modifiables par le CEO seulement, statuts réels | Un agent ne peut pas modifier ses permissions (test) |
+| 1.3 Tâches | E3 | Machine à états, sous-tâches, dépendances, livrable obligatoire, historique | Toutes les transitions testées |
+| 1.4 Worker | E4 | File `task_runs`, baux, heartbeat, reprise, idempotence | `kill -9` du worker → reprise sans doublon |
+| 1.5 LLM | E5 | `LLMProvider`, adaptateur OpenAI-compatible, routeur, quotas | Run réel ; `offline` réel si le fournisseur est indisponible |
+| 1.6 Runtime | E6 | Boucle de tool-calling bornée et outils MVP | Le COO décompose une demande et deux agents livrent |
+| 1.7 Approbations | E7 | `action_requests` hachées, Approval Center | Réutilisation et altération refusées |
+| 1.8 Dashboard | E8 | Overview, Agents, Tasks (liste et Kanban), Approvals, Audit, SSE | Aucun bouton inactif, aucune donnée fictive |
+| 1.9 Observabilité | E9 | Logs JSON, historique d'exécution, page santé | |
+
+Les pages Organization, Projects, BU, Memory, Finance et Analytics n'apparaissent pas au MVP : on évite les coquilles vides.
+
+## 16. Phases
+
+| Phase | Contenu | EPICs |
+|---|---|---|
+| P0 | Conception, ADR, backlog, gouvernance du repo | — |
+| P1 | MVP | E0 à E9 |
+| P2 | Hiérarchie, communication et délégation, mémoire (FTS), projets, notifications, fetch web filtré | E10 à E13 |
+| P3 | Business Units, isolation RLS, Business Launch, AI Hiring, agents partagés | E14 à E16 |
+| P4 | Planification, délégation intelligente, sandbox d'exécution, LangGraph optionnel | E17, E18 |
+| P5 | Finance, Cost Guard étendu, CFO en lecture seule, routage de modèles | E19, E20 |
+| P6 | Déploiement VPS, sauvegardes, monitoring, charge, résilience, Valkey si besoin | E21 |
+
+## 17. Risques et compromis
+
+| Risque | Impact | Mitigation |
+|---|---|---|
+| Disque de la VM (8,9 Go libres), pas de swap | Docker et modèles impossibles | Agrandir le disque, ajouter du swap |
+| LLM gratuits lents ou limités | Agents lents, quotas épuisés | Exécution asynchrone, quotas visibles, plusieurs fournisseurs |
+| Free tiers : usage des données, CGU changeantes | Fuite de données, coupure | Pas de données sensibles ; politique par fournisseur |
+| Oracle : récupération, capacité, frais PAYG | Perte du service | Local d'abord, sauvegardes hors Oracle, alertes à 0 € |
+| Petits modèles peu fiables en tool-calling | Tâches ratées | JSON strict validé, réessais bornés, livrable requis, revue |
+| File maison sur PG | Bugs de concurrence | Pattern standard, tests de crash, repli Procrastinate |
+| Boucles d'agents | Consommation de quota | Limites dures côté backend |
+| Injection de prompt | Action non voulue | Capacités côté serveur, approbations hachées |
+| Repo public | Exposition du code | Secrets hors repo, gitleaks, push protection ; licence « tous droits réservés » |
+| Agents IA de revue faillibles | Faux positifs ou négatifs | Commentaires seulement ; les scanners déterministes sont bloquants ; le CEO décide |
+| Périmètre énorme | Projet jamais livré | MVP strict, phases validées |
+
+## Décisions encore ouvertes
+
+| Décision | Moment | Story |
+|---|---|---|
+| Fournisseur LLM free tier du MVP (Groq, OpenRouter, Gemini) et/ou modèle Ollama local | Début de P1 | TS-030 |
+| Licence du repo public | Libre | — |
+| Hébergeur de production | P6 | TS-210 |
