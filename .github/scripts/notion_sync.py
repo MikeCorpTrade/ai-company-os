@@ -66,6 +66,27 @@ def search_pages(data_source_id: str, identifier: str) -> list[dict[str, Any]]:
         cursor = result.get("next_cursor")
     return pages
 
+def search_related_tasks(parent_page_id: str, relation_property: str) -> list[dict[str, Any]]:
+    """Find operational tasks through their explicit parent-story relation."""
+    pages: list[dict[str, Any]] = []
+    cursor = None
+    while True:
+        body: dict[str, Any] = {
+            "filter": {
+                "property": relation_property,
+                "relation": {"contains": parent_page_id},
+            },
+            "page_size": 100,
+        }
+        if cursor:
+            body["start_cursor"] = cursor
+        result = notion("POST", f"/data_sources/{DATA_SOURCES['TASK']}/query", body)
+        pages.extend(result.get("results", []))
+        if not result.get("has_more"):
+            break
+        cursor = result.get("next_cursor")
+    return pages
+
 
 def belongs_to_project(page: dict[str, Any]) -> bool:
     if not PROJECT_ID:
@@ -140,13 +161,36 @@ def main() -> int:
 
     print(f"PR #{pr.get('number')} -> develop; action={action}; merged={merged}; ids={identifiers}")
     changed = 0
+    relation_by_kind = {
+        "US": "Related User Story",
+        "TS": "Related Technical Story",
+        "BUG": "Related Bug",
+    }
     for identifier in identifiers:
-        for source_kind, source_id in DATA_SOURCES.items():
+        for source_kind, relation_property in relation_by_kind.items():
+            source_id = DATA_SOURCES[source_kind]
             if not source_id:
                 continue
             for page in search_pages(source_id, identifier):
+                if not belongs_to_project(page):
+                    continue
                 if sync_page(page, source_kind, action, merged, draft, pr_url, branch):
                     changed += 1
+                for task in search_related_tasks(page["id"], relation_property):
+                    if not belongs_to_project(task):
+                        continue
+                    task_properties = task.get("properties", {})
+                    properties: dict[str, Any] = {}
+                    if "Pull Request" in task_properties:
+                        properties["Pull Request"] = {"url": pr_url}
+                    if "Git Branch" in task_properties:
+                        properties["Git Branch"] = {
+                            "rich_text": [{"type": "text", "text": {"content": branch[:2000]}}]
+                        }
+                    if properties:
+                        notion("PATCH", f"/pages/{task['id']}", {"properties": properties})
+                        print(f"Updated child TASK page {task['id']} for {identifier}")
+                        changed += 1
 
     print(f"Notion sync complete: {changed} page(s) updated.")
     return 0
