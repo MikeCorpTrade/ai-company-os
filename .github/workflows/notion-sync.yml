@@ -1,0 +1,32 @@
+name: Notion backlog sync
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, closed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: notion-sync-\${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  sync-notion:
+    # Do not expose the Notion token to pull requests originating from forks.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Synchronise PR with Notion
+        env:
+          NOTION_API_KEY: \${{ secrets.NOTION_API_KEY }}
+          NOTION_VERSION: "2025-09-03"
+          NOTION_PROJECT_PAGE_ID: "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+          NOTION_USER_STORIES_DATA_SOURCE_ID: "43738647-d9d5-812b-bb59-000b3e722616"
+          NOTION_TECH_STORIES_DATA_SOURCE_ID: "43738647-d9d5-812e-804c-000b80793edc"
+          NOTION_BUGS_DATA_SOURCE_ID: "43738647-d9d5-817a-8534-000b19319f52"
+        run: python .github/scripts/notion_sync.py
