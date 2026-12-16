@@ -55,6 +55,7 @@ Les agents IA consomment le quota de l'abonnement Claude du CEO. Pour le maîtri
 - Ouvrez la PR en **brouillon** tant qu'elle n'est pas prête : les brouillons ne sont pas revus.
 - Pour une nouvelle revue après des corrections, posez le label **`ai-review`** sur la PR. Il est retiré automatiquement à la fin.
 - Les agents tournent sur Sonnet, limités à 20 tours chacun. Suivi de la consommation : `/usage` dans Claude Code.
+- Secret `CLAUDE_CODE_OAUTH_TOKEN` : token généré par `claude setup-token` (abonnement Pro ou Max), enregistré avec `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R MikeCorpTrade/ai-company-os` (coller la valeur à l'invite) ou via *Settings → Secrets and variables → Actions*. Si les agents échouent en quelques millisecondes avec `is_error: true` et un coût de 0 $, le token est refusé : en générer un nouveau.
 
 ## Definition of Done
 
