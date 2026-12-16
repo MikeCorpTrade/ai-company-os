@@ -1,0 +1,257 @@
+"""Tests for notion_sync.py. Standard library only; the Notion API is mocked.
+
+Run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
+Twin copy in the other repository: keep both byte-identical (see notion_sync.py).
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import urllib.error
+from contextlib import redirect_stdout
+from email.message import Message
+from typing import Any
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import notion_sync as ns  # noqa: E402
+
+PROJECT = "43738647d9d581dd9a5ecbdaafea4fda"
+OTHER_PROJECT = "11111111111111111111111111111111"
+TERMINAL = frozenset(s.casefold() for s in ns.DEFAULT_TERMINAL.split(","))
+ENV = {
+    "NOTION_API_KEY": "test-token",
+    "NOTION_PROJECT_PAGE_ID": "43738647-d9d5-81dd-9a5e-cbdaafea4fda",
+    "NOTION_USER_STORIES_DATA_SOURCE_ID": "ds-us",
+    "NOTION_TECH_STORIES_DATA_SOURCE_ID": "ds-ts",
+    "NOTION_BUGS_DATA_SOURCE_ID": "ds-bug",
+    "NOTION_TASKS_DATA_SOURCE_ID": "ds-task",
+}
+
+
+def page(page_id: str, title: str, status: str | None = "Not started", project: str = PROJECT) -> dict[str, Any]:
+    props: dict[str, Any] = {
+        "Name": {"type": "title", "title": [{"plain_text": title}]},
+        "Project": {"type": "relation", "relation": [{"id": project}]},
+        "Pull Request": {"type": "url", "url": None},
+        "Git Branch": {"type": "rich_text", "rich_text": []},
+    }
+    if status is not None:
+        props["Status"] = {"type": "status", "status": {"name": status}}
+    return {"id": page_id, "properties": props}
+
+
+def event(title: str = "feat: x (TS-001)", branch: str = "feature/TS-001_x", body: str = "",
+          base: str = "develop", draft: bool = False, merged: bool = False) -> dict[str, Any]:
+    return {
+        "pull_request": {
+            "number": 7,
+            "title": title,
+            "body": body,
+            "draft": draft,
+            "merged": merged,
+            "html_url": "https://github.com/o/r/pull/7",
+            "base": {"ref": base},
+            "head": {"ref": branch},
+        }
+    }
+
+
+class FakeResponse:
+    def __init__(self, payload: dict[str, Any]) -> None:
+        self._data = json.dumps(payload).encode("utf-8")
+
+    def __enter__(self) -> "FakeResponse":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self._data
+
+
+class FakeNotion:
+    """Answers queries from in-memory data sources and records PATCHes."""
+
+    def __init__(self, sources: dict[str, list[dict[str, Any]]], failures: list[Exception] | None = None) -> None:
+        self.sources = sources
+        self.failures = list(failures or [])
+        self.patches: list[tuple[str, dict[str, Any]]] = []
+        self.calls = 0
+
+    def __call__(self, request: Any, timeout: float) -> FakeResponse:
+        self.calls += 1
+        assert request.full_url.startswith(ns.API)
+        assert request.get_header("Authorization") == "Bearer test-token"
+        if self.failures:
+            raise self.failures.pop(0)
+        path = request.full_url[len(ns.API):]
+        body = json.loads(request.data.decode("utf-8")) if request.data else {}
+        if request.get_method() == "PATCH":
+            self.patches.append((path.rsplit("/", 1)[-1], body["properties"]))
+            return FakeResponse({})
+        source = path.split("/")[2]
+        flt = body["filter"]
+        rows = self.sources.get(source, [])
+        if "title" in flt:
+            prefix = flt["title"]["starts_with"]
+            rows = [r for r in rows if ns.page_title(r).startswith(prefix)]
+        else:
+            parent = flt["relation"]["contains"]
+            rows = [r for r in rows if parent in r.get("parents", [])]
+        return FakeResponse({"results": rows, "has_more": False, "next_cursor": None})
+
+
+def http_error(code: int, retry_after: str | None = None) -> urllib.error.HTTPError:
+    headers = Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    body = io.BytesIO(json.dumps({"code": "rate_limited", "message": "secret page text"}).encode())
+    return urllib.error.HTTPError(ns.API, code, "err", headers, body)
+
+
+def run_sync(fake: FakeNotion, evt: dict[str, Any], action: str = "opened") -> int:
+    config = ns.Config.from_env(ENV)
+    client = ns.NotionClient(config, transport=fake, sleep=lambda _s: None)
+    with redirect_stdout(io.StringIO()):
+        return ns.sync(evt, action, config, client)
+
+
+class ExtractIdsTest(unittest.TestCase):
+    def test_title_branch_and_notion_lines(self) -> None:
+        ids = ns.extract_ids("feat: login (US-001)", "feature/TS-005_ci-backend",
+                             "Intro mentions BUG-009 in passing\nNotion: BUG-003, us-002\n- **Notion:** TS-010")
+        self.assertEqual(ids, ["BUG-003", "TS-005", "TS-010", "US-001", "US-002"])
+
+    def test_free_text_and_loose_patterns_are_ignored(self) -> None:
+        self.assertEqual(ns.extract_ids("fix: B18 crash (T6.8)", "fix/b18-crash", "follow-up of TS-001"), [])
+
+    def test_boundaries(self) -> None:
+        self.assertEqual(ns.extract_ids("XTS-001 TS-0012", "", ""), [])
+        self.assertEqual(ns.extract_ids("", "chore/TS-001_notion", ""), ["TS-001"])
+
+
+class TitleMatchTest(unittest.TestCase):
+    def test_exact_prefix_only(self) -> None:
+        self.assertTrue(ns.title_matches("TS-001 — Pipeline", "TS-001"))
+        self.assertTrue(ns.title_matches("TS-001", "TS-001"))
+        self.assertTrue(ns.title_matches("ts-001: x", "TS-001"))
+        self.assertFalse(ns.title_matches("TS-0012 other", "TS-001"))
+        self.assertFalse(ns.title_matches("TS-001a", "TS-001"))
+        self.assertFalse(ns.title_matches("Story TS-001", "TS-001"))
+
+
+class NextStatusTest(unittest.TestCase):
+    def check(self, current: str, action: str, *, kind: str = "TS", merged: bool = False,
+              draft: bool = False) -> str | None:
+        return ns.next_status(kind, action, merged, draft, current, TERMINAL)
+
+    def test_forward_moves(self) -> None:
+        self.assertEqual(self.check("Not started", "opened"), "In Review")
+        self.assertEqual(self.check("Not started", "opened", draft=True), "In Progress")
+        self.assertEqual(self.check("In Progress", "ready_for_review"), "In Review")
+        self.assertEqual(self.check("Blocked", "synchronize"), "In Review")
+        self.assertEqual(self.check("In Progress", "closed", merged=True), "In Review")
+
+    def test_never_moves_backwards_on_ordinary_events(self) -> None:
+        self.assertIsNone(self.check("In Review", "synchronize", draft=True))
+        self.assertIsNone(self.check("In Review", "closed", merged=True))
+
+    def test_terminal_statuses_are_never_touched(self) -> None:
+        for current in ("Done", "done", "Cancelled", "Won't Do"):
+            for action, merged in (("opened", False), ("closed", False), ("closed", True),
+                                   ("converted_to_draft", False)):
+                self.assertIsNone(self.check(current, action, merged=merged), (current, action))
+
+    def test_explicit_rollbacks(self) -> None:
+        self.assertEqual(self.check("In Review", "converted_to_draft"), "In Progress")
+        self.assertEqual(self.check("In Review", "closed"), "In Progress")
+        self.assertEqual(self.check("In Review", "closed", kind="BUG"), "Open")
+        self.assertIsNone(self.check("Not started", "closed"))
+        self.assertIsNone(self.check("In Progress", "closed"))
+
+
+class SyncTest(unittest.TestCase):
+    def test_updates_matching_page_and_links_child_tasks(self) -> None:
+        story = page("p1", "TS-001 — Pipeline")
+        task = page("t1", "Write workflow", status="In Progress")
+        task["parents"] = ["p1"]
+        fake = FakeNotion({"ds-ts": [story, page("p2", "TS-0012 Other")], "ds-task": [task]})
+        self.assertEqual(run_sync(fake, event()), 2)
+        updates = dict(fake.patches)
+        self.assertEqual(set(updates), {"p1", "t1"})
+        self.assertEqual(updates["p1"]["Status"], {"status": {"name": "In Review"}})
+        self.assertEqual(updates["p1"]["Pull Request"], {"url": "https://github.com/o/r/pull/7"})
+        self.assertNotIn("Status", updates["t1"])  # child task status stays manual
+        self.assertEqual(updates["t1"]["Git Branch"]["rich_text"][0]["text"]["content"], "feature/TS-001_x")
+
+    def test_other_project_is_ignored(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x", project=OTHER_PROJECT)]})
+        self.assertEqual(run_sync(fake, event()), 0)
+        self.assertEqual(fake.patches, [])
+
+    def test_done_story_keeps_status_but_gets_link(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x", status="Done")]})
+        run_sync(fake, event(), action="synchronize")
+        (_, props), = fake.patches
+        self.assertNotIn("Status", props)
+        self.assertIn("Pull Request", props)
+
+    def test_pr_to_main_or_without_id_does_nothing(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x")]})
+        self.assertEqual(run_sync(fake, event(base="main")), 0)
+        self.assertEqual(run_sync(fake, event(title="chore: x", branch="chore/x")), 0)
+        self.assertEqual(fake.calls, 0)
+
+    def test_retries_rate_limit_then_succeeds(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x")]}, failures=[http_error(429, "1"), http_error(503)])
+        self.assertEqual(run_sync(fake, event()), 1)
+
+    def test_persistent_outage_raises_unavailable_without_body(self) -> None:
+        fake = FakeNotion({}, failures=[http_error(503)] * ns.MAX_ATTEMPTS)
+        with self.assertRaises(ns.NotionUnavailable) as caught:
+            run_sync(fake, event())
+        self.assertNotIn("secret page text", str(caught.exception))
+        self.assertEqual(fake.calls, ns.MAX_ATTEMPTS)
+
+    def test_auth_error_is_not_retried(self) -> None:
+        fake = FakeNotion({}, failures=[http_error(401)])
+        with self.assertRaises(ns.NotionUnavailable):
+            run_sync(fake, event())
+        self.assertEqual(fake.calls, 1)
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, env: dict[str, str], evt: dict[str, Any], client: ns.NotionClient | None = None) -> tuple[int, str]:
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump(evt, handle)
+        try:
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = ns.main({**env, "GITHUB_EVENT_PATH": handle.name, "GITHUB_EVENT_ACTION": "opened"}, client)
+            return code, out.getvalue()
+        finally:
+            os.unlink(handle.name)
+
+    def test_missing_token_is_a_warning_not_a_failure(self) -> None:
+        code, out = self.run_main({k: v for k, v in ENV.items() if k != "NOTION_API_KEY"}, event())
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::NOTION_API_KEY", out)
+
+    def test_notion_outage_is_a_warning_not_a_failure(self) -> None:
+        config = ns.Config.from_env(ENV)
+        fake = FakeNotion({}, failures=[http_error(502)] * ns.MAX_ATTEMPTS)
+        code, out = self.run_main(ENV, event(), ns.NotionClient(config, transport=fake, sleep=lambda _s: None))
+        self.assertEqual(code, 0)
+        self.assertIn("::warning title=Notion sync skipped::", out)
+        self.assertNotIn("test-token", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
