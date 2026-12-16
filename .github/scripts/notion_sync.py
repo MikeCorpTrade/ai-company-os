@@ -8,7 +8,7 @@ Two modes:
 - Event mode (wealth-quest): the pull_request event payload (GITHUB_EVENT_PATH).
 The file is identical in MikeCorpTrade/ai-company-os and MikeCorpTrade/wealth-quest.
 
-Contract (docs/NOTION_INTEGRATION.md, ADR-0016):
+Contract (docs/NOTION_INTEGRATION.md; ADR-0016 in ai-company-os, ADR-0009 in wealth-quest):
 - GitHub -> Notion only. IDs (US/TS/BUG/TASK-NNN) come from the PR title, the source branch and
   explicit "Notion: <ID>" lines in the PR body, never from free text. A page is updated only
   when its title starts with the exact ID and it belongs to the configured Notion project.
