@@ -22,7 +22,7 @@ jobs:
           ACTOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
-          work='^(feature|bugfix|hotfix|chore|docs)/(US|TS|BUG)-[0-9]{3}_[a-z0-9-]+$'
+          work='^(feature|bugfix|chore|docs)/(US|TS|BUG)-[0-9]{3}_[a-z0-9-]+$'
           if [[ "$HEAD_REF" =~ $work ]] || [[ "$HEAD_REF" == "develop" ]]; then
             echo "✅ Nom de branche conforme : $HEAD_REF"; exit 0
           fi
@@ -44,11 +44,12 @@ jobs:
           set -euo pipefail
           case "$BASE_REF" in
             develop)
-              [[ "$HEAD_REF" =~ ^(feature|bugfix|hotfix|chore|docs|dependabot)/ ]] && { echo "✅ $HEAD_REF → develop"; exit 0; } ;;
+              [[ "$HEAD_REF" =~ ^(feature|bugfix|chore|docs|dependabot)/ ]] && { echo "✅ $HEAD_REF → develop"; exit 0; } ;;
             main)
-              [[ "$HEAD_REF" == "develop" || "$HEAD_REF" == hotfix/* ]] && { echo "✅ $HEAD_REF → main"; exit 0; } ;;
+              # Release uniquement, pas de hotfix (ADR-0014).
+              [[ "$HEAD_REF" == "develop" ]] && { echo "✅ develop → main"; exit 0; } ;;
           esac
-          echo "::error::Fusion « $HEAD_REF → $BASE_REF » interdite. Autorisé : feature/bugfix/chore/docs → develop ; develop ou hotfix/* → main."
+          echo "::error::Fusion « $HEAD_REF → $BASE_REF » interdite. Autorisé : feature/bugfix/chore/docs → develop ; develop → main uniquement (ADR-0014)."
           exit 1
 
   pr-title:

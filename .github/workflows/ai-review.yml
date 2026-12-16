@@ -2,7 +2,8 @@ name: ai-review
 
 # Deux agents IA indépendants (revue de code, revue sécurité) sur chaque PR vers develop.
 # - Jamais de pull_request_target ; les PR de forks sont ignorées (pas d'accès aux secrets).
-# - Les consignes sont lues depuis la branche de BASE : une PR ne peut pas réécrire celles de son relecteur.
+# - Les consignes ET la configuration Claude (.claude/, .mcp.json, CLAUDE.md) sont lues depuis la branche
+#   de BASE : une PR ne peut ni réécrire les consignes de son relecteur ni lui ajouter des hooks.
 # - Les agents commentent uniquement (outils restreints) ; ils ne bloquent pas, ne valident pas, ne mergent pas.
 # - Économie de tokens : pas de revue à chaque push. Revue à l'ouverture / sortie de brouillon,
 #   puis à la demande en posant le label « ai-review » (retiré automatiquement ensuite).
@@ -33,6 +34,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Configuration Claude lue depuis la branche de base
+        # Une PR ne doit pas configurer son propre relecteur : hooks ou permissions dans
+        # .claude/settings.json, serveurs dans .mcp.json, consignes dans CLAUDE.md. Les
+        # versions de la PR restent visibles et relues via `gh pr diff`.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          rm -rf .claude .mcp.json
+          find . -path ./.git -prune -o \( -name CLAUDE.md -o -name CLAUDE.local.md \) -type f -print0 | xargs -0 rm -f
+          for p in .claude .mcp.json CLAUDE.md; do
+            if git cat-file -e "origin/${BASE_REF}:${p}" 2>/dev/null; then
+              git checkout "origin/${BASE_REF}" -- "$p"
+            fi
+          done
       - name: Charger les consignes depuis la branche de base
         id: brief
         env:
@@ -75,6 +91,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Configuration Claude lue depuis la branche de base
+        # Une PR ne doit pas configurer son propre relecteur : hooks ou permissions dans
+        # .claude/settings.json, serveurs dans .mcp.json, consignes dans CLAUDE.md. Les
+        # versions de la PR restent visibles et relues via `gh pr diff`.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          rm -rf .claude .mcp.json
+          find . -path ./.git -prune -o \( -name CLAUDE.md -o -name CLAUDE.local.md \) -type f -print0 | xargs -0 rm -f
+          for p in .claude .mcp.json CLAUDE.md; do
+            if git cat-file -e "origin/${BASE_REF}:${p}" 2>/dev/null; then
+              git checkout "origin/${BASE_REF}" -- "$p"
+            fi
+          done
       - name: Charger les consignes depuis la branche de base
         id: brief
         env:
