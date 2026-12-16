@@ -5,6 +5,8 @@ allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git b
 
 # Fin de journée
 
+> Les permissions `git push` / `git switch` ci-dessus ne sont pas limitées par branche : l'interdiction de pousser sur `main` ou `develop` repose ici sur le texte. Le vrai garde-fou est côté GitHub (rulesets : aucun push direct) et le hook local `pre-push`.
+
 Contexte actuel :
 
 - Branche : !`git branch --show-current`
@@ -26,7 +28,7 @@ Notes du CEO pour aujourd'hui (facultatif) : $ARGUMENTS
    - Dernières décisions techniques : ajouter les décisions du jour, avec date et référence (ADR, PR).
    Ne rien inventer : si une information est incertaine, l'écrire comme telle.
 2. **Mettre à jour la section « Où en est le projet » de `CLAUDE.md`** si la phase ou la prochaine étape a changé.
-3. **Mettre à jour le statut des stories** dans `docs/backlog.md` si nécessaire.
+3. **Ne pas modifier les champs produit** de `docs/backlog.md` : c'est le miroir du backlog Notion (ADR-0014). Y noter au plus l'avancement technique (🟦, PR #N) ; jamais ✅ avant l'acceptation du CEO dans Notion.
 4. **Commiter** :
    - Si la branche courante est `main` ou `develop`, **ne jamais y commiter**. Créer une branche `docs/<ID>_suivi-YYYYMMDD` à partir de `develop`, où `<ID>` est la story en cours (ex. `TS-001`), puis y commiter.
    - Sinon, commiter sur la branche de travail courante.

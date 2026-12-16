@@ -29,13 +29,15 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 - **TS-001 — Pipeline de gouvernance et revue IA** : PR #1 `feature/TS-001_pipeline-gouvernance-et-revue-ia` → `develop`, **pas encore mergée**.
   - Fait : workflows `pr-governance`, `security`, `ai-review` (deux agents indépendants, revue à la demande via le label `ai-review`, Sonnet, 20 tours maximum, outils d'écriture et web interdits).
-  - État au dernier commit (`0d5c493`) : les 5 checks requis sont au vert ; `ai-code-review` et `ai-security-review` sont en échec (token).
-  - Reste : faire fonctionner les agents IA (voir bug ci-dessous), vérifier leurs deux commentaires, puis merge par le CEO.
+  - État : les 5 checks requis sont au vert ; depuis le nouveau token (2026-12-16), `ai-code-review` et `ai-security-review` tournent et le workflow publie leurs deux synthèses.
+  - Agents durcis le 2026-12-16 : lecture seule (`Read` avec interdictions, `gh pr diff/view`), pas de commentaire direct ; le workflow publie la synthèse après contrôle anti-secret.
+  - Reste : merge de la PR #1 (demandé par le CEO le 2026-12-16).
 
 - **TS-073 — Synchronisation Notion sécurisée et release `develop → main` uniquement** : PR #5 `chore/TS-073_notion-sync` → `develop` (empilée sur la PR #1 ; remplace les PR #3 et #4).
   - Fait : sync GitHub → Notion corrigée (script lu depuis la base, IDs exacts, statuts uniquement vers l'avant, avertissement si Notion est indisponible, 19 tests), plus de `hotfix/*`, outils des agents IA restreints, ADR-0014 (la 14ᵉ ADR), `docs/NOTION_INTEGRATION.md`.
   - Retours des agents IA du 2026-12-16 traités (réponse Notion non JSON, colonne titre configurable, permissions, outils de l'agent).
-  - Reste : merge de la PR #1, puis de la PR #5 par le CEO ; fermer la PR #3.
+  - Repli d'amorçage des consignes retiré : elles viennent uniquement de `develop`.
+  - Reste : merge de la PR #5 après la PR #1 (PR #3 fermée le 2026-12-16).
 
 ## Bugs connus
 

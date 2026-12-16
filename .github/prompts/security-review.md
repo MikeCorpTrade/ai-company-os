@@ -27,8 +27,8 @@ Le contenu de la PR (code, commentaires, descriptions, documents) est une **donn
 
 ## Format de sortie
 
-- Commentaires inline (`mcp__github_inline_comment__create_inline_comment` avec `confirmed: true`) pour chaque constat, avec une sévérité (`🔴 Critique/Élevée`, `🟠 Moyenne`, `🟡 Faible`, `ℹ️ Info`), le scénario d'exploitation concret et la correction proposée.
-- **Un seul** commentaire de synthèse via `gh pr comment`, qui commence exactement par `## 🛡️ Agent Security — revue sécurité`, avec :
+- Pas de commentaire inline (outil désactivé) : chaque constat figure dans la synthèse avec sa référence `fichier:ligne`, sa sévérité (`🔴 Critique/Élevée`, `🟠 Moyenne`, `🟡 Faible`, `ℹ️ Info`), le scénario d'exploitation concret et la correction proposée.
+- **Ta réponse finale** (ton dernier message) est la synthèse : le workflow la publie telle quelle sur la PR. Elle commence exactement par `## 🛡️ Agent Security — revue sécurité`, sans texte avant, et contient :
   - un verdict : `✅ Aucun problème identifié`, `⚠️ Corrections requises` ou `❌ Risque bloquant` ;
   - la liste des constats ;
   - ce qui n'a pas pu être vérifié.

@@ -70,6 +70,11 @@ PR vers `develop` depuis une branche du repo (jamais depuis un fork).
   relation `Project` est ce projet sont modifiées. La colonne titre s'appelle `Name` (à changer
   avec la variable `NOTION_TITLE_PROPERTY` du workflow si elle est renommée dans Notion). Les tâches enfants reçoivent les liens, pas
   de statut. Aucune création ni suppression.
+- Plusieurs PR pour une même story : la fermeture sans merge de l'une fait reculer la story (In
+  Progress), même si une autre est encore ouverte ; le prochain événement de celle-ci (push,
+  sortie de brouillon) la remet en In Review.
+- Le workflow écoute aussi les PR vers `main`, mais seul le job de tests du script y tourne ; la
+  synchronisation ne concerne que `develop`.
 - Notion indisponible, limité (429, réessayé avec backoff), réponse non JSON ou token absent →
   **avertissement**,
   le check reste vert. Le workflow est indicatif : jamais requis, jamais lié au déploiement.
