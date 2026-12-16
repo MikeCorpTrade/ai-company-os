@@ -1,0 +1,24 @@
+name: Notion sync tests
+
+# Tests du script de synchronisation sur le code de la PR, sans aucun secret (Notion simulé).
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  notion-sync-tests:
+    name: Notion sync tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Unit tests (Notion API mocked)
+        run: python3 -I -m unittest discover -s .github/scripts -p "test_*.py" -v

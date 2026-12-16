@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-13 (fin de journée). Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-16. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -30,22 +30,26 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 - **TS-001 — Pipeline de gouvernance et revue IA** : PR #1 `feature/TS-001_pipeline-gouvernance-et-revue-ia` → `develop`, **pas encore mergée**.
   - Fait : workflows `pr-governance`, `security`, `ai-review` (deux agents indépendants, revue à la demande via le label `ai-review`, Sonnet, 20 tours maximum, outils d'écriture et web interdits).
   - État : les 5 checks requis sont au vert ; depuis le nouveau token (2026-12-16), `ai-code-review` et `ai-security-review` tournent et le workflow publie leurs deux synthèses.
-  - Reste : faire fonctionner les agents IA (voir bug ci-dessous), vérifier leurs deux commentaires, puis merge par le CEO.
+  - Agents durcis le 2026-12-16 : lecture seule (`Read` avec interdictions, `gh pr diff/view`), pas de commentaire direct ; le workflow publie la synthèse après contrôle anti-secret.
+  - **Mergée** dans `develop` le 2026-12-16 (squash `8baea27`).
+
+- **TS-073 — Synchronisation Notion sécurisée et release `develop → main` uniquement** : PR #5 `chore/TS-073_notion-sync` → `develop` (empilée sur la PR #1 ; remplace les PR #3 et #4).
+  - Fait : sync GitHub → Notion corrigée (script lu depuis la base, IDs exacts, statuts uniquement vers l'avant, avertissement si Notion est indisponible, 19 tests), plus de `hotfix/*`, outils des agents IA restreints, ADR-0014 (la 14ᵉ ADR), `docs/NOTION_INTEGRATION.md`.
+  - Retours des agents IA du 2026-12-16 traités (réponse Notion non JSON, colonne titre configurable, permissions, outils de l'agent).
+  - Repli d'amorçage des consignes retiré : elles viennent uniquement de `develop`.
+  - Secrets protégés (ADR-0015) : relais `pr-event.yml` sans secret ; synchronisation Notion et revues IA en `workflow_run` depuis `develop`, secrets dans les environnements `notion` et `ai-review` limités à `develop`.
+  - Reste : merge de la PR #5 après la PR #1 (PR #3 fermée le 2026-12-16).
 
 ## Bugs connus
 
-- **BUG — Agents IA de revue en échec `401 OAuth access token is invalid`.**
-  - Le secret `CLAUDE_CODE_OAUTH_TOKEN` a été défini deux fois et il est toujours refusé.
-  - Hypothèses : token mal copié (retours à la ligne ou troncature), ou abonnement incompatible (Pro ou Max requis).
-  - Statut en fin de journée : test local du token **pas encore fait**.
-  - Action CEO : tester le token en local avec `CLAUDE_CODE_OAUTH_TOKEN="…" claude -p "réponds juste: ok"`, puis le réenregistrer via le presse-papiers (`xclip -o -selection clipboard | tr -d ' \n\r' | gh secret set CLAUDE_CODE_OAUTH_TOKEN -R MikeCorpTrade/ai-company-os`).
+- ~~**BUG — Agents IA de revue en échec `401 OAuth access token is invalid`.**~~ **Corrigé le 2026-12-16** : le CEO a réenregistré un nouveau `CLAUDE_CODE_OAUTH_TOKEN`. Après relance des jobs sur la PR #5, `ai-code-review` et `ai-security-review` passent et publient leurs deux commentaires. Cause : l'ancien token était refusé (échec en 30 ms, aucun appel au modèle).
 - *(attendu, sans action)* Dependabot `github-actions` échoue sur `develop` tant que la PR #1 (qui ajoute les workflows) n'est pas mergée.
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : corriger le token Claude (voir bug), puis dire « on reprend ».
-2. **Claude** : poser le label `ai-review` sur la PR #1, vérifier les commentaires `🤖 Agent Review` et `🛡️ Agent Security`, et traiter leurs retours.
-3. **CEO** : résoudre les conversations et merger la PR #1.
+1. **CEO** : résoudre les conversations et merger la PR #1, puis la PR #5 (TS-073) ; fermer la PR #3.
+2. **Claude** (si demandé) : poser le label `ai-review` sur une PR pour relancer les agents après des corrections.
+3. **PO / CEO** : ajouter TS-073 au miroir `docs/backlog.md`.
 4. **CEO** : donner le feu vert pour la **Phase 1**. Elle commence par TS-011 (disque de la VM ≥ 40 Go, swap, Docker Engine), puis TS-002 à TS-004 (squelettes) et TS-005 à TS-008 (CI complète).
 
 ## Dernières décisions techniques
@@ -59,5 +63,8 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-13 | Revue IA via Claude Code Action (abonnement du CEO), consignes lues depuis la branche de base | ADR-0013 |
 | 2026-12-13 | Économie de tokens : revue IA à l'ouverture de la PR ou via le label `ai-review`, jamais à chaque push ; Sonnet | CONTRIBUTING.md |
 | 2026-12-13 | Le CEO merge, Claude ne merge jamais | CLAUDE.md |
+| 2026-12-16 | Notion = backlog produit, `docs/backlog.md` = miroir ; release `develop → main` uniquement | ADR-0014 |
+| 2026-12-16 | Aucun secret dans les workflows de PR ; secrets en environnements limités à `develop`, workflows `workflow_run` | ADR-0015 |
+| 2026-12-16 | Done automatique : tâche Done quand sa PR a `qa:ok` et est livrée sur `main` ; story Done quand ses tâches sont terminées | ADR-0016 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.

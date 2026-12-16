@@ -1,6 +1,6 @@
 # ADR-0013 — Workflow Git, protection des branches et CI/CD
 
-- **Statut** : Accepté
+- **Statut** : Accepté — la partie `hotfix/…` est remplacée par l'[ADR-0014](0014-notion-backlog-and-release-flow.md)
 - **Date** : 2026-12-13
 - **Décideur** : CEO (sur proposition du CTO)
 

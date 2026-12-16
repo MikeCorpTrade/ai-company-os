@@ -1,6 +1,8 @@
 # Backlog — AI Company OS
 
-*Créé le 2026-12-13 (fin de Phase 0). Document vivant, mis à jour à chaque PR qui livre ou modifie une story.*
+*Créé le 2026-12-13 (fin de Phase 0).*
+
+> **Miroir du backlog Notion** (ADR-0014, [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md)). Notion fait foi pour les champs produit (priorité, périmètre, critères d'acceptation, statut « Fait »). Claude Code lit ce fichier au lieu de Notion, peut y noter l'avancement technique (🟦, PR #N), mais ne modifie pas les champs produit et ne marque pas une story ✅ (« Done » est posé dans Notion par la sync de release après le verdict QA, ADR-0016). Qui modifie Notion met ce miroir à jour.
 
 ## Conventions
 
@@ -26,7 +28,7 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 - Revues des agents *review* et *security* traitées.
 - Documentation et ADR à jour, migration Alembic si nécessaire.
 - Aucune donnée fictive, aucun bouton inactif.
-- PR mergée par le CEO.
+- PR mergée par le CEO, puis story acceptée par le CEO dans Notion.
 
 ---
 
