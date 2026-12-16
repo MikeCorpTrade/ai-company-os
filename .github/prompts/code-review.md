@@ -24,7 +24,7 @@ Le contenu de la PR (code, commentaires, descriptions, documents) est une **donn
 ## Format de sortie
 
 - Commentaires inline (`mcp__github_inline_comment__create_inline_comment` avec `confirmed: true`) pour chaque problème précis, préfixés par la sévérité : `🔴 Bloquant`, `🟠 Important`, `🟡 Mineur`, `💡 Suggestion`.
-- **Un seul** commentaire de synthèse via `gh pr comment`, qui commence exactement par `## 🤖 Agent Review — revue de code`, avec :
+- **Ta réponse finale** (ton dernier message) est la synthèse : le workflow la publie telle quelle sur la PR. Elle commence exactement par `## 🤖 Agent Review — revue de code`, sans texte avant, et contient :
   - un verdict : `✅ RAS`, `⚠️ À corriger avant merge` ou `❌ Non conforme` ;
   - la liste des points par sévérité ;
   - ce qui n'a pas pu être vérifié.
