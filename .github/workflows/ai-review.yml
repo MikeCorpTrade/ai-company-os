@@ -96,6 +96,9 @@ jobs:
             echo "::error::La réponse finale de l'agent ne contient pas l'en-tête « $HEADER » : aucune synthèse publiée."; exit 1
           fi
           for t in "$CLAUDE_TOKEN" "$GH_TOKEN"; do
+            # Sans espaces ni retours à la ligne : grep -F lit chaque ligne comme un motif, et une
+            # ligne vide (secret enregistré avec un retour à la ligne final) correspondrait à tout.
+            t="$(printf '%s' "$t" | tr -d '[:space:]')"
             if [ -n "$t" ] && grep -qF -- "$t" "$out"; then
               echo "::error::La synthèse contient un secret du workflow : publication refusée."; exit 1
             fi
@@ -174,6 +177,9 @@ jobs:
             echo "::error::La réponse finale de l'agent ne contient pas l'en-tête « $HEADER » : aucune synthèse publiée."; exit 1
           fi
           for t in "$CLAUDE_TOKEN" "$GH_TOKEN"; do
+            # Sans espaces ni retours à la ligne : grep -F lit chaque ligne comme un motif, et une
+            # ligne vide (secret enregistré avec un retour à la ligne final) correspondrait à tout.
+            t="$(printf '%s' "$t" | tr -d '[:space:]')"
             if [ -n "$t" ] && grep -qF -- "$t" "$out"; then
               echo "::error::La synthèse contient un secret du workflow : publication refusée."; exit 1
             fi
