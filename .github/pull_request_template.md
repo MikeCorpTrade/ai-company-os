@@ -1,7 +1,7 @@
 ## Story
 
-<!-- US-NNN / TS-NNN / BUG-NNN, avec lien vers docs/backlog.md -->
-Closes: 
+<!-- ID de la story Notion, lu par la synchronisation (docs/NOTION_INTEGRATION.md) -->
+Notion: 
 
 ## Ce qui change
 
@@ -26,5 +26,5 @@ Closes:
 
 - [ ] Migration Alembic (si schéma modifié)
 - [ ] Documentation et ADR à jour
-- [ ] Backlog mis à jour (statut de la story)
+- [ ] Miroir `docs/backlog.md` cohérent (statut technique seulement ; « Done » est posé dans Notion par le CEO)
 - [ ] Aucune donnée fictive, aucun bouton inactif

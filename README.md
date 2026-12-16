@@ -22,7 +22,8 @@ Système d'exploitation d'entreprise piloté par des agents IA, sous contrôle s
 | Hébergement et ARM64 | [docs/operations/hosting.md](docs/operations/hosting.md) |
 | Licences | [docs/licenses.md](docs/licenses.md) |
 | Roadmap, MVP, risques | [docs/roadmap.md](docs/roadmap.md) |
-| Backlog (EPICs, US, TS) | [docs/backlog.md](docs/backlog.md) |
+| Backlog (EPICs, US, TS) — miroir de Notion | [docs/backlog.md](docs/backlog.md) |
+| Notion, GitHub, Claude Code, ChatGPT : rôles et synchronisation | [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md) |
 | Décisions d'architecture | [docs/adr/](docs/adr/) |
 | Contribuer (workflow Git, CI) | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Signaler une vulnérabilité | [SECURITY.md](SECURITY.md) |

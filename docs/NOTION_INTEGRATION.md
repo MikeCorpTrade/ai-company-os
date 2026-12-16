@@ -1,0 +1,91 @@
+# Backlog Notion et workflow GitHub
+
+Décision : [ADR-0014](adr/0014-notion-backlog-and-release-flow.md). Automatisation :
+`.github/workflows/notion-sync.yml` + `.github/scripts/notion_sync.py` (jumeaux des mêmes
+fichiers dans `MikeCorpTrade/wealth-quest` : les garder identiques octet pour octet ; seul l'ID
+de projet Notion du workflow diffère).
+
+## Qui possède quoi
+
+| Plateforme | Possède | Ne possède pas |
+|---|---|---|
+| **Notion** | Backlog produit : US, TS, BUG (`NNN`), priorité, périmètre MVP, critères d'acceptation, **statut produit** (« Done » = accepté par le CEO) | Code, branches, résultats de CI |
+| **GitHub** | Code, branches, PR, CI/CD, releases, déploiements, docs d'ingénierie, ADR | Priorités, périmètre, acceptation |
+| **Claude Code** (CTO) | Implémentation, tests, docs techniques, PR (ne merge jamais) | Décisions produit ; écriture dans Notion |
+| **ChatGPT** (PO) | Roadmap, priorisation, critères d'acceptation, pilotage de la livraison ; écrit dans Notion | Code |
+| **CEO** | Merge, releases, réglages du repo, secrets, acceptation finale dans Notion | — |
+
+**Règle de conflit :** Notion gagne pour les champs produit (priorité, périmètre, critères,
+Done). GitHub gagne pour les faits d'ingénierie (URL de PR, branche, mergé ou non, CI).
+
+## Le miroir dans le repo (lire celui-ci, pas Notion)
+
+Claude Code ne lit pas Notion : chaque requête Notion entrerait dans son contexte et coûterait
+des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la place.
+
+- Les champs produit du miroir viennent de Notion ; Claude ne les modifie pas. En cas d'écart
+  avec une demande, il le signale au CEO.
+- Claude peut noter l'avancement technique (🟦 En cours, PR #N) mais ne marque jamais une story
+  ✅ avant que le CEO l'ait acceptée dans Notion.
+- Qui change une priorité ou des critères dans Notion (CEO / ChatGPT) met le miroir à jour
+  dans une PR `docs/`.
+
+## Cycle de vie
+
+| # | Étape | Où | État |
+|---|---|---|---|
+| 1 | Besoin créé et priorisé | Notion (ChatGPT / CEO) | Manuel |
+| 2 | Traduit en tâche technique | Miroir `docs/backlog.md` | Manuel |
+| 3 | Tâche liée à sa story Notion | ID dans la branche (imposé par `branch-name`), le titre et la ligne `Notion:` | Imposé par la CI |
+| 4 | Implémentation | Claude Code, branche tirée de `develop` | — |
+| 5 | Quality gates | `pr-governance`, `security` (+ CI applicative en Phase 1) | Automatisé |
+| 6 | PR tracée | La sync écrit l'URL de PR et la branche sur la story et ses tâches | Automatisé |
+| 7 | Revue et acceptation | Agents IA (indicatifs), CEO ; acceptation dans Notion | Manuel |
+| 8 | Merge et déploiement | CEO ; release `develop → main` (CD en P6) | Manuel |
+| 9 | Statut de livraison | La sync met In Review au merge ; le CEO met Done | Partiellement automatisé |
+
+Pas de synchronisation avec les GitHub Issues (inutile pour un MVP mono-développeur).
+
+## Lier une PR à Notion
+
+La sync lit les IDs à trois endroits seulement : le **titre** de PR
+(`feat(agents): création d'agent (US-010)`), la **branche** (`feature/US-010_creation-agent`)
+et les lignes **`Notion:`** du corps (`Notion: US-010, TS-020`). Une mention ailleurs dans le
+texte (« suite de TS-001 ») est ignorée volontairement.
+
+## Ce que fait la sync
+
+PR vers `develop` depuis une branche du repo (jamais depuis un fork).
+
+| Événement | Statut story / bug | Liens |
+|---|---|---|
+| Ouverte, prête, nouveau push | → In Review (brouillon : In Progress), **uniquement vers l'avant** | URL + branche sur la story et ses tâches |
+| Repassée en brouillon | In Review → In Progress | — |
+| Mergée | → In Review (un merge n'est pas une acceptation) | — |
+| Fermée sans merge | In Progress / In Review → In Progress (bug : Open) | — |
+
+- Un statut de `NOTION_TERMINAL_STATUSES` (par défaut `Done, Cancelled, Canceled, Closed, Won't
+  Do, Archived`) n'est **jamais** modifié.
+- Seules les pages dont le titre commence par l'ID exact (`TS-001 …`, pas `TS-0012`) et dont la
+  relation `Project` est ce projet sont modifiées. Les tâches enfants reçoivent les liens, pas
+  de statut. Aucune création ni suppression.
+- Notion indisponible, limité (429, réessayé avec backoff) ou token absent → **avertissement**,
+  le check reste vert. Le workflow est indicatif : jamais requis, jamais lié au déploiement.
+
+## Sécurité
+
+- `NOTION_API_KEY` est un **secret Actions** du repo (intégration interne partagée avec les
+  quatre sources de données du backlog uniquement). Jamais dans le code, les docs, les
+  variables ou les logs ; les logs ne montrent que le code HTTP et le code d'erreur Notion.
+- Le script est exécuté depuis le commit de **base** de la PR : une branche ne peut pas changer
+  le code qui détient le token. Les forks ne le reçoivent jamais ; Dependabot non plus
+  (avertissement).
+- Les IDs de page et de sources de données du workflow sont des identifiants, pas des secrets
+  (le repo est public : ils sont inutilisables sans le token).
+- Rotation : Notion → Integrations, puis `gh secret set NOTION_API_KEY`.
+
+## Tests
+
+`python3 -m unittest discover -s .github/scripts -p "test_*.py"` (bibliothèque standard, Notion
+simulé ; aussi le job CI `Notion sync tests`). Une modification du script ne prend effet
+qu'après son merge dans `develop`.

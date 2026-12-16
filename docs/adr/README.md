@@ -16,4 +16,5 @@ Format MADR court. Un ADR n'est jamais modifié après son acceptation : on le r
 | [0010](0010-deployment-local-first.md) | Local d'abord, Compose identique, multi-arch | Accepté |
 | [0011](0011-realtime-sse.md) | SSE + LISTEN/NOTIFY | Accepté |
 | [0012](0012-session-auth.md) | Sessions serveur | Accepté |
-| [0013](0013-git-workflow-and-ci.md) | Workflow Git, protection, CI/CD | Accepté |
+| [0013](0013-git-workflow-and-ci.md) | Workflow Git, protection, CI/CD | Accepté, hotfix remplacé par 0014 |
+| [0014](0014-notion-backlog-and-release-flow.md) | Backlog produit dans Notion, release `develop → main` uniquement | Accepté |
