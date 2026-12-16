@@ -16,10 +16,12 @@ Le nom de branche doit respecter la regex `^(feature|bugfix|hotfix|chore|docs)/(
 
 ### Règles
 
+- `develop` est la **branche par défaut** du repo (les PR la ciblent naturellement) ; `main` reste la production.
 - **Aucun push direct** sur `main` ni sur `develop`. Ces branches sont protégées par des rulesets GitHub, et un hook local `pre-push` l'interdit aussi (voir ci-dessous).
 - Une PR = une story du [backlog](docs/backlog.md).
 - Titre de PR au format **Conventional Commits** : `feat(agents): création d'agent (US-010)`. Types acceptés : `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `perf`, `build`, `revert`.
 - Squash-merge uniquement ; la branche est supprimée après le merge.
+- **Toutes les conversations de revue doivent être résolues** avant de merger, y compris celles ouvertes par les agents IA (règle imposée par le ruleset).
 - **Le CEO merge.** Les assistants IA ne mergent jamais.
 - Releases : PR `develop → main`, puis tag `vX.Y.Z` (SemVer).
 
@@ -37,11 +39,20 @@ git config core.hooksPath .githooks
 | `pr-governance / target-branch` | `feature/bugfix/chore/docs → develop`, `develop/hotfix → main` | Oui |
 | `pr-governance / pr-title` | Conventional Commits | Oui |
 | `security / gitleaks` | Secrets dans l'historique de la PR | Oui |
-| `security / trivy-config` | Mauvaises configurations (IaC, Dockerfile, workflows) | Oui |
+| `security / trivy` | Vulnérabilités, secrets et mauvaises configurations du dépôt (sévérité ≥ HIGH) | Oui |
 | `ai-review / ai-code-review` | Agent de revue de code indépendant | Non (commentaires) |
 | `ai-review / ai-security-review` | Agent de revue sécurité indépendant | Non (commentaires) |
 
 Checks prévus en Phase 1 (E0) : CI backend, CI dashboard, E2E Playwright, SAST et SCA complets, contrôle des licences, release multi-arch.
+
+### Revues IA et consommation de tokens
+
+Les agents IA consomment le quota de l'abonnement Claude du CEO. Pour le maîtriser :
+
+- Ils tournent **une fois** à l'ouverture de la PR (ou à sa sortie de brouillon), **pas à chaque push**.
+- Ouvrez la PR en **brouillon** tant qu'elle n'est pas prête : les brouillons ne sont pas revus.
+- Pour une nouvelle revue après des corrections, posez le label **`ai-review`** sur la PR. Il est retiré automatiquement à la fin.
+- Les agents tournent sur Sonnet, limités à 20 tours chacun. Suivi de la consommation : `/usage` dans Claude Code.
 
 ## Definition of Done
 
