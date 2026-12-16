@@ -63,8 +63,8 @@ def event(title: str = "feat: x (TS-001)", branch: str = "feature/TS-001_x", bod
 
 
 class FakeResponse:
-    def __init__(self, payload: dict[str, Any]) -> None:
-        self._data = json.dumps(payload).encode("utf-8")
+    def __init__(self, payload: dict[str, Any] | bytes) -> None:
+        self._data = payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8")
 
     def __enter__(self) -> "FakeResponse":
         return self
@@ -79,10 +79,13 @@ class FakeResponse:
 class FakeNotion:
     """Answers queries from in-memory data sources and records PATCHes."""
 
-    def __init__(self, sources: dict[str, list[dict[str, Any]]], failures: list[Exception] | None = None) -> None:
+    def __init__(self, sources: dict[str, list[dict[str, Any]]], failures: list[Exception] | None = None,
+                 raw_bodies: list[bytes] | None = None) -> None:
         self.sources = sources
         self.failures = list(failures or [])
+        self.raw_bodies = list(raw_bodies or [])
         self.patches: list[tuple[str, dict[str, Any]]] = []
+        self.filters: list[dict[str, Any]] = []
         self.calls = 0
 
     def __call__(self, request: Any, timeout: float) -> FakeResponse:
@@ -91,6 +94,8 @@ class FakeNotion:
         assert request.get_header("Authorization") == "Bearer test-token"
         if self.failures:
             raise self.failures.pop(0)
+        if self.raw_bodies:
+            return FakeResponse(self.raw_bodies.pop(0))
         path = request.full_url[len(ns.API):]
         body = json.loads(request.data.decode("utf-8")) if request.data else {}
         if request.get_method() == "PATCH":
@@ -98,6 +103,7 @@ class FakeNotion:
             return FakeResponse({})
         source = path.split("/")[2]
         flt = body["filter"]
+        self.filters.append(flt)
         rows = self.sources.get(source, [])
         if "title" in flt:
             prefix = flt["title"]["starts_with"]
@@ -219,6 +225,24 @@ class SyncTest(unittest.TestCase):
             run_sync(fake, event())
         self.assertNotIn("secret page text", str(caught.exception))
         self.assertEqual(fake.calls, ns.MAX_ATTEMPTS)
+
+    def test_non_json_response_is_retried_then_unavailable(self) -> None:
+        html = b"<html>502 Bad Gateway</html>"
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x")]}, raw_bodies=[html, b"\xff\xfe"])
+        self.assertEqual(run_sync(fake, event()), 1)  # two bad bodies, then a valid answer
+        fake = FakeNotion({}, raw_bodies=[html] * ns.MAX_ATTEMPTS)
+        with self.assertRaises(ns.NotionUnavailable) as caught:
+            run_sync(fake, event())
+        self.assertNotIn("Bad Gateway", str(caught.exception))
+
+    def test_title_property_is_configurable(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x")]})
+        config = ns.Config.from_env({**ENV, "NOTION_TITLE_PROPERTY": "Story"})
+        client = ns.NotionClient(config, transport=fake, sleep=lambda _s: None)
+        with redirect_stdout(io.StringIO()):
+            ns.sync(event(), "opened", config, client)
+        self.assertEqual(fake.filters[0]["property"], "Story")
+        self.assertEqual(ns.Config.from_env(ENV).title_property, "Name")
 
     def test_auth_error_is_not_retried(self) -> None:
         fake = FakeNotion({}, failures=[http_error(401)])

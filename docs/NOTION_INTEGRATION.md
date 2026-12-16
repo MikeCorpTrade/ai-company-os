@@ -67,9 +67,11 @@ PR vers `develop` depuis une branche du repo (jamais depuis un fork).
 - Un statut de `NOTION_TERMINAL_STATUSES` (par défaut `Done, Cancelled, Canceled, Closed, Won't
   Do, Archived`) n'est **jamais** modifié.
 - Seules les pages dont le titre commence par l'ID exact (`TS-001 …`, pas `TS-0012`) et dont la
-  relation `Project` est ce projet sont modifiées. Les tâches enfants reçoivent les liens, pas
+  relation `Project` est ce projet sont modifiées. La colonne titre s'appelle `Name` (à changer
+  avec la variable `NOTION_TITLE_PROPERTY` du workflow si elle est renommée dans Notion). Les tâches enfants reçoivent les liens, pas
   de statut. Aucune création ni suppression.
-- Notion indisponible, limité (429, réessayé avec backoff) ou token absent → **avertissement**,
+- Notion indisponible, limité (429, réessayé avec backoff), réponse non JSON ou token absent →
+  **avertissement**,
   le check reste vert. Le workflow est indicatif : jamais requis, jamais lié au déploiement.
 
 ## Sécurité

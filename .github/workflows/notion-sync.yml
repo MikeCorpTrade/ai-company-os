@@ -37,13 +37,19 @@ jobs:
 
   sync-notion:
     name: Sync backlog to Notion
+    # Only what the checkout needs (the twin repository is private); the sync itself uses no
+    # GitHub token.
+    permissions:
+      contents: read
     if: >-
       github.event.pull_request.base.ref == 'develop' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
-      # One sync at a time per PR, in event order; never cancel a run mid-update.
+      # One sync at a time per PR; a running sync is never cancelled mid-update. GitHub keeps at
+      # most one pending run per group: intermediate events can be dropped, the latest still runs.
+      # The end state is still right: the latest event carries the PR's latest state.
       group: notion-sync-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     steps:

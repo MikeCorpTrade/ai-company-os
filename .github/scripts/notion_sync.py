@@ -13,8 +13,8 @@ Contract (docs/NOTION_INTEGRATION.md):
   explicit "Notion: <ID>" lines in the PR body, never from free text.
 - A page is updated only when its title starts with the exact ID and it belongs to the
   configured Notion project. Records are never created or deleted.
-- Notion being unreachable, rate-limited or misconfigured never fails the check: the job
-  reports a warning and exits 0. Programming errors still fail.
+- Notion being unreachable, rate-limited, misconfigured or answering with a non-JSON body
+  never fails the check: the job reports a warning and exits 0. Programming errors still fail.
 
 Standard library only; tested by test_notion_sync.py (mocked Notion API).
 """
@@ -33,6 +33,7 @@ from typing import Any, Callable
 
 API = "https://api.notion.com/v1"
 DEFAULT_VERSION = "2025-09-03"
+DEFAULT_TITLE_PROPERTY = "Name"  # the title column of the four data sources
 DEFAULT_TERMINAL = "Done,Cancelled,Canceled,Closed,Won't Do,Archived"
 MAX_ATTEMPTS = 4
 MAX_BACKOFF_SECONDS = 20.0
@@ -64,6 +65,7 @@ class Config:
     project_id: str
     data_sources: dict[str, str]
     version: str = DEFAULT_VERSION
+    title_property: str = DEFAULT_TITLE_PROPERTY
     terminal_statuses: frozenset[str] = field(default_factory=frozenset)
 
     @staticmethod
@@ -79,6 +81,7 @@ class Config:
                 "TASK": env.get("NOTION_TASKS_DATA_SOURCE_ID", ""),
             },
             version=env.get("NOTION_VERSION") or DEFAULT_VERSION,
+            title_property=env.get("NOTION_TITLE_PROPERTY") or DEFAULT_TITLE_PROPERTY,
             terminal_statuses=frozenset(
                 s.strip().casefold() for s in terminal.split(",") if s.strip()
             ),
@@ -210,7 +213,9 @@ class NotionClient:
                 if not retryable or attempt == MAX_ATTEMPTS:
                     raise NotionUnavailable(f"{method} {path} -> HTTP {error.code} ({_error_code(error)})") from None
                 self._sleep(_backoff(attempt, error.headers.get("Retry-After") if error.headers else None))
-            except (urllib.error.URLError, TimeoutError, OSError) as error:
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+                # ValueError covers a truncated or non-JSON body (proxy error page...):
+                # JSONDecodeError and UnicodeDecodeError are both ValueError subclasses.
                 if attempt == MAX_ATTEMPTS:
                     raise NotionUnavailable(f"{method} {path} -> {type(error).__name__}") from None
                 self._sleep(_backoff(attempt, None))
@@ -278,7 +283,9 @@ def sync(event: dict[str, Any], action: str, config: Config, client: NotionClien
         if not source:
             print(f"::notice::No data source configured for {kind}; {identifier} skipped.")
             continue
-        candidates = client.query(source, {"property": "Name", "title": {"starts_with": identifier}})
+        candidates = client.query(
+            source, {"property": config.title_property, "title": {"starts_with": identifier}}
+        )
         pages = [
             p
             for p in candidates
