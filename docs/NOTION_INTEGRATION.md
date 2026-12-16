@@ -26,7 +26,7 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 - Les champs produit du miroir viennent de Notion ; Claude ne les modifie pas. En cas d'écart
   avec une demande, il le signale au CEO.
 - Claude peut noter l'avancement technique (🟦 En cours, PR #N) mais ne marque jamais une story
-  ✅ avant que le CEO l'ait acceptée dans Notion.
+  ✅ : « Done » est posé dans Notion par la sync de release après le verdict QA (ADR-0016).
 - Qui change une priorité ou des critères dans Notion (CEO / ChatGPT) met le miroir à jour
   dans une PR `docs/`.
 
@@ -36,13 +36,14 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 |---|---|---|---|
 | 1 | Besoin créé et priorisé | Notion (ChatGPT / CEO) | Manuel |
 | 2 | Traduit en tâche technique | Miroir `docs/backlog.md` | Manuel |
-| 3 | Tâche liée à sa story Notion | ID dans la branche (imposé par `branch-name`), le titre et la ligne `Notion:` | Imposé par la CI |
+| 3 | Une PR réalise une tâche Notion (`TASK-NNN`) ; une story sans tâche peut être nommée directement | ID dans la branche (imposé par `branch-name`), le titre et la ligne `Notion:` | Imposé par la CI |
 | 4 | Implémentation | Claude Code, branche tirée de `develop` | — |
 | 5 | Quality gates | `pr-governance`, `security` (+ CI applicative en Phase 1) | Automatisé |
 | 6 | PR tracée | La sync écrit l'URL de PR et la branche sur la story et ses tâches | Automatisé |
-| 7 | Revue et acceptation | Agents IA (indicatifs), CEO ; acceptation dans Notion | Manuel |
-| 8 | Merge et déploiement | CEO ; release `develop → main` (CD en P6) | Manuel |
-| 9 | Statut de livraison | La sync met In Review au merge ; le CEO met Done | Partiellement automatisé |
+| 7 | Revue | Agents IA (indicatifs), CEO | Manuel |
+| 8 | QA | Verdict `qa:ok` / `qa:ko` sur la PR mergée dans `develop` (agent QA quand l'application existera ; CEO à la main d'ici là) | Manuel pour l'instant |
+| 9 | Release | PR `develop → main` mergée par le CEO (CD en P6) | Manuel |
+| 10 | Done | La sync passe à Done les tâches des PR livrées avec `qa:ok`, puis les stories dont toutes les tâches sont terminées (ADR-0016) | Automatisé |
 
 Pas de synchronisation avec les GitHub Issues (inutile pour un MVP mono-développeur).
 
@@ -55,17 +56,21 @@ texte (« suite de TS-001 ») est ignorée volontairement.
 
 ## Ce que fait la sync
 
-PR vers `develop` depuis une branche du repo (jamais depuis un fork).
+PR vers `develop`, et release `develop → main`, depuis une branche du repo (jamais depuis un fork).
 
 | Événement | Statut story / bug | Liens |
 |---|---|---|
 | Ouverte, prête, nouveau push | → In Review (brouillon : In Progress), **uniquement vers l'avant** | URL + branche sur la story et ses tâches |
 | Repassée en brouillon | In Review → In Progress | — |
-| Mergée | → In Review (un merge n'est pas une acceptation) | — |
+| Mergée dans `develop` | → In Review (en attente de QA et de release) | — |
 | Fermée sans merge | In Progress / In Review → In Progress (bug : Open) | — |
+| PR d'une tâche (`TASK-NNN`) | La tâche suit les règles ci-dessus ; sa story parente passe à In Progress (jamais en arrière) | URL + branche sur la tâche |
+| Release `develop → main` mergée | Chaque PR livrée avec `qa:ok` : ses tâches → **Done** ; une story sans tâche → **Done** ; une story dont toutes les tâches sont terminées (au moins une Done) → **Done**. Sans `qa:ok` : rien ne change, avertissement | — |
+| `qa:ok` posé après la release | Mêmes passages à Done pour cette PR | — |
 
 - Un statut de `NOTION_TERMINAL_STATUSES` (par défaut `Done, Cancelled, Canceled, Closed, Won't
-  Do, Archived`) n'est **jamais** modifié.
+  Do, Archived`) n'est **jamais** modifié ; seule la sync de release écrit `Done`
+  (`NOTION_DONE_STATUS`).
 - Seules les pages dont le titre commence par l'ID exact (`TS-001 …`, pas `TS-0012`) et dont la
   relation `Project` est ce projet sont modifiées. La colonne titre s'appelle `Name` (à changer
   avec la variable `NOTION_TITLE_PROPERTY` du workflow si elle est renommée dans Notion). Les tâches enfants reçoivent les liens, pas

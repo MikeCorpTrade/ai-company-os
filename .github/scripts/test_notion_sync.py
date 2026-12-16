@@ -99,8 +99,17 @@ class FakeNotion:
         path = request.full_url[len(ns.API):]
         body = json.loads(request.data.decode("utf-8")) if request.data else {}
         if request.get_method() == "PATCH":
-            self.patches.append((path.rsplit("/", 1)[-1], body["properties"]))
+            page_id = path.rsplit("/", 1)[-1]
+            self.patches.append((page_id, body["properties"]))
+            row = self.find(page_id)
+            if row is not None and "Status" in body["properties"]:
+                row["properties"]["Status"] = {"type": "status", **body["properties"]["Status"]}
             return FakeResponse({})
+        if request.get_method() == "GET":
+            row = self.find(path.rsplit("/", 1)[-1])
+            if row is None:
+                raise http_error(404)
+            return FakeResponse(row)
         source = path.split("/")[2]
         flt = body["filter"]
         self.filters.append(flt)
@@ -112,6 +121,47 @@ class FakeNotion:
             parent = flt["relation"]["contains"]
             rows = [r for r in rows if parent in r.get("parents", [])]
         return FakeResponse({"results": rows, "has_more": False, "next_cursor": None})
+
+
+def _find(self: FakeNotion, page_id: str) -> dict[str, Any] | None:
+    for rows in self.sources.values():
+        for row in rows:
+            if row["id"] == page_id:
+                return row
+    return None
+
+
+FakeNotion.find = _find  # type: ignore[attr-defined]
+
+
+def task(task_id: str, title: str, status: str = "Not started", parent: str = "p1",
+         relation: str = "Related Technical Story") -> dict[str, Any]:
+    row = page(task_id, title, status=status)
+    row["properties"][relation] = {"type": "relation", "relation": [{"id": parent}]}
+    row["parents"] = [parent]
+    return row
+
+
+def status_of(fake: FakeNotion, page_id: str) -> str:
+    row = fake.find(page_id)
+    return row["properties"]["Status"]["status"]["name"]
+
+
+class FakeGitHub:
+    """Path-based GitHub API stand-in."""
+
+    def __init__(self, routes: dict[str, Any]) -> None:
+        self.routes = routes
+        self.paths: list[str] = []
+
+    def __call__(self, path: str) -> Any:
+        self.paths.append(path)
+        for prefix, value in self.routes.items():
+            if path.split("?")[0] == prefix:
+                if isinstance(value, Exception):
+                    raise value
+                return value
+        raise AssertionError(f"unexpected GitHub call {path}")
 
 
 def http_error(code: int, retry_after: str | None = None) -> urllib.error.HTTPError:
@@ -137,6 +187,10 @@ class ExtractIdsTest(unittest.TestCase):
 
     def test_free_text_and_loose_patterns_are_ignored(self) -> None:
         self.assertEqual(ns.extract_ids("fix: B18 crash (T6.8)", "fix/b18-crash", "follow-up of TS-001"), [])
+
+    def test_task_ids(self) -> None:
+        self.assertEqual(ns.extract_ids("feat: x (TASK-042)", "feature/TASK-042_x", ""), ["TASK-042"])
+        self.assertEqual(ns.extract_ids("TASK-0420 XTASK-001", "", ""), [])
 
     def test_boundaries(self) -> None:
         self.assertEqual(ns.extract_ids("XTS-001 TS-0012", "", ""), [])
@@ -294,27 +348,21 @@ def gh_pr(number: int = 7, state: str = "open", draft: bool = False, merged: boo
 
 class ApiModeTest(unittest.TestCase):
     def run_api(self, pr: dict[str, Any] | Exception, number: str = "7",
-                fake: FakeNotion | None = None) -> tuple[int, str, FakeNotion, list[tuple[str, str]]]:
+                fake: FakeNotion | None = None,
+                extra: dict[str, Any] | None = None) -> tuple[int, str, FakeNotion, FakeGitHub]:
         fake = fake or FakeNotion({"ds-ts": [page("p1", "TS-001 x")]})
-        seen: list[tuple[str, str]] = []
-
-        def fetch(repo: str, num: str, token: str) -> dict[str, Any]:
-            seen.append((repo, num))
-            if isinstance(pr, Exception):
-                raise pr
-            return pr
-
+        github = FakeGitHub({"/repos/o/r/pulls/" + number: pr, **(extra or {})})
         env = {**ENV, "PR_NUMBER": number, "GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "gh"}
         config = ns.Config.from_env(env)
         client = ns.NotionClient(config, transport=fake, sleep=lambda _s: None)
         out = io.StringIO()
         with redirect_stdout(out):
-            code = ns.main(env, client, fetch)
-        return code, out.getvalue(), fake, seen
+            code = ns.main(env, client, github)
+        return code, out.getvalue(), fake, github
 
     def test_reads_the_pr_from_the_api(self) -> None:
-        code, out, fake, seen = self.run_api(gh_pr())
-        self.assertEqual((code, seen), (0, [("o/r", "7")]))
+        code, out, fake, github = self.run_api(gh_pr())
+        self.assertEqual((code, github.paths), (0, ["/repos/o/r/pulls/7"]))
         self.assertEqual(fake.patches[0][1]["Status"], {"status": {"name": "In Review"}})
 
     def test_state_drives_the_status(self) -> None:
@@ -330,14 +378,127 @@ class ApiModeTest(unittest.TestCase):
 
     def test_invalid_number_is_rejected_before_any_call(self) -> None:
         for bad in ("0", "7; rm", "../1", "12345678901"):
-            code, out, fake, seen = self.run_api(gh_pr(), number=bad)
-            self.assertEqual((code, seen, fake.calls), (0, [], 0))
+            code, out, fake, github = self.run_api(gh_pr(), number=bad)
+            self.assertEqual((code, github.paths, fake.calls), (0, [], 0))
             self.assertIn("::warning::Invalid PR_NUMBER", out)
 
     def test_github_api_down_is_a_warning(self) -> None:
-        code, out, fake, _ = self.run_api(urllib.error.URLError("down"))
+        code, out, fake, _ = self.run_api(ns.GitHubUnavailable("GET /x -> URLError"))
         self.assertEqual((code, fake.calls), (0, 0))
         self.assertIn("::warning::GitHub API unavailable", out)
+
+
+def merged_pr(number: int, title: str, branch: str, qa_ok: bool, merged_at: str = "2026-12-10T10:00:00Z",
+              base: str = "develop") -> dict[str, Any]:
+    pr = gh_pr(number=number, state="closed", merged=True)
+    pr.update({"title": title, "merged_at": merged_at, "body": "",
+               "labels": [{"name": "qa:ok"}] if qa_ok else [{"name": "qa:ko"}]})
+    pr["head"]["ref"] = branch
+    pr["base"]["ref"] = base
+    return pr
+
+
+def release_pr(number: int = 50, merged_at: str = "2026-12-12T10:00:00Z") -> dict[str, Any]:
+    pr = gh_pr(number=number, state="closed", merged=True)
+    pr.update({"title": "release", "merged_at": merged_at, "labels": []})
+    pr["head"]["ref"] = "develop"
+    pr["base"]["ref"] = "main"
+    return pr
+
+
+class TaskAndReleaseTest(unittest.TestCase):
+    def notion(self) -> FakeNotion:
+        return FakeNotion({
+            "ds-ts": [page("p1", "TS-001 Story", status="In Progress"),
+                      page("p2", "TS-002 Story without tasks", status="In Review")],
+            "ds-task": [task("t1", "TASK-010 first", status="In Review"),
+                        task("t2", "TASK-011 second", status="In Review"),
+                        task("t3", "TASK-012 dropped", status="Cancelled")],
+        })
+
+    def release_routes(self, shipped: list[dict[str, Any]]) -> dict[str, Any]:
+        routes: dict[str, Any] = {"/repos/o/r/pulls/50/commits": [{"sha": f"c{p['number']}"} for p in shipped]}
+        for p in shipped:
+            routes[f"/repos/o/r/commits/c{p['number']}/pulls"] = [p]
+        return routes
+
+    def test_task_pr_moves_task_and_starts_the_parent_story(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 Story")],
+                           "ds-task": [task("t1", "TASK-010 first")]})
+        pr = gh_pr()
+        pr.update({"title": "feat: x (TASK-010)"})
+        pr["head"]["ref"] = "feature/TASK-010_x"
+        ApiModeTest.run_api(self, pr, fake=fake)
+        self.assertEqual(status_of(fake, "t1"), "In Review")
+        self.assertEqual(status_of(fake, "p1"), "In Progress")
+
+    def test_release_marks_qa_ok_tasks_done_and_rolls_up(self) -> None:
+        fake = self.notion()
+        shipped = [merged_pr(11, "feat: a (TASK-010)", "feature/TASK-010_a", qa_ok=True),
+                   merged_pr(12, "feat: b (TASK-011)", "feature/TASK-011_b", qa_ok=True)]
+        code, out, _, _ = ApiModeTest.run_api(self, release_pr(), number="50", fake=fake,
+                                              extra=self.release_routes(shipped))
+        self.assertEqual(code, 0)
+        self.assertEqual((status_of(fake, "t1"), status_of(fake, "t2")), ("Done", "Done"))
+        self.assertEqual(status_of(fake, "t3"), "Cancelled")
+        self.assertEqual(status_of(fake, "p1"), "Done")  # all tasks finished, some Done
+
+    def test_release_without_qa_ok_waits(self) -> None:
+        fake = self.notion()
+        shipped = [merged_pr(11, "feat: a (TASK-010)", "feature/TASK-010_a", qa_ok=True),
+                   merged_pr(12, "feat: b (TASK-011)", "feature/TASK-011_b", qa_ok=False)]
+        _, out, _, _ = ApiModeTest.run_api(self, release_pr(), number="50", fake=fake,
+                                           extra=self.release_routes(shipped))
+        self.assertEqual((status_of(fake, "t1"), status_of(fake, "t2")), ("Done", "In Review"))
+        self.assertEqual(status_of(fake, "p1"), "In Progress")  # one task still open
+        self.assertIn("Waiting for QA::PRs [12]", out)
+
+    def test_story_without_tasks_is_done_on_release(self) -> None:
+        fake = self.notion()
+        shipped = [merged_pr(13, "fix: c (TS-002)", "bugfix/TS-002_c", qa_ok=True)]
+        ApiModeTest.run_api(self, release_pr(), number="50", fake=fake, extra=self.release_routes(shipped))
+        self.assertEqual(status_of(fake, "p2"), "Done")
+
+    def test_all_tasks_cancelled_does_not_close_the_story(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 Story", status="In Progress")],
+                           "ds-task": [task("t3", "TASK-012 dropped", status="Cancelled")]})
+        shipped = [merged_pr(14, "feat: d (TASK-012)", "feature/TASK-012_d", qa_ok=True)]
+        ApiModeTest.run_api(self, release_pr(), number="50", fake=fake, extra=self.release_routes(shipped))
+        self.assertEqual(status_of(fake, "t3"), "Cancelled")
+        self.assertEqual(status_of(fake, "p1"), "In Progress")
+
+    def test_late_qa_after_release_marks_done(self) -> None:
+        fake = self.notion()
+        pr = merged_pr(11, "feat: a (TASK-010)", "feature/TASK-010_a", qa_ok=True)
+        pr["number"] = 7
+        routes = {"/repos/o/r/pulls": [release_pr(merged_at="2026-12-12T10:00:00Z")]}
+        ApiModeTest.run_api(self, pr, fake=fake, extra=routes)
+        self.assertEqual(status_of(fake, "t1"), "Done")
+
+    def test_qa_ok_before_any_release_is_not_done(self) -> None:
+        fake = self.notion()
+        pr = merged_pr(11, "feat: a (TASK-010)", "feature/TASK-010_a", qa_ok=True,
+                       merged_at="2026-12-13T10:00:00Z")
+        pr["number"] = 7
+        routes = {"/repos/o/r/pulls": [release_pr(merged_at="2026-12-12T10:00:00Z")]}
+        ApiModeTest.run_api(self, pr, fake=fake, extra=routes)
+        self.assertEqual(status_of(fake, "t1"), "In Review")
+
+    def test_non_release_pr_to_main_does_nothing(self) -> None:
+        fake = self.notion()
+        pr = release_pr()
+        pr["head"]["ref"] = "feature/x"
+        code, _, _, github = ApiModeTest.run_api(self, pr, number="50", fake=fake)
+        self.assertEqual((code, fake.patches, github.paths), (0, [], ["/repos/o/r/pulls/50"]))
+
+    def test_release_is_idempotent(self) -> None:
+        fake = self.notion()
+        shipped = [merged_pr(11, "feat: a (TASK-010)", "feature/TASK-010_a", qa_ok=True)]
+        routes = self.release_routes(shipped)
+        ApiModeTest.run_api(self, release_pr(), number="50", fake=fake, extra=routes)
+        first = len(fake.patches)
+        ApiModeTest.run_api(self, release_pr(), number="50", fake=fake, extra=routes)
+        self.assertEqual(len(fake.patches), first)
 
 
 class MainTest(unittest.TestCase):

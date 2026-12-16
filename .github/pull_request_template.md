@@ -1,6 +1,6 @@
 ## Story
 
-<!-- ID de la story Notion, lu par la synchronisation (docs/NOTION_INTEGRATION.md) -->
+<!-- ID Notion lu par la synchronisation : la tâche (TASK-NNN), ou la story si elle n'a pas de tâche -->
 Notion: 
 
 ## Ce qui change

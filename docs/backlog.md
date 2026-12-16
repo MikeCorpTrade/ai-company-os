@@ -2,7 +2,7 @@
 
 *Créé le 2026-12-13 (fin de Phase 0).*
 
-> **Miroir du backlog Notion** (ADR-0014, [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md)). Notion fait foi pour les champs produit (priorité, périmètre, critères d'acceptation, statut « Fait »). Claude Code lit ce fichier au lieu de Notion, peut y noter l'avancement technique (🟦, PR #N), mais ne modifie pas les champs produit et ne marque pas une story ✅ avant l'acceptation du CEO dans Notion. Qui modifie Notion met ce miroir à jour.
+> **Miroir du backlog Notion** (ADR-0014, [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md)). Notion fait foi pour les champs produit (priorité, périmètre, critères d'acceptation, statut « Fait »). Claude Code lit ce fichier au lieu de Notion, peut y noter l'avancement technique (🟦, PR #N), mais ne modifie pas les champs produit et ne marque pas une story ✅ (« Done » est posé dans Notion par la sync de release après le verdict QA, ADR-0016). Qui modifie Notion met ce miroir à jour.
 
 ## Conventions
 

@@ -13,8 +13,8 @@
 - Jamais de commit ni de push sur `main` ou `develop` (protégées). Une story = une branche tirée de `develop` :
   `feature/US-NNN_titre`, `feature/TS-NNN_titre`, `bugfix/BUG-NNN_titre`.
 - PR en squash vers `develop`, titre au format Conventional Commits. **Le CEO merge ; Claude ne merge jamais.**
-- **Notion est le backlog produit** (ChatGPT = PO), `docs/backlog.md` en est le miroir : le lire au lieu de Notion, ne jamais en modifier les champs produit ni marquer une story ✅ avant l'acceptation du CEO dans Notion ; signaler tout écart. Voir [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md) (ADR-0014).
-- L'ID Notion (`US/TS/BUG-NNN`) figure dans la branche, le titre de PR et la ligne `Notion:` du modèle de PR.
+- **Notion est le backlog produit** (ChatGPT = PO), `docs/backlog.md` en est le miroir : le lire au lieu de Notion, ne jamais en modifier les champs produit ni marquer une story ✅ (« Done » est posé dans Notion par la sync de release après le verdict QA `qa:ok`, ADR-0016) ; signaler tout écart. Voir [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md) (ADR-0014).
+- L'ID Notion figure dans la branche, le titre de PR et la ligne `Notion:` du modèle de PR : la tâche (`TASK-NNN`), ou la story (`US/TS/BUG-NNN`) si elle n'a pas de tâche.
 - Seul `develop` ouvre une PR vers `main` (pas de hotfix).
 - Toute nouvelle action GitHub doit être épinglée par SHA, puis ajoutée (avec ses sous-actions) à l'allowlist du repo.
 - `gh` est installé dans `~/.local/bin`.

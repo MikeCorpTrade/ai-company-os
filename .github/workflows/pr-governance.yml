@@ -22,7 +22,7 @@ jobs:
           ACTOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
-          work='^(feature|bugfix|chore|docs)/(US|TS|BUG)-[0-9]{3}_[a-z0-9-]+$'
+          work='^(feature|bugfix|chore|docs)/(US|TS|BUG|TASK)-[0-9]{3}_[a-z0-9-]+$'
           if [[ "$HEAD_REF" =~ $work ]] || [[ "$HEAD_REF" == "develop" ]]; then
             echo "✅ Nom de branche conforme : $HEAD_REF"; exit 0
           fi

@@ -28,7 +28,7 @@ Notes du CEO pour aujourd'hui (facultatif) : $ARGUMENTS
    - Dernières décisions techniques : ajouter les décisions du jour, avec date et référence (ADR, PR).
    Ne rien inventer : si une information est incertaine, l'écrire comme telle.
 2. **Mettre à jour la section « Où en est le projet » de `CLAUDE.md`** si la phase ou la prochaine étape a changé.
-3. **Ne pas modifier les champs produit** de `docs/backlog.md` : c'est le miroir du backlog Notion (ADR-0014). Y noter au plus l'avancement technique (🟦, PR #N) ; jamais ✅ avant l'acceptation du CEO dans Notion.
+3. **Ne pas modifier les champs produit** de `docs/backlog.md` : c'est le miroir du backlog Notion (ADR-0014). Y noter au plus l'avancement technique (🟦, PR #N) ; jamais ✅ (« Done » est posé dans Notion par la sync de release après le verdict QA, ADR-0016).
 4. **Commiter** :
    - Si la branche courante est `main` ou `develop`, **ne jamais y commiter**. Créer une branche `docs/<ID>_suivi-YYYYMMDD` à partir de `develop`, où `<ID>` est la story en cours (ex. `TS-001`), puis y commiter.
    - Sinon, commiter sur la branche de travail courante.

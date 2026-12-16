@@ -1,7 +1,8 @@
 name: Notion backlog sync
 
-# GitHub -> Notion: links a PR to its US/TS/BUG-NNN backlog item and moves the item forward
-# (In Progress / In Review). Notion owns product status; Done is always set by a person.
+# GitHub -> Notion: links a PR to its TASK/US/TS/BUG-NNN backlog item and moves it forward
+# (In Progress / In Review). Done (ADR-0016): a Task whose PR has the QA label qa:ok and is
+# shipped by a merged release develop -> main; a story whose Tasks are all finished.
 # Contract and setup: docs/NOTION_INTEGRATION.md. Security model: ADR-0015.
 #
 # Security:

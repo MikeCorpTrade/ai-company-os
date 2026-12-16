@@ -65,5 +65,6 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-13 | Le CEO merge, Claude ne merge jamais | CLAUDE.md |
 | 2026-12-16 | Notion = backlog produit, `docs/backlog.md` = miroir ; release `develop → main` uniquement | ADR-0014 |
 | 2026-12-16 | Aucun secret dans les workflows de PR ; secrets en environnements limités à `develop`, workflows `workflow_run` | ADR-0015 |
+| 2026-12-16 | Done automatique : tâche Done quand sa PR a `qa:ok` et est livrée sur `main` ; story Done quand ses tâches sont terminées | ADR-0016 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.

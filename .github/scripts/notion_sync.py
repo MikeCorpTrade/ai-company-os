@@ -6,19 +6,22 @@ Two modes:
   develop with the secret in a branch-restricted environment; the PR is read from the GitHub API
   (GITHUB_REPOSITORY, GITHUB_TOKEN), never from PR-controlled code or payload.
 - Event mode (wealth-quest): the pull_request event payload (GITHUB_EVENT_PATH).
-MikeCorpTrade/wealth-quest still has the previous copy of this file (event mode only).
+The file is identical in MikeCorpTrade/ai-company-os and MikeCorpTrade/wealth-quest.
 
-Contract (docs/NOTION_INTEGRATION.md):
-- GitHub -> Notion only. Notion owns product status; the sync only moves a story or bug
-  *forward* to In Progress / In Review and links the PR URL and branch.
-- A status listed in NOTION_TERMINAL_STATUSES (Done, Cancelled...) is never changed: Done is
-  set by a person after acceptance.
-- Backlog IDs (US-NNN, TS-NNN, BUG-NNN) are read from the PR title, the source branch and
-  explicit "Notion: <ID>" lines in the PR body, never from free text.
-- A page is updated only when its title starts with the exact ID and it belongs to the
-  configured Notion project. Records are never created or deleted.
-- Notion being unreachable, rate-limited, misconfigured or answering with a non-JSON body
-  never fails the check: the job reports a warning and exits 0. Programming errors still fail.
+Contract (docs/NOTION_INTEGRATION.md, ADR-0016):
+- GitHub -> Notion only. IDs (US/TS/BUG/TASK-NNN) come from the PR title, the source branch and
+  explicit "Notion: <ID>" lines in the PR body, never from free text. A page is updated only
+  when its title starts with the exact ID and it belongs to the configured Notion project.
+  Records are never created or deleted.
+- PR into develop: links (PR URL, branch); statuses move *forward* only (In Progress / In
+  Review); a Task's parent stories move to In Progress. Merged into develop = In Review.
+- Done: a Task is Done when the PR that names it carries the QA label "qa:ok" AND is shipped by
+  a merged release PR develop -> main (whichever comes last triggers it). A story is Done when
+  all its Tasks are finished (NOTION_TERMINAL_STATUSES) and at least one is Done; a story with
+  no Task follows the Task rule itself.
+- Any other terminal status (Cancelled...) is never changed.
+- Notion or GitHub being unreachable, rate-limited, misconfigured or answering with a non-JSON
+  body never fails the job: it reports a warning and exits 0. Programming errors still fail.
 
 Standard library only; tested by test_notion_sync.py (mocked Notion API).
 """
@@ -39,12 +42,14 @@ API = "https://api.notion.com/v1"
 DEFAULT_VERSION = "2025-09-03"
 DEFAULT_TITLE_PROPERTY = "Name"  # the title column of the four data sources
 DEFAULT_TERMINAL = "Done,Cancelled,Canceled,Closed,Won't Do,Archived"
+DEFAULT_DONE = "Done"
+QA_OK_LABEL = "qa:ok"  # QA verdict on a PR merged into develop (ADR-0016)
 MAX_ATTEMPTS = 4
 MAX_BACKOFF_SECONDS = 20.0
 
-# US-012, TS-005, BUG-003. Not preceded by a letter/digit, not followed by a digit, so
-# "feature/TS-005_ci" matches but "XTS-005" and "TS-0051" do not.
-ID_RE = re.compile(r"(?<![A-Za-z0-9])(US|TS|BUG)-(\d{3})(?!\d)", re.IGNORECASE)
+# US-012, TS-005, BUG-003, TASK-042. Not preceded by a letter/digit, not followed by a digit, so
+# "feature/TASK-042_ci" matches but "XTS-005" and "TS-0051" do not.
+ID_RE = re.compile(r"(?<![A-Za-z0-9])(US|TS|BUG|TASK)-(\d{3})(?!\d)", re.IGNORECASE)
 NOTION_LINE_RE = re.compile(r"^\s*(?:[-*]\s*)?\**notion\**\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
 
 IN_PROGRESS = "In Progress"
@@ -72,6 +77,7 @@ class Config:
     data_sources: dict[str, str]
     version: str = DEFAULT_VERSION
     title_property: str = DEFAULT_TITLE_PROPERTY
+    done_status: str = DEFAULT_DONE
     terminal_statuses: frozenset[str] = field(default_factory=frozenset)
 
     @staticmethod
@@ -88,6 +94,7 @@ class Config:
             },
             version=env.get("NOTION_VERSION") or DEFAULT_VERSION,
             title_property=env.get("NOTION_TITLE_PROPERTY") or DEFAULT_TITLE_PROPERTY,
+            done_status=env.get("NOTION_DONE_STATUS") or DEFAULT_DONE,
             terminal_statuses=frozenset(
                 s.strip().casefold() for s in terminal.split(",") if s.strip()
             ),
@@ -248,6 +255,9 @@ class NotionClient:
             if not result.get("has_more") or not cursor:
                 return pages
 
+    def get_page(self, page_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/pages/{page_id}")
+
     def update(self, page_id: str, properties: dict[str, Any]) -> None:
         self.request("PATCH", f"/pages/{page_id}", {"properties": properties})
 
@@ -272,114 +282,272 @@ def _backoff(attempt: int, retry_after: str | None) -> float:
 # --------------------------------------------------------------------------- sync
 
 
-def sync(event: dict[str, Any], action: str, config: Config, client: NotionClient) -> int:
-    """Apply one pull_request event. Returns the number of pages updated."""
-    progress = [0]
-    try:
-        return _sync(event, action, config, client, progress)
-    except NotionUnavailable as error:
-        error.updated = progress[0]
-        raise
+GITHUB_API = "https://api.github.com"
+PR_NUMBER_RE = re.compile(r"^[1-9][0-9]{0,8}$")
+MAX_RELEASE_COMMIT_PAGES = 3  # GitHub lists at most 250 commits per PR
+
+GitHubGet = Callable[[str], Any]  # API path -> parsed JSON
 
 
-def _sync(
-    event: dict[str, Any], action: str, config: Config, client: NotionClient, progress: list[int]
+class GitHubUnavailable(Exception):
+    """The GitHub API could not be reached or refused the request."""
+
+
+def github_client(token: str) -> GitHubGet:
+    def get(path: str) -> Any:
+        request = urllib.request.Request(
+            GITHUB_API + path,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=25) as response:  # noqa: S310 - fixed host
+                return json.loads(response.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+            raise GitHubUnavailable(f"GET {path.split('?')[0]} -> {type(error).__name__}") from None
+
+    return get
+
+
+@dataclass
+class Run:
+    """One sync run: Notion and GitHub clients plus the progress counter for error reports."""
+
+    config: Config
+    client: NotionClient
+    github: GitHubGet | None = None
+    repo: str = ""
+    changed: int = 0
+
+    def update(self, page_id: str, props: dict[str, Any]) -> None:
+        self.client.update(page_id, props)
+        self.changed += 1
+
+    def is_terminal(self, status: str | None) -> bool:
+        return status is not None and status.casefold() in self.config.terminal_statuses
+
+
+def has_label(pr: dict[str, Any], name: str) -> bool:
+    return any((label or {}).get("name") == name for label in pr.get("labels") or [])
+
+
+def sync(
+    event: dict[str, Any],
+    action: str,
+    config: Config,
+    client: NotionClient,
+    github: GitHubGet | None = None,
+    repo: str = "",
 ) -> int:
-    pr = event.get("pull_request") or {}
-    if (pr.get("base") or {}).get("ref") != "develop":
-        print("PR does not target develop; nothing to sync.")
-        return 0
+    """Apply one pull_request event. Returns the number of pages updated."""
+    run = Run(config, client, github, repo)
+    try:
+        _sync(run, event, action)
+    except NotionUnavailable as error:
+        error.updated = run.changed
+        raise
+    return run.changed
 
+
+def _sync(run: Run, event: dict[str, Any], action: str) -> None:
+    pr = event.get("pull_request") or {}
+    base = (pr.get("base") or {}).get("ref")
+    merged = bool(pr.get("merged") or pr.get("merged_at"))
+
+    if base == "main":
+        if merged and (pr.get("head") or {}).get("ref") == "develop":
+            release(run, pr)
+        else:
+            print("PR to main that is not a merged release from develop; nothing to sync.")
+        return
+    if base != "develop":
+        print("PR does not target develop or main; nothing to sync.")
+        return
+
+    develop_sync(run, pr, action)
+    if merged and has_label(pr, QA_OK_LABEL) and released_after(run, pr):
+        # QA said OK after the release that shipped this PR: Done now.
+        print(f"PR #{pr.get('number')}: {QA_OK_LABEL} and already released; marking Done.")
+        apply_done(run, pr)
+
+
+def find_pages(run: Run, identifier: str) -> list[dict[str, Any]]:
+    source = run.config.data_sources.get(kind_of(identifier), "")
+    if not source:
+        print(f"::notice::No data source configured for {kind_of(identifier)}; {identifier} skipped.")
+        return []
+    candidates = run.client.query(
+        source, {"property": run.config.title_property, "title": {"starts_with": identifier}}
+    )
+    pages = [
+        p
+        for p in candidates
+        if title_matches(page_title(p), identifier) and belongs_to_project(p, run.config.project_id)
+    ]
+    if not pages:
+        print(f"::notice::{identifier}: no matching record in this Notion project.")
+    elif len(pages) > 1:
+        print(f"::warning::{identifier}: {len(pages)} records match; all are updated.")
+    return pages
+
+
+def develop_sync(run: Run, pr: dict[str, Any], action: str) -> None:
+    """PR into develop: links, forward-only statuses; a Task's parents move to In Progress."""
     branch = (pr.get("head") or {}).get("ref", "")
     identifiers = extract_ids(pr.get("title", ""), branch, pr.get("body") or "")
     if not identifiers:
-        print("No US/TS/BUG-NNN in the PR title, branch or 'Notion:' lines; nothing to sync.")
-        return 0
+        print("No US/TS/BUG/TASK-NNN in the PR title, branch or 'Notion:' lines; nothing to sync.")
+        return
 
-    merged = bool(pr.get("merged"))
+    merged = bool(pr.get("merged") or pr.get("merged_at"))
     draft = bool(pr.get("draft"))
     pr_url = pr.get("html_url", "")
     print(f"PR #{pr.get('number')} action={action} merged={merged} draft={draft} ids={identifiers}")
 
-    changed = 0
     for identifier in identifiers:
         kind = kind_of(identifier)
-        source = config.data_sources.get(kind, "")
-        if not source:
-            print(f"::notice::No data source configured for {kind}; {identifier} skipped.")
-            continue
-        candidates = client.query(
-            source, {"property": config.title_property, "title": {"starts_with": identifier}}
-        )
-        pages = [
-            p
-            for p in candidates
-            if title_matches(page_title(p), identifier) and belongs_to_project(p, config.project_id)
-        ]
-        if not pages:
-            print(f"::notice::{identifier}: no matching record in this Notion project.")
-            continue
-        if len(pages) > 1:
-            print(f"::warning::{identifier}: {len(pages)} records match; all are updated.")
-
-        for page in pages:
+        for page in find_pages(run, identifier):
             props = link_properties(page, pr_url, branch)
             status = current_status(page)
             if status is not None:
-                target = next_status(kind, action, merged, draft, status, config.terminal_statuses)
+                target = next_status(kind, action, merged, draft, status, run.config.terminal_statuses)
                 if target:
                     props["Status"] = {"status": {"name": target}}
                     print(f"{identifier}: status {status!r} -> {target!r}")
                 else:
                     print(f"{identifier}: status {status!r} kept")
             if props:
-                client.update(page["id"], props)
-                changed += 1
-                progress[0] = changed
+                run.update(page["id"], props)
 
-            if config.data_sources.get("TASK"):
-                changed += _link_child_tasks(client, config, page, kind, pr_url, branch)
-                progress[0] = changed
-    return changed
+            if kind == "TASK":
+                if action != "closed" or merged:
+                    for parent_kind, parent_id in task_parents(page):
+                        start_parent(run, parent_kind, parent_id)
+            elif run.config.data_sources.get("TASK"):
+                for task in child_tasks(run, page, kind):
+                    task_props = link_properties(task, pr_url, branch)
+                    if task_props:
+                        run.update(task["id"], task_props)
 
 
-def _link_child_tasks(
-    client: NotionClient, config: Config, parent: dict[str, Any], kind: str, pr_url: str, branch: str
-) -> int:
-    """Child tasks get the PR link only; their status stays manual."""
-    tasks = client.query(
-        config.data_sources["TASK"],
-        {"property": RELATION_BY_KIND[kind], "relation": {"contains": parent["id"]}},
+def task_parents(task: dict[str, Any]) -> list[tuple[str, str]]:
+    """(kind, page id) of the stories and bugs a Task belongs to."""
+    props = task.get("properties", {})
+    parents: list[tuple[str, str]] = []
+    for kind, relation in RELATION_BY_KIND.items():
+        for item in (props.get(relation) or {}).get("relation") or []:
+            if item.get("id"):
+                parents.append((kind, item["id"]))
+    return parents
+
+
+def child_tasks(run: Run, story: dict[str, Any], kind: str) -> list[dict[str, Any]]:
+    source = run.config.data_sources.get("TASK", "")
+    if not source or kind not in RELATION_BY_KIND:
+        return []
+    tasks = run.client.query(
+        source, {"property": RELATION_BY_KIND[kind], "relation": {"contains": story["id"]}}
     )
-    changed = 0
-    for task in tasks:
-        if not belongs_to_project(task, config.project_id):
-            continue
-        props = link_properties(task, pr_url, branch)
-        if props:
-            client.update(task["id"], props)
-            changed += 1
-    return changed
+    return [t for t in tasks if belongs_to_project(t, run.config.project_id)]
 
 
-GITHUB_API = "https://api.github.com"
-PR_NUMBER_RE = re.compile(r"^[1-9][0-9]{0,8}$")
+def start_parent(run: Run, kind: str, parent_id: str) -> None:
+    """A story whose Task is being worked on moves to In Progress (never backwards)."""
+    parent = run.client.get_page(parent_id)
+    if not belongs_to_project(parent, run.config.project_id):
+        return
+    status = current_status(parent)
+    if status is None or run.is_terminal(status) or RANK.get(status, 0) > 0:
+        return
+    run.update(parent_id, {"Status": {"status": {"name": IN_PROGRESS}}})
+    print(f"{kind} parent {parent_id}: status {status!r} -> {IN_PROGRESS!r}")
 
-FetchPr = Callable[[str, str, str], dict[str, Any]]
+
+def set_done(run: Run, page: dict[str, Any], label: str) -> None:
+    status = current_status(page)
+    if status is None or run.is_terminal(status):
+        print(f"{label}: status {status!r} kept")
+        return
+    run.update(page["id"], {"Status": {"status": {"name": run.config.done_status}}})
+    print(f"{label}: status {status!r} -> {run.config.done_status!r}")
 
 
-def fetch_pr(repo: str, number: str, token: str) -> dict[str, Any]:
-    """The PR as GitHub has it now (API mode). Network/HTTP errors raise URLError/OSError."""
-    request = urllib.request.Request(
-        f"{GITHUB_API}/repos/{repo}/pulls/{number}",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
+def roll_up(run: Run, kind: str, story: dict[str, Any]) -> None:
+    """A story is Done when all its Tasks are finished and at least one is Done."""
+    if not belongs_to_project(story, run.config.project_id):
+        return
+    tasks = child_tasks(run, story, kind)
+    statuses = [current_status(t) for t in tasks]
+    done = run.config.done_status.casefold()
+    if not tasks or not all(run.is_terminal(s) for s in statuses):
+        return
+    if not any((s or "").casefold() == done for s in statuses):
+        return
+    set_done(run, story, f"{kind} {story['id']} (all tasks finished)")
+
+
+def apply_done(run: Run, pr: dict[str, Any]) -> None:
+    """Released and QA OK: the PR's Tasks are Done; stories roll up; a story without Tasks is Done."""
+    branch = (pr.get("head") or {}).get("ref", "")
+    for identifier in extract_ids(pr.get("title", ""), branch, pr.get("body") or ""):
+        kind = kind_of(identifier)
+        for page in find_pages(run, identifier):
+            if kind == "TASK":
+                set_done(run, page, identifier)
+                for parent_kind, parent_id in task_parents(page):
+                    roll_up(run, parent_kind, run.client.get_page(parent_id))
+            elif child_tasks(run, page, kind):
+                roll_up(run, kind, page)
+            else:
+                set_done(run, page, identifier)
+
+
+def released_after(run: Run, pr: dict[str, Any]) -> bool:
+    """True when a release PR develop -> main was merged after this PR was merged into develop."""
+    merged_at = pr.get("merged_at") or ""
+    if not run.github or not run.repo or not merged_at:
+        return False
+    releases = run.github(
+        f"/repos/{run.repo}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=50"
     )
-    with urllib.request.urlopen(request, timeout=25) as response:  # noqa: S310 - fixed https host
-        return json.loads(response.read().decode("utf-8"))
+    return any(
+        (r.get("head") or {}).get("ref") == "develop" and (r.get("merged_at") or "") > merged_at
+        for r in releases or []
+    )
+
+
+def release(run: Run, release_pr: dict[str, Any]) -> None:
+    """Release develop -> main merged: every shipped PR with qa:ok has its items marked Done."""
+    if not run.github or not run.repo:
+        print("::warning::No GitHub API access; release not synced to Notion.")
+        return
+    number = release_pr.get("number")
+    shipped: dict[int, dict[str, Any]] = {}
+    for page_no in range(1, MAX_RELEASE_COMMIT_PAGES + 1):
+        commits = run.github(f"/repos/{run.repo}/pulls/{number}/commits?per_page=100&page={page_no}")
+        for commit in commits or []:
+            for pr in run.github(f"/repos/{run.repo}/commits/{commit.get('sha')}/pulls") or []:
+                if (pr.get("base") or {}).get("ref") == "develop" and pr.get("merged_at"):
+                    shipped[int(pr["number"])] = pr
+        if len(commits or []) < 100:
+            break
+
+    print(f"Release PR #{number} ships PRs {sorted(shipped)}")
+    waiting = []
+    for pr_number in sorted(shipped):
+        pr = shipped[pr_number]
+        if has_label(pr, QA_OK_LABEL):
+            apply_done(run, pr)
+        else:
+            waiting.append(pr_number)
+    if waiting:
+        print(
+            f"::warning title=Waiting for QA::PRs {waiting} are released without '{QA_OK_LABEL}': "
+            "their Notion items stay In Review until the QA verdict is OK."
+        )
 
 
 def action_from_pr(pr: dict[str, Any]) -> str:
@@ -389,18 +557,16 @@ def action_from_pr(pr: dict[str, Any]) -> str:
     return "draft" if pr.get("draft") else "opened"
 
 
-def load_event(env: dict[str, str], fetch: FetchPr) -> tuple[dict[str, Any] | None, str]:
+def load_event(
+    env: dict[str, str], github: GitHubGet | None
+) -> tuple[dict[str, Any] | None, str]:
     number = env.get("PR_NUMBER", "")
     if number:
         repo = env.get("GITHUB_REPOSITORY", "")
-        if not PR_NUMBER_RE.match(number) or not repo:
+        if not PR_NUMBER_RE.match(number) or not repo or github is None:
             print("::warning::Invalid PR_NUMBER or GITHUB_REPOSITORY; Notion sync skipped.")
             return None, ""
-        try:
-            pr = fetch(repo, number, env.get("GITHUB_TOKEN", ""))
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
-            print(f"::warning::GitHub API unavailable ({type(error).__name__}); Notion sync skipped.")
-            return None, ""
+        pr = github(f"/repos/{repo}/pulls/{number}")
         if ((pr.get("head") or {}).get("repo") or {}).get("full_name") != repo:
             print("PR from a fork or a deleted branch; nothing to sync.")
             return None, ""
@@ -418,10 +584,17 @@ def load_event(env: dict[str, str], fetch: FetchPr) -> tuple[dict[str, Any] | No
 def main(
     env: dict[str, str] | None = None,
     client: NotionClient | None = None,
-    fetch: FetchPr = fetch_pr,
+    github: GitHubGet | None = None,
 ) -> int:
     env = dict(os.environ) if env is None else env
-    event, action = load_event(env, fetch)
+    repo = env.get("GITHUB_REPOSITORY", "")
+    if github is None and env.get("GITHUB_TOKEN"):
+        github = github_client(env["GITHUB_TOKEN"])
+    try:
+        event, action = load_event(env, github)
+    except GitHubUnavailable as error:
+        print(f"::warning::GitHub API unavailable ({error}); Notion sync skipped.")
+        return 0
     if not event or not event.get("pull_request"):
         if event is not None:
             print("Event has no pull_request; nothing to sync.")
@@ -437,12 +610,15 @@ def main(
         return 0
 
     try:
-        changed = sync(event, action, config, client or NotionClient(config))
+        changed = sync(event, action, config, client or NotionClient(config), github, repo)
     except NotionUnavailable as error:
         print(
             f"::warning title=Notion sync incomplete::{error}. {error.updated} page(s) were "
             "updated before the failure; re-run the workflow to finish."
         )
+        return 0
+    except GitHubUnavailable as error:
+        print(f"::warning title=Notion sync incomplete::GitHub API unavailable ({error}).")
         return 0
     print(f"Notion sync complete: {changed} page(s) updated.")
     return 0

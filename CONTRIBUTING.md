@@ -12,7 +12,9 @@ bugfix/BUG-003_titre-court         (tirée de develop)
 chore/… , docs/…                   (même format, avec un ID US/TS/BUG)
 ```
 
-Le nom de branche doit respecter la regex `^(feature|bugfix|chore|docs)/(US|TS|BUG)-[0-9]{3}_[a-z0-9-]+$`. La CI le vérifie.
+Le nom de branche doit respecter la regex `^(feature|bugfix|chore|docs)/(US|TS|BUG|TASK)-[0-9]{3}_[a-z0-9-]+$`. La CI le vérifie. Une PR réalise normalement une **tâche** Notion (`feature/TASK-042_titre`) ; elle ne nomme une story directement que si celle-ci n'a pas de tâche.
+
+**Done dans Notion** (ADR-0016) : une tâche passe à Done quand sa PR porte le label **`qa:ok`** (verdict QA) **et** qu'une release `develop → main` qui la contient est mergée ; une story passe à Done quand toutes ses tâches sont terminées. Tant qu'il n'y a pas d'agent QA (pas encore d'application), le CEO pose `qa:ok` ou `qa:ko` à la main sur la PR mergée dans `develop`.
 
 ### Règles
 
