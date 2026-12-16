@@ -5,6 +5,8 @@ allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git b
 
 # Fin de journée
 
+> Les permissions `git push` / `git switch` ci-dessus ne sont pas limitées par branche : l'interdiction de pousser sur `main` ou `develop` repose ici sur le texte. Le vrai garde-fou est côté GitHub (rulesets : aucun push direct) et le hook local `pre-push`.
+
 Contexte actuel :
 
 - Branche : !`git branch --show-current`

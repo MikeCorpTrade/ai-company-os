@@ -29,7 +29,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 - **TS-001 — Pipeline de gouvernance et revue IA** : PR #1 `feature/TS-001_pipeline-gouvernance-et-revue-ia` → `develop`, **pas encore mergée**.
   - Fait : workflows `pr-governance`, `security`, `ai-review` (deux agents indépendants, revue à la demande via le label `ai-review`, Sonnet, 20 tours maximum, outils d'écriture et web interdits).
-  - État au dernier commit (`0d5c493`) : les 5 checks requis sont au vert ; `ai-code-review` et `ai-security-review` sont en échec (token).
+  - État : les 5 checks requis sont au vert ; depuis le nouveau token (2026-12-16), `ai-code-review` et `ai-security-review` tournent et le workflow publie leurs deux synthèses.
   - Reste : faire fonctionner les agents IA (voir bug ci-dessous), vérifier leurs deux commentaires, puis merge par le CEO.
 
 ## Bugs connus
