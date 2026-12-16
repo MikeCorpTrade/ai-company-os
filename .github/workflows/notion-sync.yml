@@ -2,77 +2,66 @@ name: Notion backlog sync
 
 # GitHub -> Notion: links a PR to its US/TS/BUG-NNN backlog item and moves the item forward
 # (In Progress / In Review). Notion owns product status; Done is always set by a person.
-# Contract and setup: docs/NOTION_INTEGRATION.md.
+# Contract and setup: docs/NOTION_INTEGRATION.md. Security model: ADR-0015.
 #
 # Security:
-# - The sync script is checked out from the PR's BASE commit, never from the PR head, so a
-#   branch cannot rewrite the code that runs with NOTION_API_KEY. A change to the script takes
-#   effect after it is merged into develop.
-# - Fork PRs never get the secret (job skipped). Dependabot PRs get no Actions secrets: the
-#   script then reports a warning and exits 0.
-# - Notion being down, rate-limited or misconfigured never fails this check (warning only).
-#   This workflow is advisory: it must not be a required check and it never deploys.
-# The script's own tests run without secrets on the PR head (job notion-sync-tests).
+# - Triggered by `workflow_run` after the secret-free "PR event" relay. GitHub always runs this
+#   file and the script from the default branch (develop): no PR or pushed branch can change
+#   the code that holds NOTION_API_KEY.
+# - NOTION_API_KEY lives in the GitHub environment `notion`, whose deployment branches are
+#   limited to develop: a workflow pushed on another branch cannot read it.
+# - The PR is read from the GitHub API (PR_NUMBER validated by the script); the relay's run
+#   title is only used to find the number. Forks are skipped.
+# - Notion or GitHub being down, rate-limited or misconfigured never fails (warning only). This
+#   workflow is advisory and never deploys.
 
 on:
-  pull_request:
-    branches: [develop, main]
-    types: [opened, edited, reopened, synchronize, ready_for_review, converted_to_draft, closed]
+  workflow_run:
+    workflows: [PR event]
+    types: [completed]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  notion-sync-tests:
-    name: Notion sync tests
-    if: github.event.action != 'closed'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Unit tests (Notion API mocked)
-        run: python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
-
   sync-notion:
     name: Sync backlog to Notion
-    # Only what the checkout needs (the twin repository is private); the sync itself uses no
-    # GitHub token.
-    permissions:
-      contents: read
     if: >-
-      github.event.pull_request.base.ref == 'develop' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: notion
+    permissions:
+      contents: read
+      pull-requests: read
     concurrency:
-      # One sync at a time per PR; a running sync is never cancelled mid-update. GitHub keeps at
-      # most one pending run per group: intermediate events can be dropped, the latest still runs.
-      # The end state is still right: the latest event carries the PR's latest state.
-      group: notion-sync-${{ github.event.pull_request.number }}
+      # One sync at a time per branch; a running sync is never cancelled mid-update. GitHub keeps
+      # at most one pending run per group; the script reads the PR's current state, so the last
+      # run leaves Notion right.
+      group: notion-sync-${{ github.event.workflow_run.head_branch }}
       cancel-in-progress: false
     steps:
-      - name: Checkout the trusted base commit
+      - name: Checkout develop (trusted code)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           sparse-checkout: .github/scripts
-      - name: Synchronise PR with Notion
+      - name: Synchronise the PR with Notion
         env:
           NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
           NOTION_VERSION: "2025-09-03"
-          # Identifiers, not credentials: useless without the token. Same data sources in
-          # both repositories; the project page partitions them.
+          # Identifiers, not credentials: useless without the token.
           NOTION_PROJECT_PAGE_ID: "43738647-d9d5-81ce-814d-caafb7cdd1c4"
           NOTION_USER_STORIES_DATA_SOURCE_ID: "43738647-d9d5-812b-bb59-000b3e722616"
           NOTION_TECH_STORIES_DATA_SOURCE_ID: "43738647-d9d5-812e-804c-000b80793edc"
           NOTION_BUGS_DATA_SOURCE_ID: "43738647-d9d5-817a-8534-000b19319f52"
           NOTION_TASKS_DATA_SOURCE_ID: "43738647-d9d5-814f-be89-000bd21cd62f"
         run: |
-          if [ ! -f .github/scripts/notion_sync.py ]; then
-            echo "::notice::The base branch has no Notion sync script yet; nothing to do."
+          number="$(printf '%s' "$RUN_TITLE" | sed -nE 's/^PR #([0-9]+) .*$/\1/p')"
+          if [ -z "$number" ]; then
+            echo "::warning::No PR number in the relay run title; Notion sync skipped."
             exit 0
           fi
-          python3 .github/scripts/notion_sync.py
+          PR_NUMBER="$number" python3 -I .github/scripts/notion_sync.py

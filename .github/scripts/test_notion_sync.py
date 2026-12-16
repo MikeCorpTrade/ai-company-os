@@ -175,6 +175,12 @@ class NextStatusTest(unittest.TestCase):
                                    ("converted_to_draft", False)):
                 self.assertIsNone(self.check(current, action, merged=merged), (current, action))
 
+    def test_draft_state_api_mode(self) -> None:
+        self.assertEqual(self.check("Not started", "draft", draft=True), "In Progress")
+        self.assertEqual(self.check("In Review", "draft", draft=True), "In Progress")
+        self.assertIsNone(self.check("In Progress", "draft", draft=True))
+        self.assertIsNone(self.check("Done", "draft", draft=True))
+
     def test_explicit_rollbacks(self) -> None:
         self.assertEqual(self.check("In Review", "converted_to_draft"), "In Progress")
         self.assertEqual(self.check("In Review", "closed"), "In Progress")
@@ -251,6 +257,89 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(fake.calls, 1)
 
 
+class LinkAndProgressTest(unittest.TestCase):
+    def test_links_already_right_are_not_rewritten(self) -> None:
+        story = page("p1", "TS-001 x", status="In Review")
+        story["properties"]["Pull Request"]["url"] = "https://github.com/o/r/pull/7"
+        story["properties"]["Git Branch"]["rich_text"] = [{"plain_text": "feature/TS-001_x"}]
+        fake = FakeNotion({"ds-ts": [story]})
+        self.assertEqual(run_sync(fake, event()), 0)
+        self.assertEqual(fake.patches, [])
+
+    def test_partial_failure_reports_pages_already_updated(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x")], "ds-us": [page("u1", "US-002 y")]},)
+        calls = {"n": 0}
+        original = fake.__call__
+
+        def flaky(request: Any, timeout: float) -> FakeResponse:
+            calls["n"] += 1
+            if calls["n"] > 3:  # TS-001 query + its PATCH + task query succeed, then Notion fails
+                raise http_error(401)
+            return original(request, timeout)
+
+        config = ns.Config.from_env(ENV)
+        client = ns.NotionClient(config, transport=flaky, sleep=lambda _s: None)
+        with redirect_stdout(io.StringIO()), self.assertRaises(ns.NotionUnavailable) as caught:
+            ns.sync(event(title="feat: x (TS-001, US-002)"), "opened", config, client)
+        self.assertEqual(caught.exception.updated, 1)
+
+
+def gh_pr(number: int = 7, state: str = "open", draft: bool = False, merged: bool = False,
+          head_repo: str | None = "o/r") -> dict[str, Any]:
+    pr = event(draft=draft, merged=merged)["pull_request"]
+    pr.update({"number": number, "state": state})
+    pr["head"]["repo"] = {"full_name": head_repo} if head_repo else None
+    return pr
+
+
+class ApiModeTest(unittest.TestCase):
+    def run_api(self, pr: dict[str, Any] | Exception, number: str = "7",
+                fake: FakeNotion | None = None) -> tuple[int, str, FakeNotion, list[tuple[str, str]]]:
+        fake = fake or FakeNotion({"ds-ts": [page("p1", "TS-001 x")]})
+        seen: list[tuple[str, str]] = []
+
+        def fetch(repo: str, num: str, token: str) -> dict[str, Any]:
+            seen.append((repo, num))
+            if isinstance(pr, Exception):
+                raise pr
+            return pr
+
+        env = {**ENV, "PR_NUMBER": number, "GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "gh"}
+        config = ns.Config.from_env(env)
+        client = ns.NotionClient(config, transport=fake, sleep=lambda _s: None)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = ns.main(env, client, fetch)
+        return code, out.getvalue(), fake, seen
+
+    def test_reads_the_pr_from_the_api(self) -> None:
+        code, out, fake, seen = self.run_api(gh_pr())
+        self.assertEqual((code, seen), (0, [("o/r", "7")]))
+        self.assertEqual(fake.patches[0][1]["Status"], {"status": {"name": "In Review"}})
+
+    def test_state_drives_the_status(self) -> None:
+        _, _, fake, _ = self.run_api(gh_pr(draft=True))
+        self.assertEqual(fake.patches[0][1]["Status"], {"status": {"name": "In Progress"}})
+        _, _, fake, _ = self.run_api(gh_pr(state="closed", merged=True))
+        self.assertEqual(fake.patches[0][1]["Status"], {"status": {"name": "In Review"}})
+
+    def test_fork_or_deleted_head_is_skipped(self) -> None:
+        for head in ("someone/fork", None):
+            code, _, fake, _ = self.run_api(gh_pr(head_repo=head))
+            self.assertEqual((code, fake.calls), (0, 0))
+
+    def test_invalid_number_is_rejected_before_any_call(self) -> None:
+        for bad in ("0", "7; rm", "../1", "12345678901"):
+            code, out, fake, seen = self.run_api(gh_pr(), number=bad)
+            self.assertEqual((code, seen, fake.calls), (0, [], 0))
+            self.assertIn("::warning::Invalid PR_NUMBER", out)
+
+    def test_github_api_down_is_a_warning(self) -> None:
+        code, out, fake, _ = self.run_api(urllib.error.URLError("down"))
+        self.assertEqual((code, fake.calls), (0, 0))
+        self.assertIn("::warning::GitHub API unavailable", out)
+
+
 class MainTest(unittest.TestCase):
     def run_main(self, env: dict[str, str], evt: dict[str, Any], client: ns.NotionClient | None = None) -> tuple[int, str]:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
@@ -273,7 +362,7 @@ class MainTest(unittest.TestCase):
         fake = FakeNotion({}, failures=[http_error(502)] * ns.MAX_ATTEMPTS)
         code, out = self.run_main(ENV, event(), ns.NotionClient(config, transport=fake, sleep=lambda _s: None))
         self.assertEqual(code, 0)
-        self.assertIn("::warning title=Notion sync skipped::", out)
+        self.assertIn("::warning title=Notion sync incomplete::", out)
         self.assertNotIn("test-token", out)
 
 

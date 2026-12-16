@@ -81,15 +81,19 @@ PR vers `develop` depuis une branche du repo (jamais depuis un fork).
 
 ## Sécurité
 
-- `NOTION_API_KEY` est un **secret Actions** du repo (intégration interne partagée avec les
-  quatre sources de données du backlog uniquement). Jamais dans le code, les docs, les
-  variables ou les logs ; les logs ne montrent que le code HTTP et le code d'erreur Notion.
-- Le script est exécuté depuis le commit de **base** de la PR : une branche ne peut pas changer
-  le code qui détient le token. Les forks ne le reçoivent jamais ; Dependabot non plus
-  (avertissement).
+- `NOTION_API_KEY` est un secret de l'**environnement GitHub `notion`**, limité à la branche
+  `develop` (ADR-0015) — pas un secret de dépôt. Intégration interne partagée avec les quatre
+  sources de données du backlog uniquement. Jamais dans le code, les docs, les variables ou les
+  logs ; les logs ne montrent que le code HTTP et le code d'erreur Notion.
+- La synchronisation tourne en `workflow_run` après le relais sans secret `pr-event.yml` : GitHub
+  exécute le workflow et le script **depuis `develop`**. Ni une PR ni une branche poussée ne peut
+  modifier le code qui détient le token, ni lire le secret. La PR est relue via l'API GitHub
+  (`PR_NUMBER` validé) ; les forks sont ignorés.
+- `wealth-quest` (dépôt privé, GitHub Free) garde l'ancien mode `pull_request` : risque accepté
+  par le propriétaire.
 - Les IDs de page et de sources de données du workflow sont des identifiants, pas des secrets
   (le repo est public : ils sont inutilisables sans le token).
-- Rotation : Notion → Integrations, puis `gh secret set NOTION_API_KEY`.
+- Rotation : Notion → Integrations, puis *Settings → Environments → notion → Secrets*.
 
 ## Tests
 

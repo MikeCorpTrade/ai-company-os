@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Sync pull-request lifecycle metadata to the project's Notion backlog.
 
-Twin copies: MikeCorpTrade/wealth-quest and MikeCorpTrade/ai-company-os keep this file
-byte-identical (only the workflow's environment differs). Change both together.
+Two modes:
+- API mode (ai-company-os, ADR-0015): PR_NUMBER is set by a workflow_run job that runs from
+  develop with the secret in a branch-restricted environment; the PR is read from the GitHub API
+  (GITHUB_REPOSITORY, GITHUB_TOKEN), never from PR-controlled code or payload.
+- Event mode (wealth-quest): the pull_request event payload (GITHUB_EVENT_PATH).
+MikeCorpTrade/wealth-quest still has the previous copy of this file (event mode only).
 
 Contract (docs/NOTION_INTEGRATION.md):
 - GitHub -> Notion only. Notion owns product status; the sync only moves a story or bug
@@ -56,7 +60,9 @@ RELATION_BY_KIND = {
 
 
 class NotionUnavailable(Exception):
-    """Notion could not be reached or refused the request; the sync is skipped."""
+    """Notion could not be reached or refused the request; the sync stops."""
+
+    updated = 0  # pages already updated before the failure (set by sync())
 
 
 @dataclass(frozen=True)
@@ -155,19 +161,27 @@ def next_status(
             return None
         target = BUG_OPEN if kind == "BUG" else IN_PROGRESS
         return target if target != current else None
-    if action == "converted_to_draft":
-        return IN_PROGRESS if current == IN_REVIEW else None
+    if action in ("converted_to_draft", "draft"):
+        return IN_PROGRESS if current != IN_PROGRESS else None
 
     target = IN_REVIEW if (merged or not draft) else IN_PROGRESS
     return target if RANK[target] > current_rank else None
 
 
+def _rich_text(prop: dict[str, Any]) -> str:
+    return "".join(
+        part.get("plain_text") or (part.get("text") or {}).get("content", "")
+        for part in prop.get("rich_text") or []
+    )
+
+
 def link_properties(page: dict[str, Any], pr_url: str, branch: str) -> dict[str, Any]:
+    """PR URL and branch to write; values that are already right are not rewritten."""
     present = page.get("properties", {})
     props: dict[str, Any] = {}
-    if "Pull Request" in present:
+    if "Pull Request" in present and (present["Pull Request"] or {}).get("url") != pr_url:
         props["Pull Request"] = {"url": pr_url}
-    if "Git Branch" in present:
+    if "Git Branch" in present and _rich_text(present["Git Branch"] or {}) != branch[:2000]:
         props["Git Branch"] = {"rich_text": [{"type": "text", "text": {"content": branch[:2000]}}]}
     return props
 
@@ -260,6 +274,17 @@ def _backoff(attempt: int, retry_after: str | None) -> float:
 
 def sync(event: dict[str, Any], action: str, config: Config, client: NotionClient) -> int:
     """Apply one pull_request event. Returns the number of pages updated."""
+    progress = [0]
+    try:
+        return _sync(event, action, config, client, progress)
+    except NotionUnavailable as error:
+        error.updated = progress[0]
+        raise
+
+
+def _sync(
+    event: dict[str, Any], action: str, config: Config, client: NotionClient, progress: list[int]
+) -> int:
     pr = event.get("pull_request") or {}
     if (pr.get("base") or {}).get("ref") != "develop":
         print("PR does not target develop; nothing to sync.")
@@ -310,9 +335,11 @@ def sync(event: dict[str, Any], action: str, config: Config, client: NotionClien
             if props:
                 client.update(page["id"], props)
                 changed += 1
+                progress[0] = changed
 
             if config.data_sources.get("TASK"):
                 changed += _link_child_tasks(client, config, page, kind, pr_url, branch)
+                progress[0] = changed
     return changed
 
 
@@ -335,16 +362,69 @@ def _link_child_tasks(
     return changed
 
 
-def main(env: dict[str, str] | None = None, client: NotionClient | None = None) -> int:
-    env = dict(os.environ) if env is None else env
+GITHUB_API = "https://api.github.com"
+PR_NUMBER_RE = re.compile(r"^[1-9][0-9]{0,8}$")
+
+FetchPr = Callable[[str, str, str], dict[str, Any]]
+
+
+def fetch_pr(repo: str, number: str, token: str) -> dict[str, Any]:
+    """The PR as GitHub has it now (API mode). Network/HTTP errors raise URLError/OSError."""
+    request = urllib.request.Request(
+        f"{GITHUB_API}/repos/{repo}/pulls/{number}",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=25) as response:  # noqa: S310 - fixed https host
+        return json.loads(response.read().decode("utf-8"))
+
+
+def action_from_pr(pr: dict[str, Any]) -> str:
+    """API mode: the PR's current state stands in for the event action."""
+    if pr.get("state") == "closed":
+        return "closed"
+    return "draft" if pr.get("draft") else "opened"
+
+
+def load_event(env: dict[str, str], fetch: FetchPr) -> tuple[dict[str, Any] | None, str]:
+    number = env.get("PR_NUMBER", "")
+    if number:
+        repo = env.get("GITHUB_REPOSITORY", "")
+        if not PR_NUMBER_RE.match(number) or not repo:
+            print("::warning::Invalid PR_NUMBER or GITHUB_REPOSITORY; Notion sync skipped.")
+            return None, ""
+        try:
+            pr = fetch(repo, number, env.get("GITHUB_TOKEN", ""))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+            print(f"::warning::GitHub API unavailable ({type(error).__name__}); Notion sync skipped.")
+            return None, ""
+        if ((pr.get("head") or {}).get("repo") or {}).get("full_name") != repo:
+            print("PR from a fork or a deleted branch; nothing to sync.")
+            return None, ""
+        return {"pull_request": pr}, action_from_pr(pr)
+
     event_path = env.get("GITHUB_EVENT_PATH", "")
     if not event_path or not os.path.isfile(event_path):
         print("No GitHub event payload; nothing to sync.")
-        return 0
+        return None, ""
     with open(event_path, encoding="utf-8") as handle:
         event = json.load(handle)
-    if not event.get("pull_request"):
-        print("Event has no pull_request; nothing to sync.")
+    return event, env.get("GITHUB_EVENT_ACTION") or event.get("action", "")
+
+
+def main(
+    env: dict[str, str] | None = None,
+    client: NotionClient | None = None,
+    fetch: FetchPr = fetch_pr,
+) -> int:
+    env = dict(os.environ) if env is None else env
+    event, action = load_event(env, fetch)
+    if not event or not event.get("pull_request"):
+        if event is not None:
+            print("Event has no pull_request; nothing to sync.")
         return 0
 
     config = Config.from_env(env)
@@ -356,11 +436,13 @@ def main(env: dict[str, str] | None = None, client: NotionClient | None = None) 
         print("::warning::NOTION_PROJECT_PAGE_ID is not set; Notion sync skipped.")
         return 0
 
-    action = env.get("GITHUB_EVENT_ACTION") or event.get("action", "")
     try:
         changed = sync(event, action, config, client or NotionClient(config))
     except NotionUnavailable as error:
-        print(f"::warning title=Notion sync skipped::{error}. The backlog was not updated.")
+        print(
+            f"::warning title=Notion sync incomplete::{error}. {error.updated} page(s) were "
+            "updated before the failure; re-run the workflow to finish."
+        )
         return 0
     print(f"Notion sync complete: {changed} page(s) updated.")
     return 0

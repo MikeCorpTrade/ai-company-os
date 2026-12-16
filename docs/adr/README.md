@@ -18,3 +18,4 @@ Format MADR court. Un ADR n'est jamais modifié après son acceptation : on le r
 | [0012](0012-session-auth.md) | Sessions serveur | Accepté |
 | [0013](0013-git-workflow-and-ci.md) | Workflow Git, protection, CI/CD | Accepté, hotfix remplacé par 0014 |
 | [0014](0014-notion-backlog-and-release-flow.md) | Backlog produit dans Notion, release `develop → main` uniquement | Accepté |
+| [0015](0015-secrets-in-branch-restricted-environments.md) | Secrets dans des environnements limités à `develop`, workflows `workflow_run` | Accepté |

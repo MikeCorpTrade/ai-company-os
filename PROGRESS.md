@@ -37,6 +37,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - Fait : sync GitHub → Notion corrigée (script lu depuis la base, IDs exacts, statuts uniquement vers l'avant, avertissement si Notion est indisponible, 19 tests), plus de `hotfix/*`, outils des agents IA restreints, ADR-0014 (la 14ᵉ ADR), `docs/NOTION_INTEGRATION.md`.
   - Retours des agents IA du 2026-12-16 traités (réponse Notion non JSON, colonne titre configurable, permissions, outils de l'agent).
   - Repli d'amorçage des consignes retiré : elles viennent uniquement de `develop`.
+  - Secrets protégés (ADR-0015) : relais `pr-event.yml` sans secret ; synchronisation Notion et revues IA en `workflow_run` depuis `develop`, secrets dans les environnements `notion` et `ai-review` limités à `develop`.
   - Reste : merge de la PR #5 après la PR #1 (PR #3 fermée le 2026-12-16).
 
 ## Bugs connus
@@ -63,5 +64,6 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-13 | Économie de tokens : revue IA à l'ouverture de la PR ou via le label `ai-review`, jamais à chaque push ; Sonnet | CONTRIBUTING.md |
 | 2026-12-13 | Le CEO merge, Claude ne merge jamais | CLAUDE.md |
 | 2026-12-16 | Notion = backlog produit, `docs/backlog.md` = miroir ; release `develop → main` uniquement | ADR-0014 |
+| 2026-12-16 | Aucun secret dans les workflows de PR ; secrets en environnements limités à `develop`, workflows `workflow_run` | ADR-0015 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.

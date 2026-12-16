@@ -1,0 +1,26 @@
+name: PR event
+
+# Relais SANS secret (ADR-0015). Pour un événement `pull_request`, GitHub exécute ce fichier tel
+# qu'il est dans la branche de la PR : il ne doit donc jamais toucher à un secret. Il enregistre
+# seulement l'événement ; notion-sync.yml et ai-review.yml l'écoutent via `workflow_run`. Ces
+# deux workflows tournent toujours depuis develop, avec leurs secrets dans des environnements
+# GitHub limités à develop. Le titre du run (numéro, action, label) est une donnée non fiable :
+# les consommateurs le valident et relisent la PR via l'API.
+
+run-name: "PR #${{ github.event.pull_request.number }} ${{ github.event.action }} ${{ github.event.label.name }}"
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, edited, reopened, synchronize, ready_for_review, converted_to_draft, closed, labeled]
+
+permissions: {}
+
+jobs:
+  record:
+    name: record-pr-event
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Événement enregistré
+        run: echo "Événement de PR enregistré pour les workflows workflow_run."

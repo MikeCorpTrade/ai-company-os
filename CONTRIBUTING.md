@@ -40,10 +40,20 @@ git config core.hooksPath .githooks
 | `pr-governance / pr-title` | Conventional Commits | Oui |
 | `security / gitleaks` | Secrets dans l'historique de la PR | Oui |
 | `security / trivy` | Vulnérabilités, secrets et mauvaises configurations du dépôt (sévérité ≥ HIGH) | Oui |
-| `ai-review / ai-code-review` | Agent de revue de code indépendant | Non (commentaires) |
-| `ai-review / ai-security-review` | Agent de revue sécurité indépendant | Non (commentaires) |
-| `Notion backlog sync / Notion sync tests` | Tests du script de synchronisation (Notion simulé) | Non (recommandé requis plus tard) |
-| `Notion backlog sync / Sync backlog to Notion` | Relie la PR à sa story Notion | Non, jamais (ne doit pas dépendre de Notion) |
+| `PR event / record-pr-event` | Relais sans secret de l'événement de PR (ADR-0015) | Non |
+| `Notion sync tests / Notion sync tests` | Tests du script de synchronisation (Notion simulé) | Non (recommandé requis plus tard) |
+
+Hors checks de PR (onglet Actions, déclenchés par `workflow_run` depuis `develop`, ADR-0015) :
+
+| Workflow | Rôle | Bloquant |
+|---|---|---|
+| `ai-review` | Deux agents IA indépendants (code, sécurité) ; synthèses publiées en commentaire | Non |
+| `Notion backlog sync` | Relie la PR à sa story Notion | Non, jamais (ne doit pas dépendre de Notion) |
+
+**Secrets** : aucun secret de dépôt pour ces workflows. `NOTION_API_KEY` est dans l'environnement
+GitHub `notion`, `CLAUDE_CODE_OAUTH_TOKEN` dans `ai-review` ; les deux environnements n'acceptent
+que la branche `develop` (*Settings → Environments → Deployment branches*). Ne jamais ajouter de
+secret à un workflow déclenché par `pull_request` ou par un push de branche de travail.
 
 Checks prévus en Phase 1 (E0) : CI backend, CI dashboard, E2E Playwright, SAST et SCA complets, contrôle des licences, release multi-arch.
 
@@ -55,7 +65,7 @@ Les agents IA consomment le quota de l'abonnement Claude du CEO. Pour le maîtri
 - Ouvrez la PR en **brouillon** tant qu'elle n'est pas prête : les brouillons ne sont pas revus.
 - Pour une nouvelle revue après des corrections, posez le label **`ai-review`** sur la PR. Il est retiré automatiquement à la fin.
 - Les agents tournent sur Sonnet, limités à 20 tours chacun. Suivi de la consommation : `/usage` dans Claude Code.
-- Secret `CLAUDE_CODE_OAUTH_TOKEN` : token généré par `claude setup-token` (abonnement Pro ou Max), enregistré avec `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R MikeCorpTrade/ai-company-os` (coller la valeur à l'invite) ou via *Settings → Secrets and variables → Actions*. Si les agents échouent en quelques millisecondes avec `is_error: true` et un coût de 0 $, le token est refusé : en générer un nouveau.
+- Secret `CLAUDE_CODE_OAUTH_TOKEN` : token généré par `claude setup-token` (abonnement Pro ou Max), enregistré dans l'environnement `ai-review` (*Settings → Environments → ai-review → Secrets*, ou `gh secret set CLAUDE_CODE_OAUTH_TOKEN --env ai-review -R MikeCorpTrade/ai-company-os`, coller la valeur à l'invite). Si les agents échouent en quelques millisecondes avec `is_error: true` et un coût de 0 $, le token est refusé : en générer un nouveau.
 
 ## Definition of Done
 
