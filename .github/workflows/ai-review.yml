@@ -1,0 +1,244 @@
+name: ai-review
+
+# Deux agents IA indépendants (revue de code, revue sécurité) sur les PR vers develop. ADR-0015.
+# - Déclenché par `workflow_run` après le relais sans secret « PR event ». GitHub exécute toujours
+#   ce fichier depuis develop : une PR ou une branche poussée ne peut pas le modifier.
+# - CLAUDE_CODE_OAUTH_TOKEN est dans l'environnement GitHub `ai-review`, limité à develop : un
+#   workflow poussé sur une autre branche ne peut pas le lire.
+# - Le checkout est celui de develop : aucun code de la PR n'est extrait. Consignes (.github/prompts)
+#   et configuration Claude (.claude/, CLAUDE.md) viennent donc de develop. L'agent lit la PR
+#   uniquement via `gh pr diff` / `gh pr view`.
+# - Anti-exfiltration (le contenu de la PR peut contenir une injection de prompt) : l'agent n'a ni
+#   `gh pr comment`, ni commentaires inline, ni `git diff`/`git log`, ni Grep/Glob. Seul Read lit
+#   des fichiers ; la lecture est interdite dans /proc, les fichiers temporaires du runner, /tmp, les
+#   fichiers cachés du répertoire personnel, /etc et .git. Sa seule sortie est sa réponse finale,
+#   publiée par le workflow, qui refuse tout texte contenant un secret ou une chaîne au format de token.
+# - Les agents commentent uniquement ; ils ne bloquent pas, ne valident pas, ne mergent pas.
+# - Économie de tokens : revue à l'ouverture / sortie de brouillon, puis à la demande en posant le
+#   label « ai-review » (retiré automatiquement ensuite). Pas de revue à chaque push.
+
+on:
+  workflow_run:
+    workflows: [PR event]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  gate:
+    name: ai-review-gate
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    outputs:
+      review: ${{ steps.decide.outputs.review }}
+      number: ${{ steps.decide.outputs.number }}
+      by_label: ${{ steps.decide.outputs.by_label }}
+    steps:
+      - name: Faut-il relire ?
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          set -euo pipefail
+          # Titre du relais (non fiable) : « PR #<n> <action> [<label>] ».
+          re='^PR #([1-9][0-9]{0,8}) ([a-z_]+) ?(.*)$'
+          if [[ ! "$RUN_TITLE" =~ $re ]]; then
+            echo "Titre de relais inattendu : pas de revue."; echo "review=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          number="${BASH_REMATCH[1]}"; action="${BASH_REMATCH[2]}"; label="${BASH_REMATCH[3]}"
+          review=false; by_label=false
+          case "$action" in
+            opened|reopened|ready_for_review) review=true ;;
+            labeled) if [ "$label" = "ai-review" ]; then review=true; by_label=true; fi ;;
+          esac
+          if [ "$review" = "true" ]; then
+            # État réel de la PR, relu via l'API : ouverte, pas en brouillon, vers develop, pas un fork.
+            state="$(gh api "repos/$REPO/pulls/$number" \
+              --jq '[.state, (.draft | tostring), .base.ref, (.head.repo.full_name // "")] | join(" ")' 2>/dev/null || true)"
+            [ "$state" = "open false develop $REPO" ] || review=false
+          fi
+          echo "PR #$number, action $action : revue=$review"
+          { echo "review=$review"; echo "number=$number"; echo "by_label=$by_label"; } >> "$GITHUB_OUTPUT"
+
+  ai-code-review:
+    name: ai-code-review
+    needs: gate
+    if: needs.gate.outputs.review == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ai-review
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      # Une nouvelle demande de revue sur la même PR remplace celle en cours.
+      group: ai-code-review-${{ needs.gate.outputs.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout de develop (aucun code de la PR)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Charger les consignes (develop)
+        id: brief
+        run: |
+          set -euo pipefail
+          f=.github/prompts/code-review.md
+          if [ ! -s "$f" ]; then
+            echo "::error::Consignes $f absentes de develop : revue impossible."; exit 1
+          fi
+          eof="BRIEF_EOF_$(openssl rand -hex 16)"  # délimiteur imprévisible
+          { echo "text<<$eof"; cat "$f"; echo "$eof"; } >> "$GITHUB_OUTPUT"
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ needs.gate.outputs.number }}
+            BASE: develop
+
+            ${{ steps.brief.outputs.text }}
+          claude_args: |
+            --model sonnet --max-turns 20
+            --disallowedTools "Edit,Write,NotebookEdit,WebSearch,WebFetch,Task,Workflow,Skill,CronCreate,CronDelete,ScheduleWakeup,EnterWorktree,SendMessage,Grep,Glob,Read(//proc/**),Read(//home/runner/work/_temp/**),Read(//tmp/**),Read(~/.*),Read(~/.*/**),Read(//etc/**),Read(./.git/**),mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Read,Bash(gh pr diff:*),Bash(gh pr view:*)"
+
+      - name: Publier la synthèse
+        # Le workflow publie la réponse finale de l'agent, après contrôle anti-secret.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          PR: ${{ needs.gate.outputs.number }}
+          REPO: ${{ github.repository }}
+          HEADER: "## 🤖 Agent Review"
+        run: |
+          set -euo pipefail
+          file="${EXECUTION_FILE:-$RUNNER_TEMP/claude-execution-output.json}"
+          out="$RUNNER_TEMP/summary.md"
+          if [ ! -s "$file" ]; then
+            echo "::error::Journal de l'agent introuvable : aucune synthèse publiée."; exit 1
+          fi
+          # Dernier message « result » de l'agent (journal JSON ou JSON Lines), à partir de l'en-tête.
+          jq -rs 'flatten | map(select(type == "object" and .type == "result")) | last | .result // ""' "$file" \
+            | awk -v h="$HEADER" 'found || index($0, h) == 1 { found = 1; print }' > "$out"
+          if [ ! -s "$out" ]; then
+            echo "::error::La réponse finale de l'agent ne contient pas l'en-tête « $HEADER » : aucune synthèse publiée."; exit 1
+          fi
+          for t in "$CLAUDE_TOKEN" "$GH_TOKEN"; do
+            # Sans espaces ni retours à la ligne : grep -F lit chaque ligne comme un motif, et une
+            # ligne vide (secret enregistré avec un retour à la ligne final) correspondrait à tout.
+            t="$(printf '%s' "$t" | tr -d '[:space:]')"
+            if [ -n "$t" ] && grep -qF -- "$t" "$out"; then
+              echo "::error::La synthèse contient un secret du workflow : publication refusée."; exit 1
+            fi
+          done
+          if grep -qE '(ghp_|ghs_|gho_|ghu_|ghr_|github_pat_|sk-ant-)[A-Za-z0-9_-]{10,}' "$out"; then
+            echo "::error::La synthèse contient une chaîne au format de token : publication refusée."; exit 1
+          fi
+          gh pr comment "$PR" --repo "$REPO" --body-file "$out"
+
+  ai-security-review:
+    name: ai-security-review
+    needs: gate
+    if: needs.gate.outputs.review == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ai-review
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      # Une nouvelle demande de revue sur la même PR remplace celle en cours.
+      group: ai-security-review-${{ needs.gate.outputs.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout de develop (aucun code de la PR)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Charger les consignes (develop)
+        id: brief
+        run: |
+          set -euo pipefail
+          f=.github/prompts/security-review.md
+          if [ ! -s "$f" ]; then
+            echo "::error::Consignes $f absentes de develop : revue impossible."; exit 1
+          fi
+          eof="BRIEF_EOF_$(openssl rand -hex 16)"  # délimiteur imprévisible
+          { echo "text<<$eof"; cat "$f"; echo "$eof"; } >> "$GITHUB_OUTPUT"
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ needs.gate.outputs.number }}
+            BASE: develop
+
+            ${{ steps.brief.outputs.text }}
+          claude_args: |
+            --model sonnet --max-turns 20
+            --disallowedTools "Edit,Write,NotebookEdit,WebSearch,WebFetch,Task,Workflow,Skill,CronCreate,CronDelete,ScheduleWakeup,EnterWorktree,SendMessage,Grep,Glob,Read(//proc/**),Read(//home/runner/work/_temp/**),Read(//tmp/**),Read(~/.*),Read(~/.*/**),Read(//etc/**),Read(./.git/**),mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Read,Bash(gh pr diff:*),Bash(gh pr view:*)"
+
+      - name: Publier la synthèse
+        # Le workflow publie la réponse finale de l'agent, après contrôle anti-secret.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          PR: ${{ needs.gate.outputs.number }}
+          REPO: ${{ github.repository }}
+          HEADER: "## 🛡️ Agent Security"
+        run: |
+          set -euo pipefail
+          file="${EXECUTION_FILE:-$RUNNER_TEMP/claude-execution-output.json}"
+          out="$RUNNER_TEMP/summary.md"
+          if [ ! -s "$file" ]; then
+            echo "::error::Journal de l'agent introuvable : aucune synthèse publiée."; exit 1
+          fi
+          # Dernier message « result » de l'agent (journal JSON ou JSON Lines), à partir de l'en-tête.
+          jq -rs 'flatten | map(select(type == "object" and .type == "result")) | last | .result // ""' "$file" \
+            | awk -v h="$HEADER" 'found || index($0, h) == 1 { found = 1; print }' > "$out"
+          if [ ! -s "$out" ]; then
+            echo "::error::La réponse finale de l'agent ne contient pas l'en-tête « $HEADER » : aucune synthèse publiée."; exit 1
+          fi
+          for t in "$CLAUDE_TOKEN" "$GH_TOKEN"; do
+            # Sans espaces ni retours à la ligne : grep -F lit chaque ligne comme un motif, et une
+            # ligne vide (secret enregistré avec un retour à la ligne final) correspondrait à tout.
+            t="$(printf '%s' "$t" | tr -d '[:space:]')"
+            if [ -n "$t" ] && grep -qF -- "$t" "$out"; then
+              echo "::error::La synthèse contient un secret du workflow : publication refusée."; exit 1
+            fi
+          done
+          if grep -qE '(ghp_|ghs_|gho_|ghu_|ghr_|github_pat_|sk-ant-)[A-Za-z0-9_-]{10,}' "$out"; then
+            echo "::error::La synthèse contient une chaîne au format de token : publication refusée."; exit 1
+          fi
+          gh pr comment "$PR" --repo "$REPO" --body-file "$out"
+
+  remove-trigger-label:
+    name: remove-trigger-label
+    needs: [gate, ai-code-review, ai-security-review]
+    if: ${{ always() && needs.gate.outputs.by_label == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Retirer le label ai-review (pour pouvoir le reposer)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ needs.gate.outputs.number }}
+          REPO: ${{ github.repository }}
+        run: gh pr edit "$PR" --repo "$REPO" --remove-label ai-review

@@ -33,6 +33,9 @@ backups/
 *.dump
 ollama-models/
 
+# Claude Code (réglages personnels)
+.claude/settings.local.json
+
 # Éditeurs / OS
 .idea/
 .vscode/*

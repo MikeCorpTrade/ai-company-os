@@ -1,0 +1,78 @@
+name: pr-governance
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-governance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  branch-name:
+    name: branch-name
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier le nom de la branche
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          ACTOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          work='^(feature|bugfix|chore|docs)/(US|TS|BUG|TASK)-[0-9]{3}_[a-z0-9-]+$'
+          if [[ "$HEAD_REF" =~ $work ]] || [[ "$HEAD_REF" == "develop" ]]; then
+            echo "✅ Nom de branche conforme : $HEAD_REF"; exit 0
+          fi
+          if [[ "$ACTOR" == "dependabot[bot]" && "$HEAD_REF" == dependabot/* ]]; then
+            echo "✅ Branche Dependabot : $HEAD_REF"; exit 0
+          fi
+          echo "::error::Nom de branche invalide « $HEAD_REF ». Attendu : feature/US-012_titre-court (voir CONTRIBUTING.md)."
+          exit 1
+
+  target-branch:
+    name: target-branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier la branche cible
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          case "$BASE_REF" in
+            develop)
+              [[ "$HEAD_REF" =~ ^(feature|bugfix|chore|docs|dependabot)/ ]] && { echo "✅ $HEAD_REF → develop"; exit 0; } ;;
+            main)
+              # Release uniquement, pas de hotfix (ADR-0014).
+              [[ "$HEAD_REF" == "develop" ]] && { echo "✅ develop → main"; exit 0; } ;;
+          esac
+          echo "::error::Fusion « $HEAD_REF → $BASE_REF » interdite. Autorisé : feature/bugfix/chore/docs → develop ; develop → main uniquement (ADR-0014)."
+          exit 1
+
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            chore
+            refactor
+            test
+            ci
+            perf
+            build
+            revert
+          requireScope: false
+          subjectPattern: ^(?![A-Z]).+$
+          subjectPatternError: "Le sujet « {subject} » doit commencer par une minuscule."
