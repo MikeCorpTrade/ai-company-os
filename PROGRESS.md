@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-16. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-17. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -38,7 +38,8 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - Retours des agents IA du 2026-12-16 traités (réponse Notion non JSON, colonne titre configurable, permissions, outils de l'agent).
   - Repli d'amorçage des consignes retiré : elles viennent uniquement de `develop`.
   - Secrets protégés (ADR-0015) : relais `pr-event.yml` sans secret ; synchronisation Notion et revues IA en `workflow_run` depuis `develop`, secrets dans les environnements `notion` et `ai-review` limités à `develop`.
-  - Reste : merge de la PR #5 après la PR #1 (PR #3 fermée le 2026-12-16).
+  - **Mergée** dans `develop` le 2026-12-16 (PR #5, squash `8e010d2`) ; première synchronisation réelle réussie (environnement `notion`).
+  - Suite : PR #6 (convention de PR brouillon, ADR-0017), en revue.
 
 ## Bugs connus
 
@@ -47,7 +48,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : résoudre les conversations et merger la PR #1, puis la PR #5 (TS-073) ; fermer la PR #3.
+1. **CEO** : relire la PR #6 et demander son merge (ADR-0017) ; supprimer les secrets de dépôt `NOTION_API_KEY` et `CLAUDE_CODE_OAUTH_TOKEN` s'ils existent encore.
 2. **Claude** (si demandé) : poser le label `ai-review` sur une PR pour relancer les agents après des corrections.
 3. **PO / CEO** : ajouter TS-073 au miroir `docs/backlog.md`.
 4. **CEO** : donner le feu vert pour la **Phase 1**. Elle commence par TS-011 (disque de la VM ≥ 40 Go, swap, Docker Engine), puis TS-002 à TS-004 (squelettes) et TS-005 à TS-008 (CI complète).
@@ -62,9 +63,10 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-13 | Repo **public** (la protection de branche gratuite l'exige), licence « tous droits réservés » | ADR-0013 |
 | 2026-12-13 | Revue IA via Claude Code Action (abonnement du CEO), consignes lues depuis la branche de base | ADR-0013 |
 | 2026-12-13 | Économie de tokens : revue IA à l'ouverture de la PR ou via le label `ai-review`, jamais à chaque push ; Sonnet | CONTRIBUTING.md |
-| 2026-12-13 | Le CEO merge, Claude ne merge jamais | CLAUDE.md |
+| 2026-12-13 | Le CEO merge, Claude ne merge jamais | CLAUDE.md (précisé par ADR-0017) |
 | 2026-12-16 | Notion = backlog produit, `docs/backlog.md` = miroir ; release `develop → main` uniquement | ADR-0014 |
 | 2026-12-16 | Aucun secret dans les workflows de PR ; secrets en environnements limités à `develop`, workflows `workflow_run` | ADR-0015 |
 | 2026-12-16 | Done automatique : tâche Done quand sa PR a `qa:ok` et est livrée sur `main` ; story Done quand ses tâches sont terminées | ADR-0016 |
+| 2026-12-17 | Convention de PR brouillon (In Progress dès la branche) ; Claude merge seulement sur demande explicite du CEO, PR par PR | ADR-0017 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.

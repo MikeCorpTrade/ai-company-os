@@ -20,12 +20,12 @@ Le nom de branche doit respecter la regex `^(feature|bugfix|chore|docs)/(US|TS|B
 
 - `develop` est la **branche par défaut** du repo (les PR la ciblent naturellement) ; `main` reste la production.
 - **Aucun push direct** sur `main` ni sur `develop`. Ces branches sont protégées par des rulesets GitHub, et un hook local `pre-push` l'interdit aussi (voir ci-dessous).
-- **Convention de PR brouillon (règle)** : au démarrage d'une tâche ou story Notion, la branche est créée depuis `develop` à jour avec l'ID, poussée, et une **PR brouillon** vers `develop` est ouverte aussitôt (titre avec l'ID, modèle rempli, ligne `Notion:`) : l'élément passe à **In Progress**. Le premier commit est un petit changement réel (GitHub refuse une PR sans commit), jamais un commit vide. La PR ne passe **prête pour revue** que quand le travail est fini et les checks verts : l'élément passe à **In Review**. Une fois la tâche démarrée à la demande du CEO, les commits et pushs sur sa branche ne demandent pas d'accord à chaque fois ; tout merge demande l'accord explicite du CEO. Détails : [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md).
+- **Convention de PR brouillon (règle)** : au démarrage d'une tâche Notion, branche depuis `develop` à jour avec l'ID, push et **PR brouillon** vers `develop` aussitôt (→ In Progress) ; **prête pour revue** seulement quand le travail est fini et les checks verts (→ In Review). Commits et pushs sur la branche d'une tâche démarrée à la demande du CEO : sans accord à chaque fois. Règle détaillée (référence unique) : [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md#convention-de-pr-brouillon-démarrage-dune-tâche).
 - Une PR = une tâche ou une story du backlog **Notion** (`TASK/US/TS/BUG-NNN`), visible dans le miroir [docs/backlog.md](docs/backlog.md). L'ID figure dans la branche, le titre et la ligne `Notion:` du modèle de PR ; la synchronisation (indicative) relie alors la PR à la story dans Notion. Voir [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md).
 - Titre de PR au format **Conventional Commits** : `feat(agents): création d'agent (US-010)`. Types acceptés : `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `perf`, `build`, `revert`.
 - Squash-merge uniquement ; la branche est supprimée après le merge.
 - **Toutes les conversations de revue doivent être résolues** avant de merger, y compris celles ouvertes par les agents IA (règle imposée par le ruleset).
-- **Le CEO merge.** Les assistants IA ne mergent jamais.
+- **Le CEO merge**, ou Claude sur sa demande explicite dans la session, pour une PR nommée (ADR-0017). Aucun autre assistant ni automatisme ne merge.
 - Releases : PR `develop → main`, puis tag `vX.Y.Z` (SemVer).
 
 ### Hooks locaux
