@@ -220,6 +220,8 @@ class NextStatusTest(unittest.TestCase):
         self.assertEqual(self.check("In Progress", "closed", merged=True), "In Review")
 
     def test_never_moves_backwards_on_ordinary_events(self) -> None:
+        # next_status alone: sync() first turns any event on an open draft into "draft"
+        # (effective_action), so a draft PR does move In Review back to In Progress.
         self.assertIsNone(self.check("In Review", "synchronize", draft=True))
         self.assertIsNone(self.check("In Review", "closed", merged=True))
 
@@ -309,6 +311,45 @@ class SyncTest(unittest.TestCase):
         with self.assertRaises(ns.NotionUnavailable):
             run_sync(fake, event())
         self.assertEqual(fake.calls, 1)
+
+
+class DraftAlignmentTest(unittest.TestCase):
+    """Event mode: an open draft = In Progress, a ready PR = In Review (same as API mode)."""
+
+    def status_after(self, action: str, draft: bool, current: str) -> str:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x", status=current)]})
+        run_sync(fake, event(draft=draft), action=action)
+        return status_of(fake, "p1")
+
+    def test_effective_action(self) -> None:
+        draft = {"draft": True}
+        for action in ("opened", "reopened", "synchronize", "edited", "labeled", "converted_to_draft"):
+            self.assertEqual(ns.effective_action(action, draft), "draft", action)
+        self.assertEqual(ns.effective_action("closed", draft), "closed")
+        self.assertEqual(ns.effective_action("ready_for_review", {"draft": False}), "ready_for_review")
+        self.assertEqual(ns.effective_action("synchronize", {}), "synchronize")
+
+    def test_opened_draft_moves_in_review_back_to_in_progress(self) -> None:
+        self.assertEqual(self.status_after("opened", True, "In Review"), "In Progress")
+
+    def test_push_or_label_on_a_draft_moves_it_to_in_progress(self) -> None:
+        self.assertEqual(self.status_after("synchronize", True, "In Review"), "In Progress")
+        self.assertEqual(self.status_after("labeled", True, "In Review"), "In Progress")
+        self.assertEqual(self.status_after("synchronize", True, "Not started"), "In Progress")
+
+    def test_draft_never_touches_a_terminal_status(self) -> None:
+        fake = FakeNotion({"ds-ts": [page("p1", "TS-001 x", status="Done")]})
+        run_sync(fake, event(draft=True), action="synchronize")
+        self.assertEqual(status_of(fake, "p1"), "Done")
+        self.assertTrue(all("Status" not in props for _, props in fake.patches))
+
+    def test_ready_pr_moves_to_in_review(self) -> None:
+        self.assertEqual(self.status_after("ready_for_review", False, "In Progress"), "In Review")
+        self.assertEqual(self.status_after("synchronize", False, "In Progress"), "In Review")
+
+    def test_closed_draft_keeps_the_closed_rule(self) -> None:
+        self.assertEqual(self.status_after("closed", True, "In Review"), "In Progress")
+        self.assertEqual(self.status_after("closed", True, "Not started"), "Not started")
 
 
 class LinkAndProgressTest(unittest.TestCase):
