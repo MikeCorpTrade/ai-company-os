@@ -37,15 +37,34 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 | 1 | Besoin créé et priorisé | Notion (ChatGPT / CEO) | Manuel |
 | 2 | Traduit en tâche technique | Miroir `docs/backlog.md` | Manuel |
 | 3 | Une PR réalise une tâche Notion (`TASK-NNN`) ; une story sans tâche peut être nommée directement | ID dans la branche (imposé par `branch-name`), le titre et la ligne `Notion:` | Imposé par la CI |
-| 4 | Implémentation | Claude Code, branche tirée de `develop` | — |
-| 5 | Quality gates | `pr-governance`, `security` (+ CI applicative en Phase 1) | Automatisé |
-| 6 | PR tracée | La sync écrit l'URL de PR et la branche sur la story et ses tâches | Automatisé |
-| 7 | Revue | Agents IA (indicatifs), CEO | Manuel |
+| 4 | Démarrage : branche tirée de `develop` à jour avec l'ID, poussée, et **PR brouillon** vers `develop` ouverte aussitôt → Notion **In Progress** | Claude Code (convention ci-dessous) | Convention + sync |
+| 5 | Implémentation, commits et pushs sur cette branche | Claude Code | — |
+| 6 | Quality gates | `pr-governance`, `security` (+ CI applicative en Phase 1) | Automatisé |
+| 7 | Travail fini et checks verts : PR passée **prête pour revue** → Notion **In Review** ; les agents IA relisent à ce moment-là | Claude Code, puis sync et `ai-review` | Convention + automatisé |
+| 7b | Revue | Agents IA (indicatifs), CEO | Manuel |
 | 8 | QA | Verdict `qa:ok` / `qa:ko` sur la PR mergée dans `develop` (agent QA quand l'application existera ; CEO à la main d'ici là) | Manuel pour l'instant |
 | 9 | Release | PR `develop → main` mergée par le CEO (CD en P6) | Manuel |
 | 10 | Done | La sync passe à Done les tâches des PR livrées avec `qa:ok`, puis les stories dont toutes les tâches sont terminées (ADR-0016) | Automatisé |
 
 Pas de synchronisation avec les GitHub Issues (inutile pour un MVP mono-développeur).
+
+## Convention de PR brouillon (démarrage d'une tâche)
+
+Quand Claude Code démarre une tâche ou une story Notion, dans cet ordre, avant d'écrire le code :
+
+1. Créer la branche depuis `develop` à jour, avec l'ID Notion dans le nom :
+   `feature/TASK-NNN_titre-court` (ou `US/TS/BUG-NNN` si la story n'a pas de tâche).
+2. La pousser et ouvrir aussitôt une **PR brouillon** vers `develop` : titre Conventional Commits
+   avec l'ID, modèle rempli, notamment la ligne `Notion: TASK-NNN`. Le brouillon passe l'élément
+   à **In Progress**. GitHub refuse une PR sans commit : le premier commit est le premier petit
+   changement réel (test, plan, premier fichier), jamais un commit vide.
+3. Ne passer la PR en **prête pour revue** que quand le travail est fini et que les checks
+   passent : l'élément passe à **In Review**, et les revues IA tournent (elles ignorent les
+   brouillons).
+
+Une fois la tâche démarrée à la demande du CEO, commits et pushs sur sa branche ne demandent pas
+d'accord à chaque fois (jamais sur `develop` ni `main`, jamais de force-push). **Tout merge
+demande l'accord explicite du CEO.**
 
 ## Lier une PR à Notion
 
