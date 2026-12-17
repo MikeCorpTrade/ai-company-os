@@ -13,8 +13,9 @@ Contract (docs/NOTION_INTEGRATION.md; ADR-0016 in ai-company-os, ADR-0009 in wea
   explicit "Notion: <ID>" lines in the PR body, never from free text. A page is updated only
   when its title starts with the exact ID and it belongs to the configured Notion project.
   Records are never created or deleted.
-- PR into develop: links (PR URL, branch); statuses move *forward* only (In Progress / In
-  Review); a Task's parent stories move to In Progress. Merged into develop = In Review.
+- PR into develop: links (PR URL, branch). An open draft PR = In Progress (from any
+  non-terminal status, In Review included); a PR ready for review = In Review (forward only);
+  a Task's parent stories move to In Progress. Merged into develop = In Review.
 - Done: a Task is Done when the PR that names it carries the QA label "qa:ok" AND is shipped by
   a merged release PR develop -> main (whichever comes last triggers it). A story is Done when
   all its Tasks are finished (NOTION_TERMINAL_STATUSES) and at least one is Done; a story with
@@ -367,11 +368,22 @@ def _sync(run: Run, event: dict[str, Any], action: str) -> None:
         print("PR does not target develop or main; nothing to sync.")
         return
 
-    develop_sync(run, pr, action)
+    develop_sync(run, pr, effective_action(action, pr))
     if merged and has_label(pr, QA_OK_LABEL) and released_after(run, pr):
         # QA said OK after the release that shipped this PR: Done now.
         print(f"PR #{pr.get('number')}: {QA_OK_LABEL} and already released; marking Done.")
         apply_done(run, pr)
+
+
+def effective_action(action: str, pr: dict[str, Any]) -> str:
+    """An open draft PR is handled as "draft" whatever the event (opened, synchronize, labeled...).
+
+    Same rule in both modes: event mode (pull_request payload) and API mode (action_from_pr).
+    The item is then In Progress from any non-terminal status, In Review included.
+    """
+    if action != "closed" and pr.get("draft"):
+        return "draft"
+    return action
 
 
 def find_pages(run: Run, identifier: str) -> list[dict[str, Any]]:
