@@ -41,10 +41,10 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 | 5 | Implémentation, commits et pushs sur cette branche | Claude Code | — |
 | 6 | Quality gates | `pr-governance`, `security` (+ CI applicative en Phase 1) | Automatisé |
 | 7 | Travail fini et checks verts : PR passée **prête pour revue** → Notion **In Review** ; les agents IA relisent à ce moment-là | Claude Code, puis sync et `ai-review` | Convention + automatisé |
-| 7b | Revue | Agents IA (indicatifs), CEO | Manuel |
-| 8 | QA | Verdict `qa:ok` / `qa:ko` sur la PR mergée dans `develop` (agent QA quand l'application existera ; CEO à la main d'ici là) | Manuel pour l'instant |
-| 9 | Release | PR `develop → main` mergée par le CEO (CD en P6) | Manuel |
-| 10 | Done | La sync passe à Done les tâches des PR livrées avec `qa:ok`, puis les stories dont toutes les tâches sont terminées (ADR-0016) | Automatisé |
+| 8 | Revue | Agents IA (indicatifs), CEO | Manuel |
+| 9 | QA | Verdict `qa:ok` / `qa:ko` sur la PR mergée dans `develop` (agent QA quand l'application existera ; CEO à la main d'ici là) | Manuel pour l'instant |
+| 10 | Release | PR `develop → main` mergée par le CEO (CD en P6) | Manuel |
+| 11 | Done | La sync passe à Done les tâches des PR livrées avec `qa:ok`, puis les stories dont toutes les tâches sont terminées (ADR-0016) | Automatisé |
 
 Pas de synchronisation avec les GitHub Issues (inutile pour un MVP mono-développeur).
 

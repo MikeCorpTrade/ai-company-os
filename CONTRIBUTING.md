@@ -20,7 +20,8 @@ Le nom de branche doit respecter la regex `^(feature|bugfix|chore|docs)/(US|TS|B
 
 - `develop` est la **branche par défaut** du repo (les PR la ciblent naturellement) ; `main` reste la production.
 - **Aucun push direct** sur `main` ni sur `develop`. Ces branches sont protégées par des rulesets GitHub, et un hook local `pre-push` l'interdit aussi (voir ci-dessous).
-- Une PR = une story du backlog **Notion** (`US/TS/BUG-NNN`), visible dans le miroir [docs/backlog.md](docs/backlog.md). L'ID figure dans la branche, le titre et la ligne `Notion:` du modèle de PR ; la synchronisation (indicative) relie alors la PR à la story dans Notion. Voir [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md).
+- **Convention de PR brouillon (règle)** : au démarrage d'une tâche ou story Notion, la branche est créée depuis `develop` à jour avec l'ID, poussée, et une **PR brouillon** vers `develop` est ouverte aussitôt (titre avec l'ID, modèle rempli, ligne `Notion:`) : l'élément passe à **In Progress**. Le premier commit est un petit changement réel (GitHub refuse une PR sans commit), jamais un commit vide. La PR ne passe **prête pour revue** que quand le travail est fini et les checks verts : l'élément passe à **In Review**. Une fois la tâche démarrée à la demande du CEO, les commits et pushs sur sa branche ne demandent pas d'accord à chaque fois ; tout merge demande l'accord explicite du CEO. Détails : [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md).
+- Une PR = une tâche ou une story du backlog **Notion** (`TASK/US/TS/BUG-NNN`), visible dans le miroir [docs/backlog.md](docs/backlog.md). L'ID figure dans la branche, le titre et la ligne `Notion:` du modèle de PR ; la synchronisation (indicative) relie alors la PR à la story dans Notion. Voir [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md).
 - Titre de PR au format **Conventional Commits** : `feat(agents): création d'agent (US-010)`. Types acceptés : `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `perf`, `build`, `revert`.
 - Squash-merge uniquement ; la branche est supprimée après le merge.
 - **Toutes les conversations de revue doivent être résolues** avant de merger, y compris celles ouvertes par les agents IA (règle imposée par le ruleset).
@@ -63,8 +64,8 @@ Checks prévus en Phase 1 (E0) : CI backend, CI dashboard, E2E Playwright, SAST 
 
 Les agents IA consomment le quota de l'abonnement Claude du CEO. Pour le maîtriser :
 
-- Ils tournent **une fois** à l'ouverture de la PR (ou à sa sortie de brouillon), **pas à chaque push**.
-- Ouvrez la PR en **brouillon** tant qu'elle n'est pas prête : les brouillons ne sont pas revus.
+- Les PR s'ouvrent **en brouillon** (règle ci-dessus) : les brouillons ne sont **pas** revus.
+- Les agents tournent **une fois**, quand la PR passe **prête pour revue** (ou à l'ouverture d'une PR non brouillon), **pas à chaque push**.
 - Pour une nouvelle revue après des corrections, posez le label **`ai-review`** sur la PR. Il est retiré automatiquement à la fin.
 - Les agents tournent sur Sonnet, limités à 20 tours chacun. Suivi de la consommation : `/usage` dans Claude Code.
 - Secret `CLAUDE_CODE_OAUTH_TOKEN` : token généré par `claude setup-token` (abonnement Pro ou Max), enregistré dans l'environnement `ai-review` (*Settings → Environments → ai-review → Secrets*, ou `gh secret set CLAUDE_CODE_OAUTH_TOKEN --env ai-review -R MikeCorpTrade/ai-company-os`, coller la valeur à l'invite). Si les agents échouent en quelques millisecondes avec `is_error: true` et un coût de 0 $, le token est refusé : en générer un nouveau.
