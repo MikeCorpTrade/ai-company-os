@@ -60,8 +60,8 @@ PR vers `develop`, et release `develop → main`, depuis une branche du repo (ja
 
 | Événement | Statut story / bug | Liens |
 |---|---|---|
-| Ouverte, prête, nouveau push | → In Review (brouillon : In Progress), **uniquement vers l'avant** | URL + branche sur la story et ses tâches |
-| Repassée en brouillon | In Review → In Progress | — |
+| **PR brouillon ouverte** — ouverture, push, édition, label, retour en brouillon | → **In Progress**, depuis tout statut non terminal (In Review compris) | URL + branche sur la story et ses tâches |
+| **Prête pour revue** / PR non brouillon ouverte ou mise à jour | → **In Review**, uniquement vers l'avant | URL + branche |
 | Mergée dans `develop` | → In Review (en attente de QA et de release) | — |
 | Fermée sans merge | In Progress / In Review → In Progress (bug : Open) | — |
 | PR d'une tâche (`TASK-NNN`) | La tâche suit les règles ci-dessus ; sa story parente passe à In Progress (jamais en arrière) | URL + branche sur la tâche |
