@@ -1,0 +1,2980 @@
+{
+ "_comment": [
+  "Production-shaped Notion rows (API 2025-09-03 page objects), copied read-only from the shared",
+  "backlog workspace on 2026-12-18: real page IDs, titles, numeric IDs, statuses, relations.",
+  "'rows' is the state on that date: many records have no Canonical ID yet.",
+  "'canonical_backfill' is the Canonical ID each of those records is expected to get (ChatGPT backfill).",
+  "'pre_canonical_titles' are task titles shaped as they were before tasks had their own TASK-NNN.",
+  "Twin file in MikeCorpTrade/ai-company-os and MikeCorpTrade/wealth-quest: keep both identical."
+ ],
+ "projects": {
+  "ai-company-os": "43738647-d9d5-81ce-814d-caafb7cdd1c4",
+  "wealth-quest": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+ },
+ "data_sources": {
+  "US": "43738647-d9d5-812b-bb59-000b3e722616",
+  "TS": "43738647-d9d5-812e-804c-000b80793edc",
+  "BUG": "43738647-d9d5-817a-8534-000b19319f52",
+  "TASK": "43738647-d9d5-814f-be89-000bd21cd62f"
+ },
+ "status_options": {
+  "US": [
+   "Backlog",
+   "Ready",
+   "In Progress",
+   "In Review",
+   "Blocked",
+   "Done",
+   "Cancelled"
+  ],
+  "TS": [
+   "Backlog",
+   "Ready",
+   "In Progress",
+   "In Review",
+   "Blocked",
+   "Done",
+   "Cancelled"
+  ],
+  "TASK": [
+   "Backlog",
+   "Ready",
+   "In Progress",
+   "In Review",
+   "Blocked",
+   "Done"
+  ],
+  "BUG": [
+   "Open",
+   "Confirmed",
+   "In Progress",
+   "In Review",
+   "Resolved",
+   "Closed",
+   "Won’t Fix"
+  ]
+ },
+ "status_complete_group": {
+  "US": [
+   "Done",
+   "Cancelled"
+  ],
+  "TS": [
+   "Done",
+   "Cancelled"
+  ],
+  "TASK": [
+   "Done"
+  ],
+  "BUG": [
+   "Resolved",
+   "Closed",
+   "Won’t Fix"
+  ]
+ },
+ "canonical_backfill": {
+  "43738647-d9d5-81fa-ae4c-e718f1d3871d": "TS-001",
+  "43738647-d9d5-81db-8014-cba367da88ae": "US-034",
+  "43838647-d9d5-8186-9b74-ed772115ff99": "TS-074",
+  "43738647-d9d5-81b4-a2d1-df911b199466": "BUG-001",
+  "43738647-d9d5-8157-a17f-e13919166b8b": "TASK-031"
+ },
+ "pre_canonical_titles": {
+  "43738647-d9d5-81c2-b318-d2fdee56ac72": "TS-001 — Valider les noms de branches et les branches cibles des PR",
+  "43738647-d9d5-81aa-8a97-d5c772e5a11c": "TS-001 — Séparer les revues IA Review et Security en jobs indépendants",
+  "43738647-d9d5-8149-8659-c8aaa5a40fb0": "US-020 — Créer l'API de création manuelle d'une tâche et ses validations"
+ },
+ "rows": [
+  {
+   "object": "page",
+   "id": "43738647-d9d5-81fa-ae4c-e718f1d3871d",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812e-804c-000b80793edc",
+    "database_id": "43738647-d9d5-813b-965c-d27e129d4f08"
+   },
+   "url": "https://www.notion.so/43738647d9d581faae4ce718f1d3871d",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-001 — Pipeline de gouvernance et revue IA des PR · M · M · 🟦",
+        "link": null
+       },
+       "plain_text": "TS-001 — Pipeline de gouvernance et revue IA des PR · M · M · 🟦",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 1
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "In Progress",
+      "color": "blue"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related User Stories": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-81c2-b318-d2fdee56ac72",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43738647d9d581c2b318d2fdee56ac72",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-001 — Valider les noms de branches et les branches cibles des PR",
+        "link": null
+       },
+       "plain_text": "TASK-001 — Valider les noms de branches et les branches cibles des PR",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-001",
+        "link": null
+       },
+       "plain_text": "TASK-001",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 1
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Backlog",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81fa-ae4c-e718f1d3871d"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-81aa-8a97-d5c772e5a11c",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43738647d9d581aa8a97d5c772e5a11c",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-002 — Séparer les revues IA Review et Security en jobs indépendants",
+        "link": null
+       },
+       "plain_text": "TASK-002 — Séparer les revues IA Review et Security en jobs indépendants",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-002",
+        "link": null
+       },
+       "plain_text": "TASK-002",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 2
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Backlog",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81fa-ae4c-e718f1d3871d"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-8199-b7be-df1cb480d08a",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43738647d9d58199b7bedf1cb480d08a",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-003 — Durcir les permissions et épingler les GitHub Actions par SHA",
+        "link": null
+       },
+       "plain_text": "TASK-003 — Durcir les permissions et épingler les GitHub Actions par SHA",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-003",
+        "link": null
+       },
+       "plain_text": "TASK-003",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 3
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Backlog",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81fa-ae4c-e718f1d3871d"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-817a-8d24-db26dc82251a",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812b-bb59-000b3e722616",
+    "database_id": "43738647-d9d5-8165-a56b-f504ca79147d"
+   },
+   "url": "https://www.notion.so/43738647d9d5817a8d24db26dc82251a",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "US-020 — Créer une tâche manuellement",
+        "link": null
+       },
+       "plain_text": "US-020 — Créer une tâche manuellement",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "US-020",
+        "link": null
+       },
+       "plain_text": "US-020",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 12
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Backlog",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-8149-8659-c8aaa5a40fb0",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43738647d9d581498659c8aaa5a40fb0",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-017 — Créer l'API de création manuelle d'une tâche et ses validations",
+        "link": null
+       },
+       "plain_text": "TASK-017 — Créer l'API de création manuelle d'une tâche et ses validations",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-017",
+        "link": null
+       },
+       "plain_text": "TASK-017",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 17
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Backlog",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-817a-8d24-db26dc82251a"
+      }
+     ],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-8101-958e-f0b6dd0abaae",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43738647d9d58101958ef0b6dd0abaae",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-018 — Construire le formulaire de création de tâche dans le dashboard",
+        "link": null
+       },
+       "plain_text": "TASK-018 — Construire le formulaire de création de tâche dans le dashboard",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-018",
+        "link": null
+       },
+       "plain_text": "TASK-018",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 18
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Backlog",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-817a-8d24-db26dc82251a"
+      }
+     ],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-81e2-9ed8-dc893ed68b61",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812e-804c-000b80793edc",
+    "database_id": "43738647-d9d5-813b-965c-d27e129d4f08"
+   },
+   "url": "https://www.notion.so/43a38647d9d581e29ed8dc893ed68b61",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-075 — Canonical identifiers and reliable GitHub↔Notion synchronization",
+        "link": null
+       },
+       "plain_text": "TS-075 — Canonical identifiers and reliable GitHub↔Notion synchronization",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-075",
+        "link": null
+       },
+       "plain_text": "TS-075",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 42
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related User Stories": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-81ad-bce0-f10e11b11fa7",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d581adbce0f10e11b11fa7",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-039 — Implement canonical-ID-first resolver across all four Notion record types",
+        "link": null
+       },
+       "plain_text": "TASK-039 — Implement canonical-ID-first resolver across all four Notion record types",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-039",
+        "link": null
+       },
+       "plain_text": "TASK-039",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 39
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81e2-9ed8-dc893ed68b61"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-8164-85f3-efa680f29fb1",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d5816485f3efa680f29fb1",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-040 — Synchronize operational tasks by TASK-NNN and preserve parent-story completion rules",
+        "link": null
+       },
+       "plain_text": "TASK-040 — Synchronize operational tasks by TASK-NNN and preserve parent-story completion rules",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-040",
+        "link": null
+       },
+       "plain_text": "TASK-040",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 40
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81e2-9ed8-dc893ed68b61"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-81e7-9836-fde87345866b",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d581e79836fde87345866b",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-041 — Use per-database terminal statuses and prevent reopening terminal bugs",
+        "link": null
+       },
+       "plain_text": "TASK-041 — Use per-database terminal statuses and prevent reopening terminal bugs",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-041",
+        "link": null
+       },
+       "plain_text": "TASK-041",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 41
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81e2-9ed8-dc893ed68b61"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-81e3-8f9a-e56bda58009e",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d581e38f9ae56bda58009e",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-042 — Add production-shaped Notion fixtures and sync regression tests",
+        "link": null
+       },
+       "plain_text": "TASK-042 — Add production-shaped Notion fixtures and sync regression tests",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-042",
+        "link": null
+       },
+       "plain_text": "TASK-042",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 42
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81e2-9ed8-dc893ed68b61"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-810d-82d8-cb5bced19a09",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d5810d82d8cb5bced19a09",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-043 — Document canonical-ID-only migration and controlled rollout",
+        "link": null
+       },
+       "plain_text": "TASK-043 — Document canonical-ID-only migration and controlled rollout",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-043",
+        "link": null
+       },
+       "plain_text": "TASK-043",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 43
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81e2-9ed8-dc893ed68b61"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-81f8-838f-cb7d7d7685ee",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812e-804c-000b80793edc",
+    "database_id": "43738647-d9d5-813b-965c-d27e129d4f08"
+   },
+   "url": "https://www.notion.so/43738647d9d581f8838fcb7d7d7685ee",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-999 — TEST TEMPORAIRE GitHub→Notion (AI Company OS)",
+        "link": null
+       },
+       "plain_text": "TS-999 — TEST TEMPORAIRE GitHub→Notion (AI Company OS)",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 38
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Cancelled",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "chore/notion-sync-policy-v2",
+        "link": null
+       },
+       "plain_text": "chore/notion-sync-policy-v2",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": "https://github.com/MikeCorpTrade/ai-company-os/pull/3"
+    },
+    "Related User Stories": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-8114-a044-ca79f1238ee2",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43738647d9d58114a044ca79f1238ee2",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-SYNC-TEST — AI Company OS",
+        "link": null
+       },
+       "plain_text": "TASK-SYNC-TEST — AI Company OS",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 37
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Done",
+      "color": "green"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81ce-814d-caafb7cdd1c4"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "chore/notion-sync-policy-v2",
+        "link": null
+       },
+       "plain_text": "chore/notion-sync-policy-v2",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": "https://github.com/MikeCorpTrade/ai-company-os/pull/3"
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81f8-838f-cb7d7d7685ee"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-81db-8014-cba367da88ae",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812b-bb59-000b3e722616",
+    "database_id": "43738647-d9d5-8165-a56b-f504ca79147d"
+   },
+   "url": "https://www.notion.so/43738647d9d581db8014cba367da88ae",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "F1 — Générer et renouveler automatiquement les quêtes",
+        "link": null
+       },
+       "plain_text": "F1 — Générer et renouveler automatiquement les quêtes",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 34
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Backlog",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43838647-d9d5-8186-9b74-ed772115ff99",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812e-804c-000b80793edc",
+    "database_id": "43738647-d9d5-813b-965c-d27e129d4f08"
+   },
+   "url": "https://www.notion.so/43838647d9d581869b74ed772115ff99",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-074 — Secure Notion backlog sync, secret scanning and operating-model docs · M",
+        "link": null
+       },
+       "plain_text": "TS-074 — Secure Notion backlog sync, secret scanning and operating-model docs · M",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 41
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "In Review",
+      "color": "purple"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "chore/TS-074_notion-sync",
+        "link": null
+       },
+       "plain_text": "chore/TS-074_notion-sync",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": "https://github.com/MikeCorpTrade/wealth-quest/pull/107"
+    },
+    "Related User Stories": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-81b4-a2d1-df911b199466",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-817a-8534-000b19319f52",
+    "database_id": "43738647-d9d5-81e8-84f9-d56d4b31f4d2"
+   },
+   "url": "https://www.notion.so/43738647d9d581b4a2d1df911b199466",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "B15 — Rejeter les chaînes contenant des lone surrogates dans le parseur",
+        "link": null
+       },
+       "plain_text": "B15 — Rejeter les chaînes contenant des lone surrogates dans le parseur",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Bug ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 1
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Open",
+      "color": "red"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-8157-a17f-e13919166b8b",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43738647d9d58157a17fe13919166b8b",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "B15 — Rejeter les lone surrogates dans parseSave et parseStoredSave",
+        "link": null
+       },
+       "plain_text": "B15 — Rejeter les lone surrogates dans parseSave et parseStoredSave",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 31
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Backlog",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81b4-a2d1-df911b199466"
+      }
+     ],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-813d-94d2-cf17903e2827",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812e-804c-000b80793edc",
+    "database_id": "43738647-d9d5-813b-965c-d27e129d4f08"
+   },
+   "url": "https://www.notion.so/43a38647d9d5813d94d2cf17903e2827",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-076 — Migrate Wealth Quest Notion sync to the trusted workflow_run security pattern",
+        "link": null
+       },
+       "plain_text": "TS-076 — Migrate Wealth Quest Notion sync to the trusted workflow_run security pattern",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-076",
+        "link": null
+       },
+       "plain_text": "TS-076",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 43
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related User Stories": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-81bc-ae0f-c65cf10ab194",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d581bcae0fc65cf10ab194",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-044 — Migrate Wealth Quest workflow to workflow_run security architecture (user-owned)",
+        "link": null
+       },
+       "plain_text": "TASK-044 — Migrate Wealth Quest workflow to workflow_run security architecture (user-owned)",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-044",
+        "link": null
+       },
+       "plain_text": "TASK-044",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 44
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-813d-94d2-cf17903e2827"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-81cd-836f-df7b14308705",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812e-804c-000b80793edc",
+    "database_id": "43738647-d9d5-813b-965c-d27e129d4f08"
+   },
+   "url": "https://www.notion.so/43a38647d9d581cd836fdf7b14308705",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-077 — Apply canonical-ID synchronization fixes to Wealth Quest",
+        "link": null
+       },
+       "plain_text": "TS-077 — Apply canonical-ID synchronization fixes to Wealth Quest",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-077",
+        "link": null
+       },
+       "plain_text": "TS-077",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 44
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related User Stories": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-8196-97d6-cf8d51845b88",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d5819697d6cf8d51845b88",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-045 — Port canonical-ID resolver to Wealth Quest",
+        "link": null
+       },
+       "plain_text": "TASK-045 — Port canonical-ID resolver to Wealth Quest",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-045",
+        "link": null
+       },
+       "plain_text": "TASK-045",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 45
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81cd-836f-df7b14308705"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-81de-afa1-cd7edc8a4d27",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d581deafa1cd7edc8a4d27",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-046 — Synchronize Wealth Quest operational tasks by TASK-NNN",
+        "link": null
+       },
+       "plain_text": "TASK-046 — Synchronize Wealth Quest operational tasks by TASK-NNN",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-046",
+        "link": null
+       },
+       "plain_text": "TASK-046",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 46
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81cd-836f-df7b14308705"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-817e-b0f5-d6579b03f7ad",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d5817eb0f5d6579b03f7ad",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-047 — Apply complete per-database status handling in Wealth Quest",
+        "link": null
+       },
+       "plain_text": "TASK-047 — Apply complete per-database status handling in Wealth Quest",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-047",
+        "link": null
+       },
+       "plain_text": "TASK-047",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 47
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81cd-836f-df7b14308705"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-8168-8923-df3906850e55",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d581688923df3906850e55",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-048 — Add Wealth Quest production-shaped sync fixtures and regression tests",
+        "link": null
+       },
+       "plain_text": "TASK-048 — Add Wealth Quest production-shaped sync fixtures and regression tests",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-048",
+        "link": null
+       },
+       "plain_text": "TASK-048",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 48
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81cd-836f-df7b14308705"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43a38647-d9d5-81e5-8cf9-e86ab6106d28",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-814f-be89-000bd21cd62f",
+    "database_id": "43738647-d9d5-811c-a690-e2eec033c99d"
+   },
+   "url": "https://www.notion.so/43a38647d9d581e58cf9e86ab6106d28",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-049 — Document and roll out canonical sync in Wealth Quest",
+        "link": null
+       },
+       "plain_text": "TASK-049 — Document and roll out canonical sync in Wealth Quest",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TASK-049",
+        "link": null
+       },
+       "plain_text": "TASK-049",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Task ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 49
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Ready",
+      "color": "yellow"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": null
+    },
+    "Related Technical Story": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43a38647-d9d5-81cd-836f-df7b14308705"
+      }
+     ],
+     "has_more": false
+    },
+    "Related User Story": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    },
+    "Related Bug": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "43738647-d9d5-81f9-bbc7-f0606fb37bd2",
+   "created_time": "2026-12-14T09:00:00.000Z",
+   "last_edited_time": "2026-12-18T08:00:00.000Z",
+   "archived": false,
+   "in_trash": false,
+   "parent": {
+    "type": "data_source_id",
+    "data_source_id": "43738647-d9d5-812e-804c-000b80793edc",
+    "database_id": "43738647-d9d5-813b-965c-d27e129d4f08"
+   },
+   "url": "https://www.notion.so/43738647d9d581f9bbc7f0606fb37bd2",
+   "properties": {
+    "Name": {
+     "id": "title",
+     "type": "title",
+     "title": [
+      {
+       "type": "text",
+       "text": {
+        "content": "TS-999 — TEST TEMPORAIRE GitHub→Notion (Wealth Quest)",
+        "link": null
+       },
+       "plain_text": "TS-999 — TEST TEMPORAIRE GitHub→Notion (Wealth Quest)",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Canonical ID": {
+     "type": "rich_text",
+     "rich_text": []
+    },
+    "Story ID": {
+     "type": "unique_id",
+     "unique_id": {
+      "prefix": null,
+      "number": 39
+     }
+    },
+    "Status": {
+     "type": "status",
+     "status": {
+      "name": "Cancelled",
+      "color": "gray"
+     }
+    },
+    "Project": {
+     "type": "relation",
+     "relation": [
+      {
+       "id": "43738647-d9d5-81dd-9a5e-cbdaafea4fda"
+      }
+     ],
+     "has_more": false
+    },
+    "Git Branch": {
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "type": "text",
+       "text": {
+        "content": "chore/notion-sync-policy-v2",
+        "link": null
+       },
+       "plain_text": "chore/notion-sync-policy-v2",
+       "href": null,
+       "annotations": {
+        "bold": false,
+        "italic": false,
+        "strikethrough": false,
+        "underline": false,
+        "code": false,
+        "color": "default"
+       }
+      }
+     ]
+    },
+    "Pull Request": {
+     "type": "url",
+     "url": "https://github.com/MikeCorpTrade/wealth-quest/pull/103"
+    },
+    "Related User Stories": {
+     "type": "relation",
+     "relation": [],
+     "has_more": false
+    }
+   }
+  }
+ ]
+}
