@@ -40,6 +40,10 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - Secrets protégés (ADR-0015) : relais `pr-event.yml` sans secret ; synchronisation Notion et revues IA en `workflow_run` depuis `develop`, secrets dans les environnements `notion` et `ai-review` limités à `develop`.
   - **Mergée** dans `develop` le 2026-12-16 (PR #5, squash `8e010d2`) ; première synchronisation réelle réussie (environnement `notion`).
   - Suite : PR #6 (convention de PR brouillon, ADR-0017), en revue.
+- **TS-075 — Identifiants canoniques et sync GitHub ↔ Notion fiable** (TASK-039 à TASK-043) : PR #9 `feature/TASK-039_canonical-id-sync` → `develop`.
+  - Résolution par la seule propriété `Canonical ID`, limitée à la base du préfixe et au projet ; IDs introuvables et ambigus signalés, jamais mis à jour ; statuts terminaux par base (bug livré → Closed) ; une story n'est Done que quand toutes ses tâches le sont ; fixtures de production.
+  - **Prérequis avant effet réel** : `Canonical ID` à renseigner dans Notion (ChatGPT) pour les enregistrements qui n'en ont pas (TS-001…074, une partie des US, tous les bugs, TASK-031…038).
+  - Portage dans Wealth Quest (TS-077, TASK-045 à 049) : après la migration `workflow_run` du CEO (TASK-044).
 
 ## Bugs connus
 
