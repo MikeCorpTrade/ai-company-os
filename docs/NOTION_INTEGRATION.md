@@ -1,6 +1,6 @@
 # Backlog Notion et workflow GitHub
 
-Décision : [ADR-0014](adr/0014-notion-backlog-and-release-flow.md). Automatisation :
+Décisions : [ADR-0014](adr/0014-notion-backlog-and-release-flow.md), [ADR-0016](adr/0016-release-and-qa-set-done.md), [ADR-0018](adr/0018-canonical-id-and-per-database-statuses.md). Automatisation :
 `.github/workflows/notion-sync.yml` + `.github/scripts/notion_sync.py` (jumeaux des mêmes
 fichiers dans `MikeCorpTrade/wealth-quest` : les garder identiques octet pour octet ; seul l'ID
 de projet Notion du workflow diffère).
@@ -150,7 +150,7 @@ Seuls les enregistrements **nommés** par la PR et résolus sont écrits.
 | **PR brouillon ouverte** — ouverture, push, édition, label, retour en brouillon | → **In Progress**, depuis tout statut non terminal (In Review compris) | URL + branche |
 | **Prête pour revue** / PR non brouillon ouverte ou mise à jour | → **In Review**, uniquement vers l'avant (Blocked compris) | URL + branche |
 | Mergée dans `develop` | → In Review (en attente de QA et de release) | URL + branche |
-| Fermée sans merge | In Progress / In Review → In Progress (bug : **Open**) | — |
+| Fermée sans merge | In Progress / In Review → In Progress (bug : **Open**, même s'il était Confirmed avant : la sync ne connaît pas l'état antérieur) | — |
 | PR d'une tâche (`TASK-NNN`) | La tâche suit les règles ci-dessus ; son parent (story ou bug) passe à In Progress depuis Backlog, Ready, Blocked, Open ou Confirmed (jamais en arrière, jamais depuis un statut terminal). Un parent introuvable (non partagé avec l'intégration) est ignoré avec un avis | URL + branche sur la tâche seulement |
 | Release `develop → main` mergée | Pour chaque PR livrée avec `qa:ok` : voir « Done » ci-dessous. Sans `qa:ok` : rien ne change, avertissement | — |
 | `qa:ok` posé après la release | Mêmes passages que la release, pour cette PR | — |
