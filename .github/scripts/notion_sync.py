@@ -113,6 +113,10 @@ class NotionUnavailable(Exception):
     report: "Report | None" = None  # progress before the failure (set by sync())
 
 
+class NotionNotFound(NotionUnavailable):
+    """404: the page does not exist or is not shared with the integration."""
+
+
 @dataclass(frozen=True)
 class Config:
     token: str
@@ -276,6 +280,8 @@ class NotionClient:
                     return json.loads(response.read().decode("utf-8"))
             except urllib.error.HTTPError as error:
                 retryable = error.code == 429 or error.code >= 500
+                if error.code == 404:
+                    raise NotionNotFound(f"{method} {path.split('/')[1]} -> HTTP 404") from None
                 if not retryable or attempt == MAX_ATTEMPTS:
                     raise NotionUnavailable(f"{method} {path} -> HTTP {error.code} ({_error_code(error)})") from None
                 self._sleep(_backoff(attempt, error.headers.get("Retry-After") if error.headers else None))
@@ -394,6 +400,9 @@ class Run:
     repo: str = ""
     report: Report = field(default_factory=Report)
     resolved: dict[str, Resolution] = field(default_factory=dict)
+    # Pages this run set to their done status: counted as done by roll_up even if Notion's query
+    # index has not caught up yet, and never written twice in one run.
+    done_ids: set[str] = field(default_factory=set)
 
     def update(self, page_id: str, props: dict[str, Any]) -> None:
         self.client.update(page_id, props)
@@ -548,7 +557,12 @@ def task_parents(run: Run, task: dict[str, Any]) -> list[tuple[str, dict[str, An
         for item in (props.get(relation) or {}).get("relation") or []:
             if not item.get("id"):
                 continue
-            parent = run.client.get_page(item["id"])
+            try:
+                parent = run.client.get_page(item["id"])
+            except NotionNotFound:
+                print(f"::notice::{canonical_id(task) or 'Task'}: related {kind} {item['id']} is not "
+                      "shared with the integration or no longer exists; skipped.")
+                continue
             if (
                 in_data_source(parent, run.config.data_sources.get(kind, ""))
                 and belongs_to_project(parent, run.config.project_id)
@@ -600,6 +614,8 @@ def child_tasks(run: Run, parent: dict[str, Any], kind: str) -> list[dict[str, A
 
 def set_done(run: Run, kind: str, page: dict[str, Any], label: str) -> None:
     """Write the database's done status (Done; Closed for a Bug), unless terminal or unknown."""
+    if normalize_id(page["id"]) in run.done_ids:
+        return
     status = current_status(page)
     contract = STATUS_CONTRACTS[kind]
     if status is None or status not in contract.options or status in contract.terminal:
@@ -608,6 +624,7 @@ def set_done(run: Run, kind: str, page: dict[str, Any], label: str) -> None:
         print(f"{label}: status {status!r} kept")
         return
     run.update(page["id"], {"Status": {"status": {"name": contract.done}}})
+    run.done_ids.add(normalize_id(page["id"]))
     print(f"{label}: status {status!r} -> {contract.done!r}")
 
 
@@ -616,7 +633,9 @@ def roll_up(run: Run, kind: str, parent: dict[str, Any]) -> None:
     tasks = child_tasks(run, parent, kind)
     if not tasks:
         return
-    if not all(is_terminal("TASK", current_status(t)) for t in tasks):
+    if not all(
+        normalize_id(t["id"]) in run.done_ids or is_terminal("TASK", current_status(t)) for t in tasks
+    ):
         print(f"{label_of(kind, parent)}: {len(tasks)} task(s), not all Done; status kept.")
         return
     set_done(run, kind, parent, f"{label_of(kind, parent)} (all tasks Done)")

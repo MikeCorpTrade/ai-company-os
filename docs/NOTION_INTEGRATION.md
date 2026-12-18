@@ -89,7 +89,8 @@ Chaque enregistrement des quatre bases porte son identifiant dans la propriété
 
 - Le titre (`Name`), les numéros auto-incrémentés (`Story ID`, `Bug ID`, `Task ID`) et l'ID de
   la story parente ne servent **jamais** à retrouver un enregistrement.
-- La valeur doit être exacte : `TASK-031`, pas `task-031` ni `TASK-031 (B15)`.
+- La valeur doit être exacte : `TASK-031`, pas `task-031`, `TASK-031 (B15)` ni `TASK-031 ` (espace
+  final : le filtre Notion compare la valeur exacte).
 - Une tâche est identifiée par **son propre** `TASK-NNN`. Ses relations `Related User Story`,
   `Related Technical Story` ou `Related Bug` désignent ses parents ; elles ne sont jamais son
   identité.
@@ -147,10 +148,10 @@ Seuls les enregistrements **nommés** par la PR et résolus sont écrits.
 | Événement | Statut de l'enregistrement nommé | Liens |
 |---|---|---|
 | **PR brouillon ouverte** — ouverture, push, édition, label, retour en brouillon | → **In Progress**, depuis tout statut non terminal (In Review compris) | URL + branche |
-| **Prête pour revue** / PR non brouillon ouverte ou mise à jour | → **In Review**, uniquement vers l'avant | URL + branche |
+| **Prête pour revue** / PR non brouillon ouverte ou mise à jour | → **In Review**, uniquement vers l'avant (Blocked compris) | URL + branche |
 | Mergée dans `develop` | → In Review (en attente de QA et de release) | URL + branche |
 | Fermée sans merge | In Progress / In Review → In Progress (bug : **Open**) | — |
-| PR d'une tâche (`TASK-NNN`) | La tâche suit les règles ci-dessus ; son parent (story ou bug) passe à In Progress depuis un statut non commencé (jamais en arrière, jamais depuis un statut terminal) | URL + branche sur la tâche seulement |
+| PR d'une tâche (`TASK-NNN`) | La tâche suit les règles ci-dessus ; son parent (story ou bug) passe à In Progress depuis Backlog, Ready, Blocked, Open ou Confirmed (jamais en arrière, jamais depuis un statut terminal). Un parent introuvable (non partagé avec l'intégration) est ignoré avec un avis | URL + branche sur la tâche seulement |
 | Release `develop → main` mergée | Pour chaque PR livrée avec `qa:ok` : voir « Done » ci-dessous. Sans `qa:ok` : rien ne change, avertissement | — |
 | `qa:ok` posé après la release | Mêmes passages que la release, pour cette PR | — |
 

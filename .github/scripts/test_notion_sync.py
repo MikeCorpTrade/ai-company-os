@@ -221,6 +221,19 @@ def matches(row: dict[str, Any], flt: dict[str, Any]) -> bool:
     raise AssertionError(f"unexpected filter {flt}")
 
 
+class _Wrapped:
+    """A FakeNotion whose transport is replaced (rows and patches stay on the wrapped fake)."""
+
+    def __init__(self, fake: FakeNotion, transport: Any) -> None:
+        self.fake, self.transport = fake, transport
+
+    def __call__(self, request: Any, timeout: float) -> FakeResponse:
+        return self.transport(request, timeout)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.fake, name)
+
+
 def status_of(fake: FakeNotion, page_id: str) -> str:
     row = fake.find(page_id)
     assert row is not None
@@ -800,6 +813,38 @@ class ReleaseAndParentTest(unittest.TestCase):
                 release(fake, [merged_pr(17, f"{kind}-700", qa_ok=True)])
                 self.assertEqual(status_of(fake, row["id"]), terminal, (kind, terminal))
                 self.assertEqual(fake.patches, [])
+
+    def test_roll_up_does_not_depend_on_a_lagging_query_index(self) -> None:
+        # Notion's query can return the last Task's status as it was before this run's PATCH.
+        fake = FakeNotion(fixture_rows())
+        for task in ("TASK-039", "TASK-040", "TASK-041", "TASK-042"):
+            set_status(fake, TASKS_075[task], "Done")
+        stale = copy.deepcopy(fake.find(TASKS_075["TASK-043"]))
+        original = fake.__call__
+
+        def lagging(request: Any, timeout: float) -> FakeResponse:
+            response = original(request, timeout)
+            if request.get_method() == "POST" and "Related Technical Story" in request.data.decode():
+                body = json.loads(response.read())
+                body["results"] = [stale if norm(r["id"]) == norm(stale["id"]) else r for r in body["results"]]
+                return FakeResponse(body)
+            return response
+
+        release(_Wrapped(fake, lagging), [merged_pr(20, "TASK-043", qa_ok=True)])  # type: ignore[arg-type]
+        self.assertEqual(status_of(fake, TASKS_075["TASK-043"]), "Done")
+        self.assertEqual(status_of(fake, TS075), "Done")
+
+    def test_same_task_shipped_twice_in_one_release_is_written_once(self) -> None:
+        fake = FakeNotion(fixture_rows())
+        release(fake, [merged_pr(21, "TASK-001", qa_ok=True), merged_pr(22, "TASK-001", qa_ok=True)])
+        self.assertEqual([p for p, _ in fake.patches].count(norm(TASK001)), 1)
+
+    def test_unreadable_parent_is_skipped_not_fatal(self) -> None:
+        child = page("a1000000-0000-0000-0000-000000000002", "TASK-800",
+                     Related_Technical_Story=["a1000000-0000-0000-0000-000000000099"])  # 404
+        fake = FakeNotion([child])
+        report = run_sync(fake, for_id("TASK-800"))
+        self.assertEqual((status_of(fake, child["id"]), report.updated), ("In Review", 1))
 
     def test_release_without_qa_ok_waits(self) -> None:
         fake = FakeNotion(fixture_rows())
