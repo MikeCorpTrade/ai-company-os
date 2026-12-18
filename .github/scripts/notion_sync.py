@@ -2,29 +2,35 @@
 """Sync pull-request lifecycle metadata to the project's Notion backlog.
 
 Two modes:
-- API mode (ai-company-os, ADR-0015): PR_NUMBER is set by a workflow_run job that runs from
+- API mode (workflow_run, ADR-0015 in ai-company-os): PR_NUMBER is set by a job that runs from
   develop with the secret in a branch-restricted environment; the PR is read from the GitHub API
   (GITHUB_REPOSITORY, GITHUB_TOKEN), never from PR-controlled code or payload.
-- Event mode (wealth-quest): the pull_request event payload (GITHUB_EVENT_PATH).
+- Event mode: the pull_request event payload (GITHUB_EVENT_PATH).
 The file is identical in MikeCorpTrade/ai-company-os and MikeCorpTrade/wealth-quest.
 
 Contract (docs/NOTION_INTEGRATION.md; ADR-0016 in ai-company-os, ADR-0009 in wealth-quest):
 - GitHub -> Notion only. IDs (US/TS/BUG/TASK-NNN) come from the PR title, the source branch and
-  explicit "Notion: <ID>" lines in the PR body, never from free text. A page is updated only
-  when its title starts with the exact ID and it belongs to the configured Notion project.
+  explicit "Notion: <ID>" lines in the PR body, never from free text.
+- Identity = the "Canonical ID" property, and nothing else (no title, no numeric Notion ID, no
+  parent ID). A reference resolves only inside the data source of its prefix (US -> User Stories,
+  TS -> Technical Stories, BUG -> Bugs, TASK -> Tasks) AND the configured Notion project.
+  No record -> unmatched; several records -> ambiguous and NOT updated. Both are reported.
   Records are never created or deleted.
-- PR into develop: links (PR URL, branch). An open draft PR = In Progress (from any
-  non-terminal status, In Review included); a PR ready for review = In Review (forward only);
-  a Task's parent stories move to In Progress. Merged into develop = In Review.
-- Done: a Task is Done when the PR that names it carries the QA label "qa:ok" AND is shipped by
-  a merged release PR develop -> main (whichever comes last triggers it). A story is Done when
-  all its Tasks are finished (NOTION_TERMINAL_STATUSES) and at least one is Done; a story with
-  no Task follows the Task rule itself.
-- Any other terminal status (Cancelled...) is never changed.
+- A Task (TASK-NNN) is its own record; its "Related ..." relations are its parents.
+- Statuses follow each database's own options (STATUS_CONTRACTS). A status of the database's
+  "complete" group is terminal: it is never changed again, by any event.
+- PR into develop: links (PR URL, branch) on the records the PR names. An open draft PR = In
+  Progress (from any non-terminal status, In Review included); a PR ready for review = In Review
+  (forward only); merged into develop = In Review; a Task's parents move to In Progress.
+- Done (ADR-0016 / ADR-0009): a Task is Done when the PR that names it carries the QA label
+  "qa:ok" AND is shipped by a merged release PR develop -> main (whichever comes last). A story or
+  bug with Tasks is Done/Closed only when all its Tasks are Done; one without Tasks follows the
+  Task rule itself. A Bug's done status is Closed.
 - Notion or GitHub being unreachable, rate-limited, misconfigured or answering with a non-JSON
   body never fails the job: it reports a warning and exits 0. Programming errors still fail.
 
-Standard library only; tested by test_notion_sync.py (mocked Notion API).
+Standard library only; tested by test_notion_sync.py (mocked Notion API, production-shaped
+fixtures in fixtures/notion_rows.json).
 """
 
 from __future__ import annotations
@@ -41,10 +47,9 @@ from typing import Any, Callable
 
 API = "https://api.notion.com/v1"
 DEFAULT_VERSION = "2025-09-03"
-DEFAULT_TITLE_PROPERTY = "Name"  # the title column of the four data sources
-DEFAULT_TERMINAL = "Done,Cancelled,Canceled,Closed,Won't Do,Archived"
-DEFAULT_DONE = "Done"
-QA_OK_LABEL = "qa:ok"  # QA verdict on a PR merged into develop (ADR-0016)
+ID_PROPERTY = "Canonical ID"  # sole identity of a backlog record (rich_text)
+PROJECT_PROPERTY = "Project"
+QA_OK_LABEL = "qa:ok"  # QA verdict on a PR merged into develop
 MAX_ATTEMPTS = 4
 MAX_BACKOFF_SECONDS = 20.0
 
@@ -52,12 +57,49 @@ MAX_BACKOFF_SECONDS = 20.0
 # "feature/TASK-042_ci" matches but "XTS-005" and "TS-0051" do not.
 ID_RE = re.compile(r"(?<![A-Za-z0-9])(US|TS|BUG|TASK)-(\d{3})(?!\d)", re.IGNORECASE)
 NOTION_LINE_RE = re.compile(r"^\s*(?:[-*]\s*)?\**notion\**\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
+UUID_RE = re.compile(r"^[0-9a-f]{32}$")
 
+BACKLOG = "Backlog"
+READY = "Ready"
 IN_PROGRESS = "In Progress"
 IN_REVIEW = "In Review"
-BUG_OPEN = "Open"
+BLOCKED = "Blocked"
+DONE = "Done"
+CANCELLED = "Cancelled"
+OPEN = "Open"
+CONFIRMED = "Confirmed"
+RESOLVED = "Resolved"
+CLOSED = "Closed"
+WONT_FIX = "Won\u2019t Fix"  # typographic apostrophe, exactly as in Notion
 RANK = {IN_PROGRESS: 1, IN_REVIEW: 2}
 
+
+@dataclass(frozen=True)
+class StatusContract:
+    """One database's status options. `terminal` = Notion's "complete" group."""
+
+    options: tuple[str, ...]
+    terminal: frozenset[str]
+    done: str  # written by the release sync
+    rollback: str  # PR closed without merge, from In Progress / In Review
+
+
+STORY_OPTIONS = (BACKLOG, READY, IN_PROGRESS, IN_REVIEW, BLOCKED, DONE, CANCELLED)
+STATUS_CONTRACTS: dict[str, StatusContract] = {
+    "US": StatusContract(STORY_OPTIONS, frozenset({DONE, CANCELLED}), DONE, IN_PROGRESS),
+    "TS": StatusContract(STORY_OPTIONS, frozenset({DONE, CANCELLED}), DONE, IN_PROGRESS),
+    "TASK": StatusContract(
+        (BACKLOG, READY, IN_PROGRESS, IN_REVIEW, BLOCKED, DONE), frozenset({DONE}), DONE, IN_PROGRESS
+    ),
+    "BUG": StatusContract(
+        (OPEN, CONFIRMED, IN_PROGRESS, IN_REVIEW, RESOLVED, CLOSED, WONT_FIX),
+        frozenset({RESOLVED, CLOSED, WONT_FIX}),
+        CLOSED,
+        OPEN,
+    ),
+}
+
+# Task -> parent relation, by parent kind.
 RELATION_BY_KIND = {
     "US": "Related User Story",
     "TS": "Related Technical Story",
@@ -68,25 +110,21 @@ RELATION_BY_KIND = {
 class NotionUnavailable(Exception):
     """Notion could not be reached or refused the request; the sync stops."""
 
-    updated = 0  # pages already updated before the failure (set by sync())
+    report: "Report | None" = None  # progress before the failure (set by sync())
 
 
 @dataclass(frozen=True)
 class Config:
     token: str
-    project_id: str
+    project_id: str  # 32 lowercase hex digits, no dashes
     data_sources: dict[str, str]
     version: str = DEFAULT_VERSION
-    title_property: str = DEFAULT_TITLE_PROPERTY
-    done_status: str = DEFAULT_DONE
-    terminal_statuses: frozenset[str] = field(default_factory=frozenset)
 
     @staticmethod
     def from_env(env: dict[str, str]) -> "Config":
-        terminal = env.get("NOTION_TERMINAL_STATUSES") or DEFAULT_TERMINAL
         return Config(
             token=env.get("NOTION_API_KEY", ""),
-            project_id=env.get("NOTION_PROJECT_PAGE_ID", "").replace("-", "").lower(),
+            project_id=normalize_id(env.get("NOTION_PROJECT_PAGE_ID", "")),
             data_sources={
                 "US": env.get("NOTION_USER_STORIES_DATA_SOURCE_ID", ""),
                 "TS": env.get("NOTION_TECH_STORIES_DATA_SOURCE_ID", ""),
@@ -94,15 +132,20 @@ class Config:
                 "TASK": env.get("NOTION_TASKS_DATA_SOURCE_ID", ""),
             },
             version=env.get("NOTION_VERSION") or DEFAULT_VERSION,
-            title_property=env.get("NOTION_TITLE_PROPERTY") or DEFAULT_TITLE_PROPERTY,
-            done_status=env.get("NOTION_DONE_STATUS") or DEFAULT_DONE,
-            terminal_statuses=frozenset(
-                s.strip().casefold() for s in terminal.split(",") if s.strip()
-            ),
         )
 
 
 # --------------------------------------------------------------------------- pure rules
+
+
+def normalize_id(value: str) -> str:
+    return (value or "").replace("-", "").strip().lower()
+
+
+def dashed(uuid: str) -> str:
+    """32 hex digits -> 8-4-4-4-12, the form Notion filters expect."""
+    u = normalize_id(uuid)
+    return f"{u[:8]}-{u[8:12]}-{u[12:16]}-{u[16:20]}-{u[20:]}" if len(u) == 32 else u
 
 
 def extract_ids(title: str, branch: str, body: str) -> list[str]:
@@ -116,25 +159,35 @@ def kind_of(identifier: str) -> str:
     return identifier.split("-", 1)[0]
 
 
-def page_title(page: dict[str, Any]) -> str:
-    for prop in page.get("properties", {}).values():
-        if isinstance(prop, dict) and prop.get("type") == "title":
-            return "".join(part.get("plain_text", "") for part in prop.get("title", []))
-    return ""
+def _text(prop: dict[str, Any], key: str) -> str:
+    return "".join(
+        part.get("plain_text") or (part.get("text") or {}).get("content", "")
+        for part in prop.get(key) or []
+    )
 
 
-def title_matches(title: str, identifier: str) -> bool:
-    """True when the title starts with exactly this ID ('TS-001 — x', not 'TS-0012')."""
-    head = title.strip()
-    if not head.upper().startswith(identifier.upper()):
-        return False
-    rest = head[len(identifier) :]
-    return rest == "" or not rest[0].isalnum()
+def canonical_id(page: dict[str, Any]) -> str:
+    """The record's Canonical ID ("" when empty or not a rich_text property)."""
+    prop = page.get("properties", {}).get(ID_PROPERTY)
+    if not isinstance(prop, dict) or prop.get("type", "rich_text") != "rich_text":
+        return ""
+    return _text(prop, "rich_text").strip()
 
 
 def belongs_to_project(page: dict[str, Any], project_id: str) -> bool:
-    relation = page.get("properties", {}).get("Project", {}).get("relation", []) or []
-    return any(item.get("id", "").replace("-", "").lower() == project_id for item in relation)
+    relation = page.get("properties", {}).get(PROJECT_PROPERTY, {}).get("relation", []) or []
+    return bool(project_id) and any(normalize_id(item.get("id", "")) == project_id for item in relation)
+
+
+def in_data_source(page: dict[str, Any], data_source_id: str) -> bool:
+    parent = page.get("parent") or {}
+    return bool(data_source_id) and normalize_id(parent.get("data_source_id", "")) == normalize_id(
+        data_source_id
+    )
+
+
+def is_live(page: dict[str, Any]) -> bool:
+    return not page.get("archived") and not page.get("in_trash")
 
 
 def current_status(page: dict[str, Any]) -> str | None:
@@ -144,43 +197,34 @@ def current_status(page: dict[str, Any]) -> str | None:
     return (prop.get("status") or {}).get("name", "")
 
 
-def next_status(
-    kind: str,
-    action: str,
-    merged: bool,
-    draft: bool,
-    current: str,
-    terminal: frozenset[str],
-) -> str | None:
+def is_terminal(kind: str, status: str | None) -> bool:
+    return status is not None and status in STATUS_CONTRACTS[kind].terminal
+
+
+def next_status(kind: str, action: str, merged: bool, draft: bool, current: str) -> str | None:
     """The status to write, or None to leave the page unchanged.
 
-    - Terminal statuses (Done, Cancelled...) are never touched.
-    - Open/ready PR -> In Review; draft PR -> In Progress; merged -> In Review (a merge
-      is not acceptance: a person sets Done).
-    - Otherwise the sync only moves forward, except two explicit rollbacks of a state it
-      set itself: a PR converted back to draft, and a PR closed without merge.
+    - A terminal status (the database's "complete" group) is never touched, and neither is a
+      status the database does not define (renamed option...).
+    - Open/ready PR -> In Review; draft PR -> In Progress; merged -> In Review (a merge is not
+      acceptance: Done comes from the release sync).
+    - Otherwise the sync only moves forward, except two explicit rollbacks of a state it set
+      itself: a PR converted back to draft, and a PR closed without merge.
     """
-    if current.casefold() in terminal:
+    contract = STATUS_CONTRACTS[kind]
+    if current in contract.terminal or current not in contract.options:
         return None
     current_rank = RANK.get(current, 0)
 
     if action == "closed" and not merged:
         if current_rank == 0:
             return None
-        target = BUG_OPEN if kind == "BUG" else IN_PROGRESS
-        return target if target != current else None
+        return contract.rollback if contract.rollback != current else None
     if action in ("converted_to_draft", "draft"):
         return IN_PROGRESS if current != IN_PROGRESS else None
 
     target = IN_REVIEW if (merged or not draft) else IN_PROGRESS
     return target if RANK[target] > current_rank else None
-
-
-def _rich_text(prop: dict[str, Any]) -> str:
-    return "".join(
-        part.get("plain_text") or (part.get("text") or {}).get("content", "")
-        for part in prop.get("rich_text") or []
-    )
 
 
 def link_properties(page: dict[str, Any], pr_url: str, branch: str) -> dict[str, Any]:
@@ -189,7 +233,7 @@ def link_properties(page: dict[str, Any], pr_url: str, branch: str) -> dict[str,
     props: dict[str, Any] = {}
     if "Pull Request" in present and (present["Pull Request"] or {}).get("url") != pr_url:
         props["Pull Request"] = {"url": pr_url}
-    if "Git Branch" in present and _rich_text(present["Git Branch"] or {}) != branch[:2000]:
+    if "Git Branch" in present and _text(present["Git Branch"] or {}, "rich_text") != branch[:2000]:
         props["Git Branch"] = {"rich_text": [{"type": "text", "text": {"content": branch[:2000]}}]}
     return props
 
@@ -314,21 +358,46 @@ def github_client(token: str) -> GitHubGet:
 
 
 @dataclass
+class Report:
+    """What one run resolved and wrote: the basis of the final summary (never "silent success")."""
+
+    matched: set[str] = field(default_factory=set)
+    unmatched: dict[str, str] = field(default_factory=dict)  # ID -> reason
+    ambiguous: dict[str, int] = field(default_factory=dict)  # ID -> number of records
+    updated: int = 0
+    terminal_kept: set[str] = field(default_factory=set)
+
+    @property
+    def unresolved(self) -> bool:
+        return bool(self.unmatched or self.ambiguous)
+
+    def counts(self) -> str:
+        return (
+            f"{len(self.matched)} matched, {len(self.unmatched)} unmatched, "
+            f"{len(self.ambiguous)} ambiguous, {self.updated} page(s) updated"
+        )
+
+
+@dataclass(frozen=True)
+class Resolution:
+    identifier: str
+    page: dict[str, Any] | None  # set only when exactly one record matched
+
+
+@dataclass
 class Run:
-    """One sync run: Notion and GitHub clients plus the progress counter for error reports."""
+    """One sync run: Notion and GitHub clients, resolution cache and report."""
 
     config: Config
     client: NotionClient
     github: GitHubGet | None = None
     repo: str = ""
-    changed: int = 0
+    report: Report = field(default_factory=Report)
+    resolved: dict[str, Resolution] = field(default_factory=dict)
 
     def update(self, page_id: str, props: dict[str, Any]) -> None:
         self.client.update(page_id, props)
-        self.changed += 1
-
-    def is_terminal(self, status: str | None) -> bool:
-        return status is not None and status.casefold() in self.config.terminal_statuses
+        self.report.updated += 1
 
 
 def has_label(pr: dict[str, Any], name: str) -> bool:
@@ -342,15 +411,15 @@ def sync(
     client: NotionClient,
     github: GitHubGet | None = None,
     repo: str = "",
-) -> int:
-    """Apply one pull_request event. Returns the number of pages updated."""
+) -> Report:
+    """Apply one pull_request event. Returns what was resolved and updated."""
     run = Run(config, client, github, repo)
     try:
         _sync(run, event, action)
     except NotionUnavailable as error:
-        error.updated = run.changed
+        error.report = run.report
         raise
-    return run.changed
+    return run.report
 
 
 def _sync(run: Run, event: dict[str, Any], action: str) -> None:
@@ -386,28 +455,52 @@ def effective_action(action: str, pr: dict[str, Any]) -> str:
     return action
 
 
-def find_pages(run: Run, identifier: str) -> list[dict[str, Any]]:
-    source = run.config.data_sources.get(kind_of(identifier), "")
+def resolve(run: Run, identifier: str) -> Resolution:
+    """The one record whose Canonical ID is `identifier`, in its data source and this project."""
+    if identifier in run.resolved:
+        return run.resolved[identifier]
+    kind = kind_of(identifier)
+    source = run.config.data_sources.get(kind, "")
+    page: dict[str, Any] | None = None
     if not source:
-        print(f"::notice::No data source configured for {kind_of(identifier)}; {identifier} skipped.")
-        return []
-    candidates = run.client.query(
-        source, {"property": run.config.title_property, "title": {"starts_with": identifier}}
-    )
-    pages = [
-        p
-        for p in candidates
-        if title_matches(page_title(p), identifier) and belongs_to_project(p, run.config.project_id)
-    ]
-    if not pages:
-        print(f"::notice::{identifier}: no matching record in this Notion project.")
-    elif len(pages) > 1:
-        print(f"::warning::{identifier}: {len(pages)} records match; all are updated.")
-    return pages
+        run.report.unmatched[identifier] = f"no data source configured for {kind}"
+        print(f"::notice::{identifier}: no data source configured for {kind}; unmatched.")
+    else:
+        candidates = run.client.query(
+            source,
+            {
+                "and": [
+                    {"property": ID_PROPERTY, "rich_text": {"equals": identifier}},
+                    {"property": PROJECT_PROPERTY, "relation": {"contains": dashed(run.config.project_id)}},
+                ]
+            },
+        )
+        # The query narrows; these checks decide (exact ID, right database, right project, live).
+        pages = [
+            p
+            for p in candidates
+            if canonical_id(p) == identifier
+            and in_data_source(p, source)
+            and belongs_to_project(p, run.config.project_id)
+            and is_live(p)
+        ]
+        if not pages:
+            run.report.unmatched[identifier] = "no record with this Canonical ID in this project"
+            print(f"::notice::{identifier}: no record with this Canonical ID in this Notion project.")
+        elif len(pages) > 1:
+            run.report.ambiguous[identifier] = len(pages)
+            print(f"::warning::{identifier}: {len(pages)} records share this Canonical ID; none updated.")
+        else:
+            page = pages[0]
+            run.report.matched.add(identifier)
+    resolution = Resolution(identifier, page)
+    run.resolved[identifier] = resolution
+    return resolution
 
 
 def develop_sync(run: Run, pr: dict[str, Any], action: str) -> None:
-    """PR into develop: links, forward-only statuses; a Task's parents move to In Progress."""
+    """PR into develop: links and forward-only statuses on the named records; a Task's parents
+    move to In Progress. Records the PR does not name (a story's Tasks...) are never touched."""
     branch = (pr.get("head") or {}).get("ref", "")
     identifiers = extract_ids(pr.get("title", ""), branch, pr.get("body") or "")
     if not identifiers:
@@ -420,101 +513,132 @@ def develop_sync(run: Run, pr: dict[str, Any], action: str) -> None:
     print(f"PR #{pr.get('number')} action={action} merged={merged} draft={draft} ids={identifiers}")
 
     for identifier in identifiers:
+        page = resolve(run, identifier).page
+        if page is None:
+            continue
         kind = kind_of(identifier)
-        for page in find_pages(run, identifier):
-            props = link_properties(page, pr_url, branch)
-            status = current_status(page)
-            if status is not None:
-                target = next_status(kind, action, merged, draft, status, run.config.terminal_statuses)
-                if target:
-                    props["Status"] = {"status": {"name": target}}
-                    print(f"{identifier}: status {status!r} -> {target!r}")
-                else:
-                    print(f"{identifier}: status {status!r} kept")
-            if props:
-                run.update(page["id"], props)
+        props = link_properties(page, pr_url, branch)
+        status = current_status(page)
+        if status is not None:
+            target = next_status(kind, action, merged, draft, status)
+            if target:
+                props["Status"] = {"status": {"name": target}}
+                print(f"{identifier}: status {status!r} -> {target!r}")
+            else:
+                if is_terminal(kind, status):
+                    run.report.terminal_kept.add(identifier)
+                print(f"{identifier}: status {status!r} kept")
+        if props:
+            run.update(page["id"], props)
 
-            if kind == "TASK":
-                if action != "closed" or merged:
-                    for parent_kind, parent_id in task_parents(page):
-                        start_parent(run, parent_kind, parent_id)
-            elif run.config.data_sources.get("TASK"):
-                for task in child_tasks(run, page, kind):
-                    task_props = link_properties(task, pr_url, branch)
-                    if task_props:
-                        run.update(task["id"], task_props)
+        if kind == "TASK" and (action != "closed" or merged):
+            for parent_kind, parent in task_parents(run, page):
+                start_parent(run, parent_kind, parent)
 
 
-def task_parents(task: dict[str, Any]) -> list[tuple[str, str]]:
-    """(kind, page id) of the stories and bugs a Task belongs to."""
+def task_parents(run: Run, task: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """(kind, page) of the stories and bugs a Task belongs to, through its relations only.
+
+    A related page is used only when it is live, in the data source of its relation's kind and
+    in this project; anything else is skipped with a notice.
+    """
     props = task.get("properties", {})
-    parents: list[tuple[str, str]] = []
+    parents: list[tuple[str, dict[str, Any]]] = []
     for kind, relation in RELATION_BY_KIND.items():
         for item in (props.get(relation) or {}).get("relation") or []:
-            if item.get("id"):
-                parents.append((kind, item["id"]))
+            if not item.get("id"):
+                continue
+            parent = run.client.get_page(item["id"])
+            if (
+                in_data_source(parent, run.config.data_sources.get(kind, ""))
+                and belongs_to_project(parent, run.config.project_id)
+                and is_live(parent)
+            ):
+                parents.append((kind, parent))
+            else:
+                print(f"::notice::{canonical_id(task) or 'Task'}: related {kind} {item['id']} is not "
+                      "a live record of this project; skipped.")
     return parents
 
 
-def child_tasks(run: Run, story: dict[str, Any], kind: str) -> list[dict[str, Any]]:
+def label_of(kind: str, page: dict[str, Any]) -> str:
+    return canonical_id(page) or f"{kind} {page.get('id', '?')}"
+
+
+def start_parent(run: Run, kind: str, parent: dict[str, Any]) -> None:
+    """A story or bug whose Task is being worked on moves to In Progress (never backwards)."""
+    status = current_status(parent)
+    contract = STATUS_CONTRACTS[kind]
+    if status is None or status not in contract.options or status in contract.terminal:
+        return
+    if RANK.get(status, 0) > 0:
+        return
+    run.update(parent["id"], {"Status": {"status": {"name": IN_PROGRESS}}})
+    print(f"{label_of(kind, parent)} (parent): status {status!r} -> {IN_PROGRESS!r}")
+
+
+def child_tasks(run: Run, parent: dict[str, Any], kind: str) -> list[dict[str, Any]]:
+    """The live Tasks of this project whose relation points at `parent`."""
     source = run.config.data_sources.get("TASK", "")
     if not source or kind not in RELATION_BY_KIND:
         return []
     tasks = run.client.query(
-        source, {"property": RELATION_BY_KIND[kind], "relation": {"contains": story["id"]}}
+        source,
+        {
+            "and": [
+                {"property": RELATION_BY_KIND[kind], "relation": {"contains": parent["id"]}},
+                {"property": PROJECT_PROPERTY, "relation": {"contains": dashed(run.config.project_id)}},
+            ]
+        },
     )
-    return [t for t in tasks if belongs_to_project(t, run.config.project_id)]
+    return [
+        t
+        for t in tasks
+        if in_data_source(t, source) and belongs_to_project(t, run.config.project_id) and is_live(t)
+    ]
 
 
-def start_parent(run: Run, kind: str, parent_id: str) -> None:
-    """A story whose Task is being worked on moves to In Progress (never backwards)."""
-    parent = run.client.get_page(parent_id)
-    if not belongs_to_project(parent, run.config.project_id):
-        return
-    status = current_status(parent)
-    if status is None or run.is_terminal(status) or RANK.get(status, 0) > 0:
-        return
-    run.update(parent_id, {"Status": {"status": {"name": IN_PROGRESS}}})
-    print(f"{kind} parent {parent_id}: status {status!r} -> {IN_PROGRESS!r}")
-
-
-def set_done(run: Run, page: dict[str, Any], label: str) -> None:
+def set_done(run: Run, kind: str, page: dict[str, Any], label: str) -> None:
+    """Write the database's done status (Done; Closed for a Bug), unless terminal or unknown."""
     status = current_status(page)
-    if status is None or run.is_terminal(status):
+    contract = STATUS_CONTRACTS[kind]
+    if status is None or status not in contract.options or status in contract.terminal:
+        if status in contract.terminal:
+            run.report.terminal_kept.add(label)
         print(f"{label}: status {status!r} kept")
         return
-    run.update(page["id"], {"Status": {"status": {"name": run.config.done_status}}})
-    print(f"{label}: status {status!r} -> {run.config.done_status!r}")
+    run.update(page["id"], {"Status": {"status": {"name": contract.done}}})
+    print(f"{label}: status {status!r} -> {contract.done!r}")
 
 
-def roll_up(run: Run, kind: str, story: dict[str, Any]) -> None:
-    """A story is Done when all its Tasks are finished and at least one is Done."""
-    if not belongs_to_project(story, run.config.project_id):
+def roll_up(run: Run, kind: str, parent: dict[str, Any]) -> None:
+    """A story or bug with Tasks is done only when every one of its Tasks is terminal (Done)."""
+    tasks = child_tasks(run, parent, kind)
+    if not tasks:
         return
-    tasks = child_tasks(run, story, kind)
-    statuses = [current_status(t) for t in tasks]
-    done = run.config.done_status.casefold()
-    if not tasks or not all(run.is_terminal(s) for s in statuses):
+    if not all(is_terminal("TASK", current_status(t)) for t in tasks):
+        print(f"{label_of(kind, parent)}: {len(tasks)} task(s), not all Done; status kept.")
         return
-    if not any((s or "").casefold() == done for s in statuses):
-        return
-    set_done(run, story, f"{kind} {story['id']} (all tasks finished)")
+    set_done(run, kind, parent, f"{label_of(kind, parent)} (all tasks Done)")
 
 
 def apply_done(run: Run, pr: dict[str, Any]) -> None:
-    """Released and QA OK: the PR's Tasks are Done; stories roll up; a story without Tasks is Done."""
+    """Released and QA OK: the PR's Tasks are Done and their parents roll up; a story or bug named
+    by the PR rolls up from its Tasks, or is done itself when it has none."""
     branch = (pr.get("head") or {}).get("ref", "")
     for identifier in extract_ids(pr.get("title", ""), branch, pr.get("body") or ""):
+        page = resolve(run, identifier).page
+        if page is None:
+            continue
         kind = kind_of(identifier)
-        for page in find_pages(run, identifier):
-            if kind == "TASK":
-                set_done(run, page, identifier)
-                for parent_kind, parent_id in task_parents(page):
-                    roll_up(run, parent_kind, run.client.get_page(parent_id))
-            elif child_tasks(run, page, kind):
-                roll_up(run, kind, page)
-            else:
-                set_done(run, page, identifier)
+        if kind == "TASK":
+            set_done(run, kind, page, identifier)
+            for parent_kind, parent in task_parents(run, page):
+                roll_up(run, parent_kind, parent)
+        elif child_tasks(run, page, kind):
+            roll_up(run, kind, page)
+        else:
+            set_done(run, kind, page, identifier)
 
 
 def released_after(run: Run, pr: dict[str, Any]) -> bool:
@@ -617,23 +741,66 @@ def main(
         # Dependabot PRs and repositories without the secret land here.
         print("::warning::NOTION_API_KEY is not available to this run; Notion sync skipped.")
         return 0
-    if not config.project_id:
-        print("::warning::NOTION_PROJECT_PAGE_ID is not set; Notion sync skipped.")
+    if not UUID_RE.match(config.project_id):
+        print("::warning::NOTION_PROJECT_PAGE_ID is missing or not a page ID; Notion sync skipped.")
         return 0
 
+    summary_path = env.get("GITHUB_STEP_SUMMARY", "")
     try:
-        changed = sync(event, action, config, client or NotionClient(config), github, repo)
+        report = sync(event, action, config, client or NotionClient(config), github, repo)
     except NotionUnavailable as error:
+        partial = error.report or Report()
         print(
-            f"::warning title=Notion sync incomplete::{error}. {error.updated} page(s) were "
+            f"::warning title=Notion sync incomplete::{error}. {partial.updated} page(s) were "
             "updated before the failure; re-run the workflow to finish."
         )
+        write_summary(summary_path, partial, "incomplete (Notion unavailable)")
         return 0
     except GitHubUnavailable as error:
         print(f"::warning title=Notion sync incomplete::GitHub API unavailable ({error}).")
         return 0
-    print(f"Notion sync complete: {changed} page(s) updated.")
+    finish(report, summary_path)
     return 0
+
+
+def finish(report: Report, summary_path: str = "") -> None:
+    """Final status line: success is claimed only when every reference resolved."""
+    if report.unresolved:
+        details = [f"{i} ({reason})" for i, reason in sorted(report.unmatched.items())]
+        details += [f"{i} ({n} records)" for i, n in sorted(report.ambiguous.items())]
+        print(
+            "::warning title=Notion sync: unresolved references::"
+            f"{report.counts()}. Unresolved: {'; '.join(details)}. These references were not "
+            "updated: set their Canonical ID in Notion (one record per ID, in this project)."
+        )
+        print(f"Notion sync finished WITH UNRESOLVED REFERENCES: {report.counts()}.")
+        write_summary(summary_path, report, "unresolved references")
+    elif report.matched or report.updated:
+        print(f"Notion sync complete: {report.counts()}.")
+        write_summary(summary_path, report, "complete")
+
+
+def write_summary(path: str, report: Report, outcome: str) -> None:
+    """Markdown job summary (GITHUB_STEP_SUMMARY); IDs and counts only, never page content."""
+    if not path:
+        return
+    lines = [
+        f"### Notion sync: {outcome}",
+        "",
+        "| Matched | Unmatched | Ambiguous | Pages updated |",
+        "|---|---|---|---|",
+        f"| {len(report.matched)} | {len(report.unmatched)} | {len(report.ambiguous)} | {report.updated} |",
+        "",
+    ]
+    lines += [f"- Unmatched `{i}`: {reason}" for i, reason in sorted(report.unmatched.items())]
+    lines += [f"- Ambiguous `{i}`: {n} records, none updated" for i, n in sorted(report.ambiguous.items())]
+    if report.terminal_kept:
+        lines.append(f"- Terminal, kept: {', '.join(sorted(report.terminal_kept))}")
+    try:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+    except OSError:
+        print("::notice::Could not write the job summary.")
 
 
 if __name__ == "__main__":
