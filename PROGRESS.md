@@ -16,7 +16,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 - **Phase 0 — Conception** (validée par le CEO le 2026-12-13) : architecture, 13 ADR, sécurité, Cost Guard, hébergement et ARM64, licences, roadmap, backlog E0 à E21 (`docs/`).
 - **Repo GitHub** `MikeCorpTrade/ai-company-os` (public) :
-  - `main` (production) et `develop` (intégration, branche par défaut) protégées par rulesets : PR obligatoire, squash uniquement, historique linéaire, pas de bypass, conversations de revue à résoudre ;
+  - `main` (production) et `develop` (intégration, branche par défaut) protégées par rulesets : PR obligatoire, pas de bypass, conversations de revue à résoudre ; `develop` en squash uniquement et historique linéaire, `main` en commit de merge uniquement (ADR-0019, depuis le 2026-12-18) ;
   - 5 checks requis ;
   - secret scanning avec push protection, Dependabot, signalement privé de vulnérabilités ;
   - actions GitHub sur allowlist, épinglées par SHA ;
@@ -44,6 +44,8 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - Résolution par la seule propriété `Canonical ID`, limitée à la base du préfixe et au projet ; IDs introuvables et ambigus signalés, jamais mis à jour ; statuts terminaux par base (bug livré → Closed) ; une story n'est Done que quand toutes ses tâches le sont ; fixtures de production.
   - **Prérequis avant effet réel** : `Canonical ID` à renseigner dans Notion (ChatGPT) pour les enregistrements qui n'en ont pas (TS-001…074, une partie des US, tous les bugs, TASK-031…038).
   - Portage dans Wealth Quest (TS-077, TASK-045 à 049) : après la migration `workflow_run` du CEO (TASK-044).
+  - Mergée (#9) et livrée sur `main` (release #10, 2026-12-18) après le back-merge #11 ; TASK-039 à 043 passent à Done quand la PR #9 reçoit `qa:ok`.
+  - Releases en commit de merge (ADR-0019) : dernier back-merge PR #12, puis réglage du ruleset `main` par le CEO.
 
 ## Bugs connus
 
@@ -72,5 +74,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-16 | Aucun secret dans les workflows de PR ; secrets en environnements limités à `develop`, workflows `workflow_run` | ADR-0015 |
 | 2026-12-16 | Done automatique : tâche Done quand sa PR a `qa:ok` et est livrée sur `main` ; story Done quand ses tâches sont terminées | ADR-0016 |
 | 2026-12-17 | Convention de PR brouillon (In Progress dès la branche) ; Claude merge seulement sur demande explicite du CEO, PR par PR | ADR-0017 |
+| 2026-12-18 | Sync Notion par `Canonical ID` seul, statuts terminaux par base, bug livré → Closed | ADR-0018 |
+| 2026-12-18 | Releases `develop → main` en commit de merge (plus de back-merge) ; squash uniquement vers `develop` | ADR-0019 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
