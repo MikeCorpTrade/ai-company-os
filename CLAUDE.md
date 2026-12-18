@@ -42,4 +42,5 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
   1. TS-011 : préparer la machine de dev (disque ≥ 40 Go, swap, Docker Engine) — action manuelle du CEO.
   2. TS-002 / TS-003 / TS-004 : squelettes backend, dashboard et Compose.
   3. TS-005 → TS-008 : CI backend, dashboard, E2E, licences.
+- **En cours** : TS-075 (PR #9) — sync Notion par `Canonical ID` seul, statuts terminaux par base ; effet réel après le renseignement des `Canonical ID` dans Notion.
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.

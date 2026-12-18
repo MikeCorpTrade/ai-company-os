@@ -75,35 +75,107 @@ La sync lit les IDs à trois endroits seulement : le **titre** de PR
 et les lignes **`Notion:`** du corps (`Notion: US-010, TS-020`). Une mention ailleurs dans le
 texte (« suite de TS-001 ») est ignorée volontairement.
 
+## Identifiant canonique (seule identité)
+
+Chaque enregistrement des quatre bases porte son identifiant dans la propriété texte
+**`Canonical ID`**. C'est la **seule** identité utilisée par la sync.
+
+| Base Notion | Format | Exemple |
+|---|---|---|
+| User Stories | `US-NNN` | `US-034` |
+| Technical Stories | `TS-NNN` | `TS-075` |
+| Bugs | `BUG-NNN` | `BUG-001` |
+| Tasks (tâches opérationnelles) | `TASK-NNN` | `TASK-039` |
+
+- Le titre (`Name`), les numéros auto-incrémentés (`Story ID`, `Bug ID`, `Task ID`) et l'ID de
+  la story parente ne servent **jamais** à retrouver un enregistrement.
+- La valeur doit être exacte : `TASK-031`, pas `task-031` ni `TASK-031 (B15)`.
+- Une tâche est identifiée par **son propre** `TASK-NNN`. Ses relations `Related User Story`,
+  `Related Technical Story` ou `Related Bug` désignent ses parents ; elles ne sont jamais son
+  identité.
+
+### Résolution limitée au projet
+
+Pour un ID donné, la sync :
+
+1. interroge **uniquement** la base de son préfixe (`US` → User Stories, `TS` → Technical
+   Stories, `BUG` → Bugs, `TASK` → Tasks) ;
+2. filtre sur `Canonical ID` = l'ID **et** `Project` contient le projet configuré
+   (`NOTION_PROJECT_PAGE_ID` du workflow) ;
+3. revérifie chaque résultat : ID exact, base d'origine (`parent.data_source_id`), relation
+   `Project`, page ni archivée ni à la corbeille.
+
+Les deux projets partagent les mêmes bases : un `TS-075` d'AI Company OS n'est jamais lu ni écrit
+par la sync de Wealth Quest, même si un enregistrement de l'autre projet porte le même ID. Les
+parents atteints par une relation de tâche subissent les mêmes contrôles (base, projet).
+
+### Références introuvables ou ambiguës
+
+| Cas | Effet |
+|---|---|
+| **Introuvable** : aucun enregistrement avec cet ID dans ce projet (ou base non configurée) | Rien n'est écrit pour cet ID |
+| **Ambigu** : plusieurs enregistrements portent cet ID dans ce projet | **Aucun** n'est mis à jour |
+
+Dans les deux cas, le job affiche un avertissement `Notion sync: unresolved references` avec la
+liste des IDs, et un résumé (*job summary*) : trouvés, introuvables, ambigus, pages mises à jour.
+La sync ne se déclare « complete » que si toutes les références sont résolues. Le check reste vert
+(workflow indicatif) : il faut corriger `Canonical ID` dans Notion (ChatGPT / CEO), puis relancer
+le workflow ou pousser sur la PR.
+
+## Statuts par base
+
+Chaque base a ses propres options. Les statuts du groupe Notion **« complete »** sont
+**terminaux** : la sync ne les modifie **jamais**, quel que soit l'événement (push, brouillon,
+fermeture, release…). Un statut inconnu de la base (option renommée) n'est pas modifié non plus.
+
+| Base | Options | Terminaux | Écrit par la release |
+|---|---|---|---|
+| User Stories | Backlog, Ready, In Progress, In Review, Blocked, Done, Cancelled | Done, Cancelled | Done |
+| Technical Stories | Backlog, Ready, In Progress, In Review, Blocked, Done, Cancelled | Done, Cancelled | Done |
+| Tasks | Backlog, Ready, In Progress, In Review, Blocked, Done | Done | Done |
+| Bugs | Open, Confirmed, In Progress, In Review, Resolved, Closed, Won’t Fix | Resolved, Closed, Won’t Fix | **Closed** |
+
+`Blocked` et `In Review` ne sont pas terminaux. `Won’t Fix` s'écrit avec l'apostrophe typographique
+(U+2019), comme dans Notion. Les options et groupes sont codés dans `STATUS_CONTRACTS`
+(`notion_sync.py`) ; un test vérifie qu'ils correspondent aux fixtures de production.
+
 ## Ce que fait la sync
 
 PR vers `develop`, et release `develop → main`, depuis une branche du repo (jamais depuis un fork).
+Seuls les enregistrements **nommés** par la PR et résolus sont écrits.
 
-| Événement | Statut story / bug | Liens |
+| Événement | Statut de l'enregistrement nommé | Liens |
 |---|---|---|
-| **PR brouillon ouverte** — ouverture, push, édition, label, retour en brouillon | → **In Progress**, depuis tout statut non terminal (In Review compris) | URL + branche sur la story et ses tâches |
+| **PR brouillon ouverte** — ouverture, push, édition, label, retour en brouillon | → **In Progress**, depuis tout statut non terminal (In Review compris) | URL + branche |
 | **Prête pour revue** / PR non brouillon ouverte ou mise à jour | → **In Review**, uniquement vers l'avant | URL + branche |
-| Mergée dans `develop` | → In Review (en attente de QA et de release) | — |
-| Fermée sans merge | In Progress / In Review → In Progress (bug : Open) | — |
-| PR d'une tâche (`TASK-NNN`) | La tâche suit les règles ci-dessus ; sa story parente passe à In Progress (jamais en arrière) | URL + branche sur la tâche |
-| Release `develop → main` mergée | Chaque PR livrée avec `qa:ok` : ses tâches → **Done** ; une story sans tâche → **Done** ; une story dont toutes les tâches sont terminées (au moins une Done) → **Done**. Sans `qa:ok` : rien ne change, avertissement | — |
-| `qa:ok` posé après la release | Mêmes passages à Done pour cette PR | — |
+| Mergée dans `develop` | → In Review (en attente de QA et de release) | URL + branche |
+| Fermée sans merge | In Progress / In Review → In Progress (bug : **Open**) | — |
+| PR d'une tâche (`TASK-NNN`) | La tâche suit les règles ci-dessus ; son parent (story ou bug) passe à In Progress depuis un statut non commencé (jamais en arrière, jamais depuis un statut terminal) | URL + branche sur la tâche seulement |
+| Release `develop → main` mergée | Pour chaque PR livrée avec `qa:ok` : voir « Done » ci-dessous. Sans `qa:ok` : rien ne change, avertissement | — |
+| `qa:ok` posé après la release | Mêmes passages que la release, pour cette PR | — |
 
-- Un statut de `NOTION_TERMINAL_STATUSES` (par défaut `Done, Cancelled, Canceled, Closed, Won't
-  Do, Archived`) n'est **jamais** modifié ; seule la sync de release écrit `Done`
-  (`NOTION_DONE_STATUS`).
-- Seules les pages dont le titre commence par l'ID exact (`TS-001 …`, pas `TS-0012`) et dont la
-  relation `Project` est ce projet sont modifiées. La colonne titre s'appelle `Name` (à changer
-  avec la variable `NOTION_TITLE_PROPERTY` du workflow si elle est renommée dans Notion). Les tâches enfants reçoivent les liens, pas
-  de statut. Aucune création ni suppression.
+### Done : tâches et stories parentes
+
+- Une **tâche** passe à Done quand **son propre** `TASK-NNN` est nommé par une PR livrée avec
+  `qa:ok`.
+- Une **story ou un bug avec des tâches** passe à Done (bug : Closed) seulement quand **toutes**
+  ses tâches du projet sont Done. Une tâche Blocked, In Review, Backlog… le garde ouvert.
+- Une PR qui nomme **seulement** la story ne termine **pas** ses tâches et ne les modifie pas :
+  la story n'est évaluée que par ses tâches.
+- Une **story ou un bug sans tâche** passe directement à Done (bug : Closed).
+- Les tâches enfants ne reçoivent plus les liens de la PR de leur story : chacune garde ses
+  propres liens.
+- Rejouer un événement ou une release ne modifie rien de plus (idempotent).
+
+### Autres règles
+
+- Aucune création ni suppression d'enregistrement.
 - Plusieurs PR pour une même story : la fermeture sans merge de l'une fait reculer la story (In
   Progress), même si une autre est encore ouverte ; le prochain événement de celle-ci (push,
   sortie de brouillon) la remet en In Review.
-- Le workflow écoute aussi les PR vers `main`, mais seul le job de tests du script y tourne ; la
-  synchronisation ne concerne que `develop`.
 - Notion indisponible, limité (429, réessayé avec backoff), réponse non JSON ou token absent →
-  **avertissement**,
-  le check reste vert. Le workflow est indicatif : jamais requis, jamais lié au déploiement.
+  **avertissement**, le check reste vert. Le workflow est indicatif : jamais requis, jamais lié au
+  déploiement.
 
 ## Sécurité
 
@@ -121,8 +193,29 @@ PR vers `develop`, et release `develop → main`, depuis une branche du repo (ja
   (le repo est public : ils sont inutilisables sans le token).
 - Rotation : Notion → Integrations, puis *Settings → Environments → notion → Secrets*.
 
-## Tests
+## Tests et déploiement contrôlé
 
-`python3 -m unittest discover -s .github/scripts -p "test_*.py"` (bibliothèque standard, Notion
-simulé ; aussi le job CI `Notion sync tests`). Une modification du script ne prend effet
-qu'après son merge dans `develop`.
+**Tests** : `python3 -I -m unittest discover -s .github/scripts -p "test_*.py" -v` (bibliothèque
+standard, Notion simulé ; aussi le job CI `Notion sync tests`). Ils tournent sur
+`.github/scripts/fixtures/notion_rows.json` : des lignes au format de l'API Notion copiées de la
+production (vrais IDs de page, titres, numéros, statuts, relations `Project` et parents) des deux
+projets, dont US-034, TS-074, BUG-001 et TASK-031 (Wealth Quest), TS-001 / TASK-001…003 et TS-075 /
+TASK-039…043 (AI Company OS). Ils couvrent : les quatre types d'ID, tâche contre story parente,
+isolation des projets, IDs introuvables et ambigus, tous les statuts terminaux, l'absence de
+réouverture, la complétion des parents et l'idempotence. Le faux Notion refuse, comme l'API, un
+statut absent des options de la base.
+
+Pour mettre à jour les fixtures : relire les lignes dans Notion (lecture seule), modifier le JSON,
+et garder le fichier identique dans les deux dépôts.
+
+**Déploiement contrôlé** (une modification du script ne prend effet qu'après son merge dans
+`develop`) :
+
+1. **Prérequis Notion** (ChatGPT / CEO) : chaque enregistrement que les PR nomment a un
+   `Canonical ID` exact et unique dans son projet. Sinon, ses PR sont signalées « introuvables »
+   et rien n'est écrit.
+2. Merger la PR de la sync dans `develop`.
+3. Ouvrir ou mettre à jour une PR brouillon qui nomme une tâche réelle : vérifier dans le résumé
+   du job `1 matched, 0 unmatched, 0 ambiguous` et, dans Notion, que seule cette tâche (et son
+   parent, s'il n'avait pas commencé) a changé.
+4. En cas d'IDs introuvables ou ambigus : corriger `Canonical ID` dans Notion, puis relancer le job.
