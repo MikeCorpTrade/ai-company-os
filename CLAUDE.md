@@ -37,10 +37,10 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 
 *À mettre à jour à chaque PR.*
 
-- **Phase actuelle** : Phase 0 terminée (conception, ADR, backlog, gouvernance du repo et CI de gouvernance TS-001), plus la synchronisation Notion sécurisée et le Done automatique (TS-073, ADR-0014 à 0017).
+- **Phase actuelle** : Phase 0 terminée (conception, ADR, backlog, gouvernance du repo et CI de gouvernance TS-001), plus la synchronisation Notion sécurisée et le Done automatique (TS-073, ADR-0014 à 0017), la sync par `Canonical ID` et les releases en commit de merge (TS-075, ADR-0018 et 0019).
 - **Prochaine étape** : feu vert du CEO pour la **Phase 1 (MVP)**, qui commence par l'EPIC E0 :
   1. TS-011 : préparer la machine de dev (disque ≥ 40 Go, swap, Docker Engine) — action manuelle du CEO.
   2. TS-002 / TS-003 / TS-004 : squelettes backend, dashboard et Compose.
   3. TS-005 → TS-008 : CI backend, dashboard, E2E, licences.
-- **En cours** : TS-075 (PR #9) — sync Notion par `Canonical ID` seul, statuts terminaux par base ; effet réel après le renseignement des `Canonical ID` dans Notion.
+- **En attente** : renseignement des `Canonical ID` manquants dans Notion (ChatGPT) ; portage de la sync dans Wealth Quest (TS-077) après la migration `workflow_run` du CEO (TASK-044).
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
