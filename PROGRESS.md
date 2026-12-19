@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-17. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-19. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -16,7 +16,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 - **Phase 0 — Conception** (validée par le CEO le 2026-12-13) : architecture, 13 ADR, sécurité, Cost Guard, hébergement et ARM64, licences, roadmap, backlog E0 à E21 (`docs/`).
 - **Repo GitHub** `MikeCorpTrade/ai-company-os` (public) :
-  - `main` (production) et `develop` (intégration, branche par défaut) protégées par rulesets : PR obligatoire, squash uniquement, historique linéaire, pas de bypass, conversations de revue à résoudre ;
+  - `main` (production) et `develop` (intégration, branche par défaut) protégées par rulesets : PR obligatoire, pas de bypass, conversations de revue à résoudre ; `develop` en squash uniquement et historique linéaire, `main` en commit de merge uniquement (ADR-0019, depuis le 2026-12-18) ;
   - 5 checks requis ;
   - secret scanning avec push protection, Dependabot, signalement privé de vulnérabilités ;
   - actions GitHub sur allowlist, épinglées par SHA ;
@@ -40,10 +40,13 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - Secrets protégés (ADR-0015) : relais `pr-event.yml` sans secret ; synchronisation Notion et revues IA en `workflow_run` depuis `develop`, secrets dans les environnements `notion` et `ai-review` limités à `develop`.
   - **Mergée** dans `develop` le 2026-12-16 (PR #5, squash `8e010d2`) ; première synchronisation réelle réussie (environnement `notion`).
   - Suite : PR #6 (convention de PR brouillon, ADR-0017), en revue.
-- **TS-075 — Identifiants canoniques et sync GitHub ↔ Notion fiable** (TASK-039 à TASK-043) : PR #9 `feature/TASK-039_canonical-id-sync` → `develop`.
+- **TS-075 — Identifiants canoniques et sync GitHub ↔ Notion fiable** (TASK-039 à TASK-043) : **terminée et livrée** (PR #9, release #10 ; Done dans Notion).
   - Résolution par la seule propriété `Canonical ID`, limitée à la base du préfixe et au projet ; IDs introuvables et ambigus signalés, jamais mis à jour ; statuts terminaux par base (bug livré → Closed) ; une story n'est Done que quand toutes ses tâches le sont ; fixtures de production.
   - **Prérequis avant effet réel** : `Canonical ID` à renseigner dans Notion (ChatGPT) pour les enregistrements qui n'en ont pas (TS-001…074, une partie des US, tous les bugs, TASK-031…038).
   - Portage dans Wealth Quest (TS-077, TASK-045 à 049) : après la migration `workflow_run` du CEO (TASK-044).
+  - Mergée (#9) et livrée sur `main` (release #10, 2026-12-18) après le back-merge #11 ; `qa:ok` posé sur la PR #9 : TASK-039 à 043 et TS-075 passés à Done par la sync.
+  - Releases en commit de merge (ADR-0019, PR #13) : dernier back-merge PR #12 ; rulesets réglés par le CEO (`develop` : squash et historique linéaire ; `main` : commit de merge).
+  - Audit du 2026-12-19 : `main` est ancêtre de `develop`, release d'essai sans conflit, CI verte, aucune PR ouverte, sync Notion sans référence introuvable ni ambiguë.
 
 ## Bugs connus
 
@@ -52,10 +55,11 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : relire la PR #6 et demander son merge (ADR-0017) ; supprimer les secrets de dépôt `NOTION_API_KEY` et `CLAUDE_CODE_OAUTH_TOKEN` s'ils existent encore.
+1. **CEO** : supprimer les secrets de dépôt `NOTION_API_KEY` et `CLAUDE_CODE_OAUTH_TOKEN` s'ils existent encore.
 2. **Claude** (si demandé) : poser le label `ai-review` sur une PR pour relancer les agents après des corrections.
-3. **PO / CEO** : ajouter TS-073 au miroir `docs/backlog.md`.
-4. **CEO** : donner le feu vert pour la **Phase 1**. Elle commence par TS-011 (disque de la VM ≥ 40 Go, swap, Docker Engine), puis TS-002 à TS-004 (squelettes) et TS-005 à TS-008 (CI complète).
+3. **PO / CEO** : ajouter TS-073 et TS-075 au miroir `docs/backlog.md` ; renseigner les `Canonical ID` manquants dans Notion (ChatGPT).
+4. **Claude** : porter la sync dans Wealth Quest (TS-077, TASK-045 à 049) dès que le CEO confirme la migration TASK-044.
+5. **CEO** : donner le feu vert pour la **Phase 1**. Elle commence par TS-011 (disque de la VM ≥ 40 Go, swap, Docker Engine), puis TS-002 à TS-004 (squelettes) et TS-005 à TS-008 (CI complète).
 
 ## Dernières décisions techniques
 
@@ -72,5 +76,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-16 | Aucun secret dans les workflows de PR ; secrets en environnements limités à `develop`, workflows `workflow_run` | ADR-0015 |
 | 2026-12-16 | Done automatique : tâche Done quand sa PR a `qa:ok` et est livrée sur `main` ; story Done quand ses tâches sont terminées | ADR-0016 |
 | 2026-12-17 | Convention de PR brouillon (In Progress dès la branche) ; Claude merge seulement sur demande explicite du CEO, PR par PR | ADR-0017 |
+| 2026-12-18 | Sync Notion par `Canonical ID` seul, statuts terminaux par base, bug livré → Closed | ADR-0018 |
+| 2026-12-18 | Releases `develop → main` en commit de merge (plus de back-merge) ; squash uniquement vers `develop` | ADR-0019 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.

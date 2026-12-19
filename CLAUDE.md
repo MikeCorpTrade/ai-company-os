@@ -13,7 +13,7 @@
 - Jamais de commit ni de push sur `main` ou `develop` (protégées). Une story = une branche tirée de `develop` :
   `feature/US-NNN_titre`, `feature/TS-NNN_titre`, `bugfix/BUG-NNN_titre`.
 - **Convention de PR brouillon** (règle de référence : [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md#convention-de-pr-brouillon-démarrage-dune-tâche)) : au démarrage d'une tâche Notion, branche depuis `develop` à jour avec l'ID, push et **PR brouillon** aussitôt (→ In Progress) ; **prête pour revue** quand le travail est fini et les checks verts (→ In Review, revues IA). Commits et pushs sur la branche d'une tâche démarrée à la demande du CEO : sans accord à chaque fois.
-- PR en squash vers `develop`, titre au format Conventional Commits. **Claude ne merge que sur demande explicite du CEO dans la session, pour une PR nommée** (ADR-0017) ; sinon le CEO merge.
+- PR en squash vers `develop`, titre au format Conventional Commits ; release `develop → main` en **commit de merge**, jamais en squash (ADR-0019). **Claude ne merge que sur demande explicite du CEO dans la session, pour une PR nommée** (ADR-0017) ; sinon le CEO merge.
 - **Notion est le backlog produit** (ChatGPT = PO), `docs/backlog.md` en est le miroir : le lire au lieu de Notion, ne jamais en modifier les champs produit ni marquer une story ✅ (« Done » est posé dans Notion par la sync de release après le verdict QA `qa:ok`, ADR-0016) ; signaler tout écart. Voir [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md) (ADR-0014).
 - L'ID Notion figure dans la branche, le titre de PR et la ligne `Notion:` du modèle de PR : la tâche (`TASK-NNN`), ou la story (`US/TS/BUG-NNN`) si elle n'a pas de tâche.
 - Seul `develop` ouvre une PR vers `main` (pas de hotfix).
@@ -37,10 +37,10 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 
 *À mettre à jour à chaque PR.*
 
-- **Phase actuelle** : Phase 0 terminée (conception, ADR, backlog, gouvernance du repo et CI de gouvernance TS-001), plus la synchronisation Notion sécurisée et le Done automatique (TS-073, ADR-0014 à 0017).
+- **Phase actuelle** : Phase 0 terminée (conception, ADR, backlog, gouvernance du repo et CI de gouvernance TS-001), plus la synchronisation Notion sécurisée et le Done automatique (TS-073, ADR-0014 à 0017), la sync par `Canonical ID` et les releases en commit de merge (TS-075, ADR-0018 et 0019).
 - **Prochaine étape** : feu vert du CEO pour la **Phase 1 (MVP)**, qui commence par l'EPIC E0 :
   1. TS-011 : préparer la machine de dev (disque ≥ 40 Go, swap, Docker Engine) — action manuelle du CEO.
   2. TS-002 / TS-003 / TS-004 : squelettes backend, dashboard et Compose.
   3. TS-005 → TS-008 : CI backend, dashboard, E2E, licences.
-- **En cours** : TS-075 (PR #9) — sync Notion par `Canonical ID` seul, statuts terminaux par base ; effet réel après le renseignement des `Canonical ID` dans Notion.
+- **En attente** : renseignement des `Canonical ID` manquants dans Notion (ChatGPT) ; portage de la sync dans Wealth Quest (TS-077) après la migration `workflow_run` du CEO (TASK-044).
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.

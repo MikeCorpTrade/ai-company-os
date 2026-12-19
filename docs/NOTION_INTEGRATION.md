@@ -43,7 +43,7 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 | 7 | PR passée **prête pour revue** → **In Review** ; revues IA | Claude Code, puis sync et `ai-review` | Convention + automatisé |
 | 8 | Revue | Agents IA (indicatifs), CEO | Manuel |
 | 9 | QA | Verdict `qa:ok` / `qa:ko` sur la PR mergée dans `develop` (agent QA quand l'application existera ; CEO à la main d'ici là) | Manuel pour l'instant |
-| 10 | Release | PR `develop → main` mergée par le CEO (CD en P6) | Manuel |
+| 10 | Release | PR `develop → main` mergée en **commit de merge** par le CEO (ADR-0019 ; CD en P6) | Manuel |
 | 11 | Done | La sync passe à Done les tâches des PR livrées avec `qa:ok`, puis les stories dont toutes les tâches sont terminées (ADR-0016) | Automatisé |
 
 Pas de synchronisation avec les GitHub Issues (inutile pour un MVP mono-développeur).
@@ -152,7 +152,7 @@ Seuls les enregistrements **nommés** par la PR et résolus sont écrits.
 | Mergée dans `develop` | → In Review (en attente de QA et de release) | URL + branche |
 | Fermée sans merge | In Progress / In Review → In Progress (bug : **Open**, même s'il était Confirmed avant : la sync ne connaît pas l'état antérieur) | — |
 | PR d'une tâche (`TASK-NNN`) | La tâche suit les règles ci-dessus ; son parent (story ou bug) passe à In Progress depuis Backlog, Ready, Blocked, Open ou Confirmed (jamais en arrière, jamais depuis un statut terminal). Un parent introuvable (non partagé avec l'intégration) est ignoré avec un avis | URL + branche sur la tâche seulement |
-| Release `develop → main` mergée | Pour chaque PR livrée avec `qa:ok` : voir « Done » ci-dessous. Sans `qa:ok` : rien ne change, avertissement | — |
+| Release `develop → main` mergée | La sync lit les PR livrées par cette release (celles qui n'étaient pas encore sur `main`). Pour chaque PR livrée avec `qa:ok` : voir « Done » ci-dessous. Sans `qa:ok` : rien ne change, avertissement | — |
 | `qa:ok` posé après la release | Mêmes passages que la release, pour cette PR | — |
 
 ### Done : tâches et stories parentes

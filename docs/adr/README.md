@@ -16,9 +16,10 @@ Format MADR court. Un ADR n'est jamais modifié après son acceptation : on le r
 | [0010](0010-deployment-local-first.md) | Local d'abord, Compose identique, multi-arch | Accepté |
 | [0011](0011-realtime-sse.md) | SSE + LISTEN/NOTIFY | Accepté |
 | [0012](0012-session-auth.md) | Sessions serveur | Accepté |
-| [0013](0013-git-workflow-and-ci.md) | Workflow Git, protection, CI/CD | Accepté, hotfix remplacé par 0014, merge précisé par 0017 |
+| [0013](0013-git-workflow-and-ci.md) | Workflow Git, protection, CI/CD | Accepté, hotfix remplacé par 0014, merge précisé par 0017, merge vers `main` remplacé par 0019 |
 | [0014](0014-notion-backlog-and-release-flow.md) | Backlog produit dans Notion, release `develop → main` uniquement | Accepté, identité des IDs précisée par 0018 |
 | [0015](0015-secrets-in-branch-restricted-environments.md) | Secrets dans des environnements limités à `develop`, workflows `workflow_run` | Accepté |
 | [0016](0016-release-and-qa-set-done.md) | « Done » dans Notion = release vers `main` + verdict QA (`qa:ok`) | Accepté, complétion et statuts précisés par 0018 |
-| [0017](0017-claude-merges-on-ceo-call.md) | Claude merge seulement sur demande explicite du CEO, PR par PR | Accepté |
+| [0017](0017-claude-merges-on-ceo-call.md) | Claude merge seulement sur demande explicite du CEO, PR par PR | Accepté, méthode de release précisée par 0019 |
 | [0018](0018-canonical-id-and-per-database-statuses.md) | Sync Notion : identité par `Canonical ID`, statuts terminaux propres à chaque base | Accepté |
+| [0019](0019-merge-commit-releases.md) | Releases `develop → main` par commit de merge ; squash uniquement vers `develop` | Accepté |
