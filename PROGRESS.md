@@ -27,7 +27,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-- **TS-001 — Pipeline de gouvernance et revue IA** : PR #1 `feature/TS-001_pipeline-gouvernance-et-revue-ia` → `develop`, **pas encore mergée**.
+- **TS-001 — Pipeline de gouvernance et revue IA** : PR #1 `feature/TS-001_pipeline-gouvernance-et-revue-ia` → `develop`, **mergée** le 2026-12-16 et livrée sur `main` par la release PR #8 ; tâches TASK-001, TASK-002 et TASK-003 vérifiées implémentées le 2026-12-20.
   - Fait : workflows `pr-governance`, `security`, `ai-review` (deux agents indépendants, revue à la demande via le label `ai-review`, Sonnet, 20 tours maximum, outils d'écriture et web interdits).
   - État : les 5 checks requis sont au vert ; depuis le nouveau token (2026-12-16), `ai-code-review` et `ai-security-review` tournent et le workflow publie leurs deux synthèses.
   - Agents durcis le 2026-12-16 : lecture seule (`Read` avec interdictions, `gh pr diff/view`), pas de commentaire direct ; le workflow publie la synthèse après contrôle anti-secret.
