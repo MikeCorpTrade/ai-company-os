@@ -51,7 +51,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 ## Bugs connus
 
 - ~~**BUG — Agents IA de revue en échec `401 OAuth access token is invalid`.**~~ **Corrigé le 2026-12-16** : le CEO a réenregistré un nouveau `CLAUDE_CODE_OAUTH_TOKEN`. Après relance des jobs sur la PR #5, `ai-code-review` et `ai-security-review` passent et publient leurs deux commentaires. Cause : l'ancien token était refusé (échec en 30 ms, aucun appel au modèle).
-- *(attendu, sans action)* Dependabot `github-actions` échoue sur `develop` tant que la PR #1 (qui ajoute les workflows) n'est pas mergée.
+- ~~*(attendu, sans action)* Dependabot `github-actions` échoue sur `develop` tant que la PR #1 (qui ajoute les workflows) n'est pas mergée.~~ **Sans objet** : la PR #1 est mergée depuis le 2026-12-16 ; aucune exécution Dependabot dans les 100 dernières exécutions Actions (vérifié le 2026-12-20).
 
 ## Prochaine tâche à réaliser
 
