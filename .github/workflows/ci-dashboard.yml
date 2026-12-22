@@ -6,9 +6,9 @@ name: ci-dashboard
 #   `ci-dashboard` tourne donc toujours (nom stable, à rendre requis) ; il détecte lui-même les
 #   changements par `git diff` et, sans changement pertinent, réussit en quelques secondes sans
 #   installer ni construire.
-# - Sur une PR, le checkout est le commit de merge de test : `HEAD^1` est la pointe de la branche
-#   cible, donc `git diff HEAD^1 HEAD` donne exactement l'effet de la PR. Sur `push` vers develop,
-#   tout est vérifié, sans détection.
+# - Sur une PR, on compare explicitement à la pointe de `origin/<base>` (diff à deux points :
+#   au pire trop de fichiers, jamais trop peu) ; au moindre doute, vérification complète.
+#   Sur `push` vers develop, tout est vérifié, sans détection.
 # - Actions GitHub officielles uniquement, épinglées par SHA. pnpm est activé par corepack, à la
 #   version du champ `packageManager` du package.json racine. Aucun secret.
 
@@ -38,19 +38,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 1
 
       - name: Détecter les changements du dashboard
         id: changes
         env:
           EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
           if [ "$EVENT" != "pull_request" ]; then
             echo "Événement $EVENT : vérification complète."
             echo "dashboard=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          files="$(git diff --name-only HEAD^1 HEAD)"
+          # Comparaison explicite à la pointe de la branche cible (et non à HEAD^1, faux si GitHub
+          # n'a pas pu créer le commit de merge de test). Diff à deux points : en cas d'écart, il
+          # inclut trop de fichiers, jamais trop peu. Au moindre doute : vérification complète.
+          if ! git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" \
+             || ! files="$(git diff --name-only "origin/${BASE_REF}" HEAD)"; then
+            echo "Comparaison impossible : vérification complète par prudence."
+            echo "dashboard=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           printf 'Fichiers modifiés par la PR :\n%s\n' "$files"
           re='^(apps/dashboard/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.npmrc$|\.github/workflows/ci-dashboard\.yml$)'
           if grep -qE "$re" <<< "$files"; then
