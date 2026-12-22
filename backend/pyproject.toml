@@ -5,6 +5,7 @@ description = "AI Company OS : backend (API FastAPI et worker)"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "cowsay==6.1",
     "fastapi>=0.115",
     "pydantic-settings>=2.6",
     "uvicorn[standard]>=0.32",
