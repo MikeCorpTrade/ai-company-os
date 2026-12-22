@@ -25,11 +25,11 @@ pnpm -C apps/dashboard dev   # http://localhost:3000
 
 ## Configuration
 
-| Variable                  | Rôle                 | Défaut                                             |
-| ------------------------- | -------------------- | -------------------------------------------------- |
-| `API_INTERNAL_URL`        | URL de l'API vue par le serveur Next.js, lue au runtime (ex. `http://api:8000` en Compose) | repli sur `NEXT_PUBLIC_API_URL` |
-| `NEXT_PUBLIC_API_URL`     | URL de l'API backend | `http://localhost:8000` (dev uniquement)           |
-| `NEXT_TELEMETRY_DISABLED` | Télémétrie Next.js   | `1`, forcé par les scripts `dev`, `build`, `start` |
+| Variable                  | Rôle                                                                                       | Défaut                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `API_INTERNAL_URL`        | URL de l'API vue par le serveur Next.js, lue au runtime (ex. `http://api:8000` en Compose) | repli sur `NEXT_PUBLIC_API_URL`                    |
+| `NEXT_PUBLIC_API_URL`     | URL de l'API backend                                                                       | `http://localhost:8000` (dev uniquement)           |
+| `NEXT_TELEMETRY_DISABLED` | Télémétrie Next.js                                                                         | `1`, forcé par les scripts `dev`, `build`, `start` |
 
 Voir [.env.example](.env.example). Les variables `NEXT_PUBLIC_*` sont figées au moment du build ; `API_INTERNAL_URL` est lue au runtime. En production, une URL absente ou invalide n'a pas de repli : la carte affiche « API injoignable ». En-têtes de sécurité (CSP, `frame-ancestors 'none'`, `nosniff`, `no-referrer`) : voir `next.config.ts`.
 
