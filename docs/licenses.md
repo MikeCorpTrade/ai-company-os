@@ -55,7 +55,7 @@
 **Politique appliquée** : [`.github/license-policy.toml`](../.github/license-policy.toml), version machine de la section « Politique » ci-dessus :
 
 - refusées : motifs GPL, AGPL, SSPL (toutes variantes, `-only`, `-or-later`, noms longs), BUSL, RSAL, Commons Clause, non commerciales ;
-- LGPL : refusée sauf pour les paquets listés dans `[lgpl]` (`@img/sharp-libvips-*`, et `@img/sharp-win32-*`, `@img/sharp-wasm32` qui embarquent la même libvips) ;
+- LGPL : refusée sauf pour les paquets listés dans `[lgpl]` (`@img/sharp-libvips-*`, et `@img/sharp-win32-*`, `@img/sharp-wasm32` qui embarquent la même libvips — extension **validée par le CEO le 2026-12-22**, PR #21) ;
 - approuvées : la liste `approved` ; une licence absente de cette liste échoue même si elle n'est pas refusée. En plus de la politique ci-dessus, elle contient des licences permissives déjà présentes dans le lockfile : 0BSD (tslib), Python-2.0 (argparse), BlueOak-1.0.0 (lru-cache, minimatch…), CC0-1.0 et CC-BY-4.0 (données) ;
 - expressions SPDX : `OR` passe si une branche passe, `AND` exige toutes les branches ; plusieurs classifiers PyPI séparés par `;` doivent tous passer ;
 - licence inconnue : échec, sauf déclaration dans `[overrides]` (clé `nom@version`, licence lue à la source, justification). Seule exception à ce jour : `@img/sharp-win32-ia32@0.35.6` (non installable avec Node 24, licence lue sur le registre npm : `Apache-2.0 AND LGPL-3.0-or-later`).
@@ -69,7 +69,14 @@ Toute modification de la politique (licence approuvée, exception) est une déci
 - Semgrep : `# nosemgrep: <id-de-règle>` sur la ligne ou la ligne précédente, ou `--exclude-rule` dans le job `sast` pour une règle entière (justifiée en commentaire) ;
 - CodeQL : rejet de l'alerte dans *Code scanning* avec le motif (*false positive*, *used in tests*).
 
-Règles Semgrep exclues à ce jour (durcissements de configuration, pas des failles de code ; à décider par le CEO) : `minimumReleaseAge`, `trustPolicy` et `blockExoticSubdeps` de pnpm, `cooldown` de Dependabot.
+Règles Semgrep exclues à ce jour (durcissements de configuration, pas des failles de code ; à traiter dans une story de suivi dédiée, recommandée au CEO le 2026-12-22) : `minimumReleaseAge`, `trustPolicy` et `blockExoticSubdeps` de pnpm, `cooldown` de Dependabot.
+
+Licences ajoutées à la liste approuvée (permissives, déjà présentes dans le lockfile) : 0BSD, Python-2.0, BlueOak-1.0.0, CC0-1.0, CC-BY-4.0 (données) — **validées par le CEO le 2026-12-22** (PR #21).
+
+**Risques résiduels connus des contrôles CI** (à durcir dans la même story de suivi) :
+- les outils Python lancés via `uvx` (pip-licenses, pip-audit, Bandit, Semgrep) n'épinglent que le paquet de premier niveau : leurs dépendances transitives sont résolues sans hash. Impact limité (job `contents: read`, sans secret, `persist-credentials: false`) ; le risque est un résultat de contrôle falsifié par une dépendance compromise. Durcissement prévu : lockfile d'outils CI avec `--require-hashes` ;
+- le job `licenses` active `supportedArchitectures` pour télécharger les binaires optionnels de toutes les plateformes ; l'intégrité vient du lockfile (`--frozen-lockfile`) et aucun script n'est exécuté (`--ignore-scripts`) ;
+- les alertes CodeQL ne bloquent le merge que si la règle « Code scanning results » est ajoutée au ruleset (le « default setup » CodeQL du repo est désactivé, pas de conflit avec le mode avancé).
 
 ## Modèles IA
 
