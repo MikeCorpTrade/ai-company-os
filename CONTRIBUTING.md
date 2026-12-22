@@ -62,7 +62,7 @@ GitHub `notion`, `CLAUDE_CODE_OAUTH_TOKEN` dans `ai-review` ; les deux environne
 que la branche `develop` (*Settings → Environments → Deployment branches*). Ne jamais ajouter de
 secret à un workflow déclenché par `pull_request` ou par un push de branche de travail.
 
-Checks prévus en Phase 1 (E0) : CI dashboard, E2E Playwright, SAST et SCA complets, contrôle des licences, release multi-arch.
+Checks prévus en Phase 1 (E0) : E2E Playwright, SAST et SCA complets, contrôle des licences, release multi-arch.
 
 ### Revues IA et consommation de tokens
 
