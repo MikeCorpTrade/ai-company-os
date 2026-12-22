@@ -23,7 +23,7 @@ uv sync                          # installe Python 3.13 et les dépendances (uv.
 uv run ruff check .              # lint
 uv run ruff format --check .     # format
 uv run mypy src tests            # typage strict
-uv run pytest                    # tests (ajouter --cov=aicos pour la couverture)
+uv run pytest --cov              # tests + couverture ≥ 80 % de domain/ et governance/ (comme la CI)
 
 AICOS_DATABASE_URL=... uv run aicos-api      # API sur http://127.0.0.1:8000/healthz
 AICOS_DATABASE_URL=... uv run aicos-worker   # worker (Ctrl+C ou SIGTERM pour l'arrêter)
