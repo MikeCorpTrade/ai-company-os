@@ -248,7 +248,8 @@ Transport = Callable[[urllib.request.Request, float], Any]
 
 
 def _default_transport(request: urllib.request.Request, timeout: float) -> Any:
-    return urllib.request.urlopen(request, timeout=timeout)  # noqa: S310 - fixed https host
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+    return urllib.request.urlopen(request, timeout=timeout)  # noqa: S310 - fixed https host # nosec B310
 
 
 class NotionClient:
@@ -355,7 +356,8 @@ def github_client(token: str) -> GitHubGet:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=25) as response:  # noqa: S310 - fixed host
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+            with urllib.request.urlopen(request, timeout=25) as response:  # noqa: S310 - fixed host # nosec B310
                 return json.loads(response.read().decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
             raise GitHubUnavailable(f"GET {path.split('?')[0]} -> {type(error).__name__}") from None
