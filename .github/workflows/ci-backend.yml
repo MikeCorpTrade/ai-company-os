@@ -1,0 +1,150 @@
+name: ci-backend
+
+# CI du backend Python (TS-005) : ruff (lint + format), mypy strict, pytest avec PostgreSQL,
+# couverture >= 80 % sur domain/ et governance/, test des migrations Alembic.
+#
+# Check à rendre requis sur develop et main : « ci-backend » (job de synthèse ci-dessous).
+# Pourquoi pas de filtre `paths` sur le déclencheur : un check requis dont le workflow ne se
+# déclenche pas reste « en attente » et bloque les PR qui ne touchent pas le backend. Le workflow
+# tourne donc sur toutes les PR ; le job `changes` détecte via `git diff` si le backend (ou ce
+# fichier) a changé, `backend` ne tourne que dans ce cas, et `ci-backend` synthétise : succès si
+# les vérifications ont réussi ou n'étaient pas nécessaires, échec sinon. Sur un push vers
+# develop, les vérifications tournent toujours.
+#
+# Sécurité : aucun secret, aucun `pull_request_target`, jeton en lecture seule, actions GitHub
+# officielles épinglées par SHA.
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Un nouveau push sur la même PR annule le run en cours ; sur develop, chaque run va au bout.
+  group: ci-backend-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          # Sur une PR, HEAD est le commit de merge de test : son premier parent est la pointe de
+          # la branche cible, donc `HEAD^1..HEAD` donne exactement les changements de la PR.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Le backend a-t-il changé ?
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "Push sur develop : vérifications complètes."; echo "backend=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed="$(git diff --name-only HEAD^1 HEAD)"
+          if printf '%s\n' "$changed" | grep -qE '^(backend/|\.github/workflows/ci-backend\.yml$)'; then
+            echo "Backend modifié : vérifications complètes."; echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Backend non modifié : vérifications inutiles."; echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  backend:
+    name: backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        # Même image que la cible de production (pgvector, ADR-0002), épinglée par digest
+        # (index multi-arch de pgvector/pgvector:pg17).
+        image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          # Base éphémère du runner, détruite en fin de job : valeurs de test, pas des secrets.
+          POSTGRES_USER: aicos
+          POSTGRES_PASSWORD: aicos-ci
+          POSTGRES_DB: aicos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aicos -d aicos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      AICOS_ENV: test
+      AICOS_DATABASE_URL: postgresql://aicos:aicos-ci@localhost:5432/aicos_test
+      # uv utilise le Python installé par setup-python, sans en télécharger un autre.
+      UV_PYTHON: "3.13"
+      UV_PYTHON_DOWNLOADS: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Installer uv (version épinglée)
+        run: python -m pip install --disable-pip-version-check uv==0.14.0
+      - name: Dépendances (uv.lock, sans résolution)
+        run: uv sync --frozen
+      - name: Lint (ruff check)
+        run: uv run --frozen ruff check .
+      - name: Format (ruff format --check)
+        run: uv run --frozen ruff format --check .
+      - name: Typage (mypy strict)
+        run: uv run --frozen mypy src tests
+      - name: Tests et couverture (>= 80 % sur domain/ et governance/)
+        # Sources et seuil dans [tool.coverage] de backend/pyproject.toml.
+        run: uv run --frozen pytest --cov --cov-report=term-missing
+      - name: Migrations Alembic (upgrade head, downgrade base, upgrade head)
+        # Alembic arrive avec TS-004 : l'étape s'active d'elle-même dès que backend/alembic.ini
+        # existe, et vérifie que toutes les migrations montent et descendent sur PostgreSQL.
+        run: |
+          set -euo pipefail
+          if [ ! -f alembic.ini ]; then
+            echo "Pas encore de backend/alembic.ini (TS-004) : test des migrations ignoré."; exit 0
+          fi
+          uv run --frozen alembic upgrade head
+          uv run --frozen alembic downgrade base
+          uv run --frozen alembic upgrade head
+
+  ci-backend:
+    # Check stable à rendre requis : toujours exécuté, même quand `backend` est ignoré.
+    name: ci-backend
+    needs: [changes, backend]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Synthèse
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.backend }}
+          BACKEND: ${{ needs.backend.result }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::Détection des changements en échec ($CHANGES)."; exit 1
+          fi
+          if [ "$NEEDED" != "true" ]; then
+            echo "✅ Backend non modifié : rien à vérifier."; exit 0
+          fi
+          if [ "$BACKEND" = "success" ]; then
+            echo "✅ CI backend verte."; exit 0
+          fi
+          echo "::error::CI backend en échec ($BACKEND)."; exit 1
