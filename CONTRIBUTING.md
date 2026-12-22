@@ -44,6 +44,7 @@ git config core.hooksPath .githooks
 | `pr-governance / pr-title` | Conventional Commits | Oui |
 | `security / gitleaks` | Secrets dans l'historique de la PR | Oui |
 | `security / trivy` | Vulnérabilités, secrets et mauvaises configurations du dépôt (sévérité ≥ HIGH) | Oui |
+| `ci-dashboard / ci-dashboard` | Dashboard : eslint, prettier, tsc, vitest, build (toujours lancé ; réussit vite si la PR ne touche pas le dashboard) | Oui (à rendre requis) |
 | `PR event / record-pr-event` | Relais sans secret de l'événement de PR (ADR-0015) | Non |
 | `Notion sync tests / Notion sync tests` | Tests du script de synchronisation (Notion simulé) | Non (recommandé requis plus tard) |
 

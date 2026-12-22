@@ -1,0 +1,108 @@
+name: ci-dashboard
+
+# CI du dashboard Next.js (TS-006) : eslint, prettier, tsc, vitest, build.
+# - Pas de filtre `paths` au niveau du déclencheur : un check requis filtré par `paths` reste
+#   « en attente » sur les PR qui ne touchent pas le dashboard et bloque le merge. Le job
+#   `ci-dashboard` tourne donc toujours (nom stable, à rendre requis) ; il détecte lui-même les
+#   changements par `git diff` et, sans changement pertinent, réussit en quelques secondes sans
+#   installer ni construire.
+# - Sur une PR, le checkout est le commit de merge de test : `HEAD^1` est la pointe de la branche
+#   cible, donc `git diff HEAD^1 HEAD` donne exactement l'effet de la PR. Sur `push` vers develop,
+#   tout est vérifié, sans détection.
+# - Actions GitHub officielles uniquement, épinglées par SHA. pnpm est activé par corepack, à la
+#   version du champ `packageManager` du package.json racine. Aucun secret.
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-dashboard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+jobs:
+  ci-dashboard:
+    name: ci-dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Détecter les changements du dashboard
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "Événement $EVENT : vérification complète."
+            echo "dashboard=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files="$(git diff --name-only HEAD^1 HEAD)"
+          printf 'Fichiers modifiés par la PR :\n%s\n' "$files"
+          re='^(apps/dashboard/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.npmrc$|\.github/workflows/ci-dashboard\.yml$)'
+          if grep -qE "$re" <<< "$files"; then
+            echo "dashboard=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "✅ Aucun changement du dashboard : vérifications ignorées."
+            echo "dashboard=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.changes.outputs.dashboard == 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Activer pnpm (corepack)
+        if: steps.changes.outputs.dashboard == 'true'
+        id: pnpm
+        run: |
+          set -euo pipefail
+          corepack enable
+          pnpm --version
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache du store pnpm
+        if: steps.changes.outputs.dashboard == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      - name: Installer les dépendances
+        if: steps.changes.outputs.dashboard == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (eslint)
+        if: steps.changes.outputs.dashboard == 'true'
+        run: pnpm lint
+
+      - name: Format (prettier)
+        if: steps.changes.outputs.dashboard == 'true'
+        run: pnpm format:check
+
+      - name: Types (tsc)
+        if: steps.changes.outputs.dashboard == 'true'
+        run: pnpm typecheck
+
+      - name: Tests (vitest)
+        if: steps.changes.outputs.dashboard == 'true'
+        run: pnpm test
+
+      - name: Build (next build)
+        if: steps.changes.outputs.dashboard == 'true'
+        run: pnpm build
