@@ -44,6 +44,12 @@ git config core.hooksPath .githooks
 | `pr-governance / pr-title` | Conventional Commits | Oui |
 | `security / gitleaks` | Secrets dans l'historique de la PR | Oui |
 | `security / trivy` | Vulnérabilités, secrets et mauvaises configurations du dépôt (sévérité ≥ HIGH) | Oui |
+| `security / licenses` | Licences Python et Node conformes à `.github/license-policy.toml` (GPL/AGPL/SSPL refusées) | Oui (à rendre requis) |
+| `security / dependency-audit` | pip-audit et `pnpm audit` (high/critical) | Oui (à rendre requis) |
+| `security / sast` | Bandit et Semgrep CE | Oui (à rendre requis) |
+| `security / codeql (python)` | Analyse CodeQL Python (alertes dans *Code scanning*) | Oui (à rendre requis) |
+| `security / codeql (javascript-typescript)` | Analyse CodeQL JS/TS (alertes dans *Code scanning*) | Oui (à rendre requis) |
+| `security / dependency-review` | Vulnérabilités ≥ high et licences refusées des dépendances ajoutées par la PR | Oui (à rendre requis) |
 | `PR event / record-pr-event` | Relais sans secret de l'événement de PR (ADR-0015) | Non |
 | `Notion sync tests / Notion sync tests` | Tests du script de synchronisation (Notion simulé) | Non (recommandé requis plus tard) |
 

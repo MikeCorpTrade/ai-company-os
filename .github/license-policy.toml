@@ -32,7 +32,6 @@ lgpl_patterns = [
 # le contrôle, même si elle n'est pas refusée : l'ajouter ici après décision du CEO.
 approved = [
   "MIT",
-  "MIT-0",
   "0BSD",
   "BSD-2-Clause",
   "BSD-3-Clause",
@@ -45,7 +44,6 @@ approved = [
   "BlueOak-1.0.0",    # permissive (lru-cache, minimatch…)
   "CC0-1.0",          # domaine public (données)
   "CC-BY-4.0",        # données caniuse-lite (docs/licenses.md)
-  "Unlicense",
 ]
 
 # Libellés non SPDX (classifiers PyPI, champs libres) ramenés à un identifiant SPDX.
@@ -59,7 +57,6 @@ approved = [
 "ISC License (ISCL)" = "ISC"
 "Mozilla Public License 2.0 (MPL 2.0)" = "MPL-2.0"
 "Python Software Foundation License" = "PSF-2.0"
-"The Unlicense (Unlicense)" = "Unlicense"
 
 # Exception LGPL : seuls ces paquets (motifs fnmatch) peuvent porter une licence LGPL.
 # @img/sharp-libvips* : acceptée par le CEO le 2026-12-22 (TS-003, PR #18). Les binaires
