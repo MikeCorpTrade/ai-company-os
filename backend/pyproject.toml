@@ -60,3 +60,15 @@ mypy_path = "src"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+
+# Couverture exigée par la CI (TS-005) : `uv run pytest --cov`.
+# Les sources sont des chemins et non des noms de paquets : coverage inclut ainsi aussi les
+# fichiers jamais importés (comptés à 0 %), au lieu d'échouer sur « No data to report » tant
+# que domain/ et governance/ ne contiennent que leur __init__.py vide.
+[tool.coverage.run]
+source = ["src/aicos/domain", "src/aicos/governance"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
