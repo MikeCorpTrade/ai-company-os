@@ -50,6 +50,9 @@ git config core.hooksPath .githooks
 | `security / codeql (python)` | Analyse CodeQL Python (alertes dans *Code scanning*) | Oui (à rendre requis) |
 | `security / codeql (javascript-typescript)` | Analyse CodeQL JS/TS (alertes dans *Code scanning*) | Oui (à rendre requis) |
 | `security / dependency-review` | Vulnérabilités ≥ high et licences refusées des dépendances ajoutées par la PR | Oui (à rendre requis) |
+| `ci-backend / ci-backend` | Synthèse de la CI backend : ruff (lint + format), mypy strict, pytest avec PostgreSQL, couverture ≥ 80 % de `domain/` et `governance/`, migrations Alembic (dès TS-004). Toujours lancé ; passe aussitôt si la PR ne touche ni `backend/` ni le workflow | Oui (à rendre requis sur `develop` et `main`) |
+| `ci-backend / changes`, `ci-backend / backend` | Détection des changements et vérifications détaillées (ne pas les rendre requis : `backend` est ignoré quand le backend ne change pas) | Via `ci-backend` |
+| `ci-dashboard / ci-dashboard` | Dashboard : eslint, prettier, tsc, vitest, build (toujours lancé ; réussit vite si la PR ne touche pas le dashboard) | Oui (à rendre requis) |
 | `PR event / record-pr-event` | Relais sans secret de l'événement de PR (ADR-0015) | Non |
 | `Notion sync tests / Notion sync tests` | Tests du script de synchronisation (Notion simulé) | Non (recommandé requis plus tard) |
 
@@ -65,7 +68,7 @@ GitHub `notion`, `CLAUDE_CODE_OAUTH_TOKEN` dans `ai-review` ; les deux environne
 que la branche `develop` (*Settings → Environments → Deployment branches*). Ne jamais ajouter de
 secret à un workflow déclenché par `pull_request` ou par un push de branche de travail.
 
-Checks prévus en Phase 1 (E0) : CI backend, CI dashboard, E2E Playwright, SAST et SCA complets, contrôle des licences, release multi-arch.
+Checks prévus en Phase 1 (E0) : E2E Playwright, release multi-arch.
 
 ### Revues IA et consommation de tokens
 
