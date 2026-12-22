@@ -2,15 +2,38 @@
  * Client API unique du dashboard.
  *
  * C'est le SEUL module autorisé à appeler `fetch` (règle ESLint `no-restricted-globals`) :
- * le dashboard ne parle qu'à l'API backend (CA2 de TS-003). L'URL vient de
- * `NEXT_PUBLIC_API_URL` ; le défaut `http://localhost:8000` ne sert qu'au développement local.
+ * le dashboard ne parle qu'à l'API backend (CA2 de TS-003).
+ *
+ * Les appels partent du serveur Next.js (Server Components). L'URL est résolue au runtime :
+ * 1. `API_INTERNAL_URL` : URL vue par le serveur (ex. `http://api:8000` dans Compose) ;
+ * 2. sinon `NEXT_PUBLIC_API_URL` (figée au build, vue par le navigateur) ;
+ * 3. sinon, hors production uniquement, `http://localhost:8000`.
  */
 
 export const DEFAULT_API_URL = "http://localhost:8000";
 
+export class ApiConfigError extends Error {
+  override name = "ApiConfigError";
+}
+
 export function getApiBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_URL?.trim();
-  return (raw && raw.length > 0 ? raw : DEFAULT_API_URL).replace(/\/+$/, "");
+  const raw =
+    process.env.API_INTERNAL_URL?.trim() ||
+    process.env.NEXT_PUBLIC_API_URL?.trim() ||
+    (process.env.NODE_ENV === "production" ? "" : DEFAULT_API_URL);
+  if (!raw) {
+    throw new ApiConfigError("URL de l'API absente en production");
+  }
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new ApiConfigError("URL de l'API invalide");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new ApiConfigError("Schéma d'URL de l'API non autorisé");
+  }
+  return url.toString().replace(/\/+$/, "");
 }
 
 export type ApiHealth =
@@ -18,6 +41,12 @@ export type ApiHealth =
   | { status: "down"; checkedAt: string; reason: string };
 
 const HEALTH_TIMEOUT_MS = 3000;
+
+const REASONS: Record<string, string> = {
+  TimeoutError: "délai dépassé",
+  TypeError: "réseau indisponible",
+  ApiConfigError: "configuration de l'API invalide",
+};
 
 /** Interroge `GET /healthz` (liveness du backend). Ne lève jamais : renvoie un état. */
 export async function getApiHealth(): Promise<ApiHealth> {
@@ -32,7 +61,15 @@ export async function getApiHealth(): Promise<ApiHealth> {
     }
     return { status: "down", checkedAt, reason: `HTTP ${response.status}` };
   } catch (error) {
-    const reason = error instanceof Error ? error.name : "Erreur inconnue";
-    return { status: "down", checkedAt, reason };
+    // DOMException (timeout) n'hérite pas toujours d'Error : on lit `name` directement.
+    const name =
+      typeof error === "object" && error !== null && "name" in error
+        ? String(error.name)
+        : "";
+    return {
+      status: "down",
+      checkedAt,
+      reason: REASONS[name] ?? "erreur inconnue",
+    };
   }
 }

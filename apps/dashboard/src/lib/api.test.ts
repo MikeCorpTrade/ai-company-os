@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_API_URL, getApiBaseUrl, getApiHealth } from "./api";
+import {
+  ApiConfigError,
+  DEFAULT_API_URL,
+  getApiBaseUrl,
+  getApiHealth,
+} from "./api";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -19,7 +24,49 @@ describe("getApiBaseUrl", () => {
   });
 });
 
+describe("getApiBaseUrl — runtime et validation", () => {
+  it("préfère API_INTERNAL_URL (URL vue par le serveur)", () => {
+    vi.stubEnv("API_INTERNAL_URL", "http://api:8000");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:8000");
+    expect(getApiBaseUrl()).toBe("http://api:8000");
+  });
+
+  it("refuse un schéma non HTTP", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "file:///etc/passwd");
+    expect(() => getApiBaseUrl()).toThrow(ApiConfigError);
+  });
+
+  it("refuse une URL absente en production (pas de repli silencieux)", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("API_INTERNAL_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    expect(() => getApiBaseUrl()).toThrow(ApiConfigError);
+  });
+});
+
 describe("getApiHealth", () => {
+  it("renvoie down sur délai dépassé", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new DOMException("timeout", "TimeoutError")),
+    );
+    expect(await getApiHealth()).toMatchObject({
+      status: "down",
+      reason: "délai dépassé",
+    });
+  });
+
+  it("renvoie down sans appeler le réseau si la configuration est invalide", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "pas une url");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await getApiHealth()).toMatchObject({
+      status: "down",
+      reason: "configuration de l'API invalide",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("interroge uniquement /healthz de l'API configurée", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api:8000");
     const fetchMock = vi
@@ -52,7 +99,7 @@ describe("getApiHealth", () => {
     );
     expect(await getApiHealth()).toMatchObject({
       status: "down",
-      reason: "TypeError",
+      reason: "réseau indisponible",
     });
   });
 });

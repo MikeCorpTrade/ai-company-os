@@ -9,11 +9,10 @@ import type { ApiHealth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type OverviewProps = {
-  apiUrl: string;
   health: ApiHealth;
 };
 
-export function Overview({ apiUrl, health }: OverviewProps) {
+export function Overview({ health }: OverviewProps) {
   const isUp = health.status === "up";
 
   return (
@@ -26,7 +25,7 @@ export function Overview({ apiUrl, health }: OverviewProps) {
       <Card aria-labelledby="api-status-title">
         <CardHeader>
           <CardTitle id="api-status-title">État de l&apos;API</CardTitle>
-          <CardDescription>{apiUrl}</CardDescription>
+          <CardDescription>Liveness du backend</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           <p role="status" className="flex items-center gap-2 font-medium">
