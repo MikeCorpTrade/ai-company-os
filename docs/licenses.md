@@ -13,6 +13,8 @@
 | Logiciel | Licence | Classification |
 |---|---|---|
 | Next.js, React, Tailwind, shadcn/ui, Recharts | MIT | Open source, gratuit |
+| Outillage dashboard : TypeScript, ESLint, Prettier, Vitest, Vite, Testing Library, jsdom, clsx, tailwind-merge | Apache-2.0 (TypeScript), MIT (autres) | Open source, gratuit |
+| `@img/sharp-libvips` (dépendance optionnelle de Next.js via `sharp`, optimisation d'images, non utilisée à ce jour) | LGPL-3.0-or-later | ✅ Bibliothèque dynamique, non modifiée : **acceptée par le CEO le 2026-12-22** (TS-003, PR #18). Optimiseur d'images désactivé (`images.unoptimized`), aucun script d'installation autorisé. Transitifs notables : lightningcss et axe-core (MPL-2.0, non modifiés), caniuse-lite (données CC-BY-4.0) |
 | FastAPI, Pydantic, SQLAlchemy, Alembic, structlog | MIT | Open source, gratuit |
 | Procrastinate (solution de repli), LangGraph (optionnel) | MIT | Open source, gratuit (LangGraph : à confirmer dans son LICENSE) |
 | PostgreSQL, pgvector | PostgreSQL License | Open source, gratuit |
