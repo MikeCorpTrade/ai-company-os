@@ -73,13 +73,13 @@ Mettre en place `pr-governance.yml` (nom de branche, cible, titre Conventional C
 - **CA4** : les workflows n'utilisent que des actions épinglées par SHA, avec des `permissions` minimales, et aucun `pull_request_target`.
 - **CA5** : les checks bloquants sont ajoutés comme *required* dans les rulesets de `main` et `develop`.
 
-### TS-002 — Squelette backend Python · M · M · ⬜
+### TS-002 — Squelette backend Python · M · M · 🟦 PR #17
 Projet `backend/` géré avec uv, package `aicos`, points d'entrée `api` et `worker`, configuration Pydantic Settings, ruff, mypy strict, pytest.
 - **CA1** : `uv run pytest` passe ; `GET /healthz` répond 200.
 - **CA2** : aucune variable secrète n'a de valeur par défaut dans le code.
 - *Dépend de* : TS-011.
 
-### TS-003 — Squelette dashboard Next.js · M · M · ⬜
+### TS-003 — Squelette dashboard Next.js · M · M · 🟦 PR #18
 `apps/dashboard` avec Next.js (App Router), TypeScript strict, Tailwind, shadcn/ui, ESLint, Prettier et Vitest.
 - **CA1** : `pnpm build` et `pnpm test` passent.
 - **CA2** : aucun appel réseau autre que l'API backend.
@@ -91,18 +91,18 @@ Projet `backend/` géré avec uv, package `aicos`, points d'entrée `api` et `wo
 - **CA3** : Postgres n'est publié sur aucun port de l'hôte hors du mode dev.
 - *Dépend de* : TS-002, TS-003.
 
-### TS-005 — CI backend · M · S · ⬜
+### TS-005 — CI backend · M · S · 🟦 PR #19
 `ci-backend.yml` : ruff (lint + format), mypy, pytest avec un service Postgres, couverture ≥ 80 % sur `domain/` et `governance/`, et un test des migrations.
 - **CA1** : le check est requis sur `develop` et `main`.
 
-### TS-006 — CI dashboard · M · S · ⬜
+### TS-006 — CI dashboard · M · S · 🟦 PR #20
 `ci-dashboard.yml` : eslint, prettier, tsc, vitest, build.
 
 ### TS-007 — Tests E2E · M · M · ⬜
 `e2e.yml` : stack Compose réelle et Playwright. Un fournisseur LLM factice n'est autorisé **qu'en environnement de test**, et le flag `AICOS_ENV=test` est vérifié au démarrage.
 - **CA1** : un scénario « login → voir l'overview » passe.
 
-### TS-008 — Contrôle des licences et des dépendances · M · S · ⬜
+### TS-008 — Contrôle des licences et des dépendances · M · S · 🟦 PR #21
 pip-licenses, license-checker, pip-audit, npm audit, Semgrep, Bandit, CodeQL et dependency-review activés dans `security.yml`.
 - **CA1** : l'ajout d'une dépendance GPL/AGPL/SSPL fait échouer la CI.
 
