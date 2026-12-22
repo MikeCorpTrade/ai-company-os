@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -110,7 +112,8 @@ class Lockfiles(unittest.TestCase):
         self.assertIn("b@2", found[0])
 
     def test_main_exit_codes(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=True):
             report, lock = Path(tmp, "r.json"), Path(tmp, "uv.lock")
             lock.write_text('[[package]]\nname = "x"\nversion = "1"\nsource = { registry = "r" }\n')
             report.write_text(json.dumps([{"Name": "x", "Version": "1", "License": "MIT"}]))
