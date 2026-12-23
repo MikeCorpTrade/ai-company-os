@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -42,6 +43,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Pas d'en-tête « X-Powered-By » : inutile et révèle la stack.
   poweredByHeader: false,
+  // Image Docker (TS-004) : serveur autonome minimal dans .next/standalone. Racine de traçage
+  // = racine du workspace pnpm, pour y inclure les dépendances hissées dans node_modules/.
+  output: "standalone",
+  outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
   reactStrictMode: true,
   // Aucune image servie : l'optimiseur (sharp/libvips) n'est jamais sollicité.
   images: { unoptimized: true },

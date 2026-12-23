@@ -1,0 +1,11 @@
+# Contexte de build minimal : seuls pyproject.toml, uv.lock, README.md, src/, alembic.ini et
+# migrations/ sont nécessaires.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!alembic.ini
+!migrations/
+**/__pycache__
+**/*.py[cod]

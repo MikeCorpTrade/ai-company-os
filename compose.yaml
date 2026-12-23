@@ -1,0 +1,159 @@
+# Stack AI Company OS (TS-004, ADR-0010) : un seul fichier, utilisé tel quel en local et sur
+# VPS ; les différences passent par .env (copier .env.example).
+#
+#   docker compose --profile core up -d --build --wait     # db, migrate, api, worker, dashboard
+#   docker compose --profile core down                     # arrêt (ajouter -v efface la base)
+#
+# Dev uniquement : `-f compose.yaml -f compose.dev.yaml` publie PostgreSQL sur 127.0.0.1:5432.
+#
+# Exposition : seuls l'API (8000) et le dashboard (3000) sont publiés, et uniquement sur
+# 127.0.0.1 (ADR-0010 : aucune exposition réseau). PostgreSQL n'est publié sur aucun port.
+#
+# Profils :
+# - core      : services ci-dessous ;
+# - llm-local : réservé au modèle local Ollama, ajouté quand le fournisseur LLM sera décidé
+#               (TS-030). Aucun service pour l'instant : rien n'est téléchargé ;
+# - proxy     : réservé à Caddy (TLS, même origine pour / et /api), VPS uniquement (TS-211,
+#               phase 6). Aucun service pour l'instant.
+
+name: aicos
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+x-backend: &backend
+  <<: *hardening
+  image: aicos-backend:local
+  build:
+    context: ./backend
+  # Système de fichiers en lecture seule ; /tmp en mémoire (fichier de battement du worker).
+  read_only: true
+  tmpfs:
+    - /tmp
+  environment: &backend-env
+    AICOS_ENV: ${AICOS_ENV:?définir AICOS_ENV (dev, test ou prod) dans .env}
+    # Mot de passe sans caractère réservé dans une URL (ex. `openssl rand -hex 32`).
+    AICOS_DATABASE_URL: postgresql://${POSTGRES_USER:?définir POSTGRES_USER dans .env}:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}@db:5432/${POSTGRES_DB:?définir POSTGRES_DB dans .env}
+  networks:
+    - backend
+  restart: unless-stopped
+
+services:
+  db:
+    profiles: [core]
+    # pgvector/pgvector:pg17, index multi-arch épinglé par digest (même image que la CI).
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?définir POSTGRES_USER dans .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+      POSTGRES_DB: ${POSTGRES_DB:?définir POSTGRES_DB dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - backend
+    restart: unless-stopped
+    # Aucun `ports:` : base joignable seulement depuis le réseau interne (CA3).
+
+  migrate:
+    <<: *backend
+    profiles: [core]
+    # One-shot : applique les migrations puis s'arrête ; api et worker attendent son succès.
+    command: ["alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    profiles: [core]
+    command: ["aicos-api"]
+    ports:
+      - "127.0.0.1:${AICOS_API_HOST_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).status == 200 else 1)"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    # Réseau `frontend` en plus : publication du port et accès depuis le dashboard.
+    networks:
+      - backend
+      - frontend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *backend
+    profiles: [core]
+    command: ["aicos-worker"]
+    environment:
+      <<: *backend-env
+      AICOS_WORKER_HEARTBEAT_FILE: /tmp/aicos-worker.heartbeat
+    # Sain si la boucle a touché son fichier de battement dans les 30 dernières secondes.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,sys,time; sys.exit(0 if time.time() - os.stat('/tmp/aicos-worker.heartbeat').st_mtime < 30 else 1)"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  dashboard:
+    <<: *hardening
+    profiles: [core]
+    image: aicos-dashboard:local
+    build:
+      context: .
+      dockerfile: apps/dashboard/Dockerfile
+      args:
+        # Origine de l'API vue par le navigateur, figée au build (CSP).
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      # URL de l'API vue par le serveur Next.js (lue au runtime).
+      API_INTERNAL_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${DASHBOARD_HOST_PORT:-3000}:3000"
+    networks:
+      - frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  # Réseau interne : aucun accès à Internet ni à l'hôte (db, migrations, api, worker).
+  # Le worker en aura besoin pour les fournisseurs LLM distants (allowlist sortante : TS-130).
+  backend:
+    internal: true
+  frontend: {}
+
+volumes:
+  pgdata: {}
