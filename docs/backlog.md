@@ -84,7 +84,7 @@ Projet `backend/` géré avec uv, package `aicos`, points d'entrée `api` et `wo
 - **CA1** : `pnpm build` et `pnpm test` passent.
 - **CA2** : aucun appel réseau autre que l'API backend.
 
-### TS-004 — Docker Compose `core` + PostgreSQL + Alembic · M · M · ⬜
+### TS-004 — Docker Compose `core` + PostgreSQL + Alembic · M · M · 🟦 PR #24
 `compose.yaml` (profils `core`, `llm-local`, `proxy`), Postgres avec pgvector, Alembic initialisé, `.env.example`.
 - **CA1** : `docker compose --profile core up` démarre api, worker, dashboard et db, avec des healthchecks verts.
 - **CA2** : `alembic upgrade head` puis `downgrade base` passent.
@@ -109,10 +109,10 @@ pip-licenses, license-checker, pip-audit, npm audit, Semgrep, Bandit, CodeQL et 
 ### TS-009 — CD : release et images multi-arch · S · M · ⬜
 `release.yml` : sur tag `v*`, build buildx amd64 et arm64, push vers GHCR, SBOM et release GitHub.
 
-### TS-010 — Outillage développeur · S · S · ⬜
+### TS-010 — Outillage développeur · S · S · 🟦 PR #25
 pre-commit (ruff, prettier, gitleaks), hook `pre-push` qui bloque `main` et `develop`, `Makefile` ou `justfile`.
 
-### TS-011 — Préparation de la machine de dev · M · S · ⬜
+### TS-011 — Préparation de la machine de dev · M · S · 🟦 PR #22
 Agrandir le disque de la VM (≥ 40 Go), ajouter 4 Go de swap, installer Docker Engine et le plugin Compose (pas Docker Desktop), uv et pnpm.
 - **CA1** : `docker run hello-world` OK ; `df` montre ≥ 25 Go libres.
 

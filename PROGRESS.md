@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-22. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-23. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -43,28 +43,35 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-- **TS-011 — Préparation de la machine de dev** : **faite le 2026-12-23** (PR #22). Docker 29.10.2 et Compose v5.8.1 installés, swap zram actif, procédure dans `docs/dev-setup.md` et script `infrastructure/dev/setup-machine.sh`. Disque de 25 Go non extensible : le CA1 « ≥ 25 Go libres » est irréaliste, écart signalé au PO (6,7 Go libres).
-- **Reste de l'EPIC E0** :
-  - en attente de Docker : TS-004 (Compose + PostgreSQL + Alembic), puis TS-007 (E2E) et TS-009 (release multi-arch) ;
-  - indépendante de Docker : TS-010 (outillage dev).
+Quatre PR prêtes pour revue, tous checks verts, revues IA en cours ; merge par le CEO (ou par Claude sur demande explicite) :
+- **PR #22 — TS-011, machine de dev** (`docs/TS-011_suivi-20261222`) : faite le 2026-12-23. Docker 29.10.2, Compose v5.8.1, swap zram actif (7,6 Go lz4 au lieu des 4 Go zstd configurés, sans effet disque), procédure dans `docs/dev-setup.md`, script `infrastructure/dev/setup-machine.sh`. Porte aussi le suivi `PROGRESS.md`.
+- **PR #24 — TS-004, Compose + PostgreSQL + Alembic** (`feature/TS-004_compose-postgres-alembic`, `Notion: TS-004, TASK-007, TASK-008`) :
+  - `compose.yaml` (profil `core` : db pgvector, migrate, api, worker, dashboard ; `llm-local` et `proxy` réservés), `compose.dev.yaml` (Postgres sur 127.0.0.1:5432), `.env.example` sans valeur par défaut ;
+  - Dockerfiles multi-stage non-root, images épinglées par digest, conteneurs en lecture seule, `cap_drop: ALL` ;
+  - Alembic (asyncpg, Apache-2.0 ; psycopg écarté car LGPL), migration 0001 réversible (`vector` + `schema_info`) ;
+  - CA1, CA2 et CA3 vérifiés en local ; le test des migrations de `ci-backend` est actif.
+- **PR #25 — TS-010, outillage dev** (`feature/TS-010_outillage-dev`) : `.pre-commit-config.yaml` (ruff, prettier, gitleaks, hygiène ; épinglés par SHA), `.githooks/pre-commit` et `pre-push` via `core.hooksPath`, `Makefile` (`setup`, `lint`, `typecheck`, `test`, `up`, `down`…).
+- **PR #23 — convention story + tâches** (`chore/TS-077_propagation-story-taches`) : test de non-régression et doc. Une PR de story liste ses `TASK-NNN` dans `Notion:`, qui avancent avec elle (comportement existant de la sync). **Vérifié en production** sur la PR #24 : TS-004, TASK-007 et TASK-008 passent de Backlog à In Progress, « 3 matched, 0 unmatched ». **Bloquant Notion** : TS-077 appartient au projet Wealth Quest, donc la sync d'AI Company OS la signale « unmatched » (voir Bugs connus).
+- **Reste de l'EPIC E0** : TS-007 (E2E) et TS-009 (release multi-arch), après le merge de TS-004. TS-009 n'utilisera aucune action `docker/*` tierce (buildx, GHCR et SBOM en ligne de commande) : pas de changement d'allowlist.
 - **PR #16** (`docs/TASK-001_cloture-ts-001`, clôture de TS-001) : toujours ouverte, à traiter par le CEO.
 
 ## Bugs connus
 
 - Aucun bug applicatif.
+- **TS-077 « unmatched »** sur la PR #23 : la story est rattachée au projet Wealth Quest dans Notion. Options : (1) le PO ajoute AI Company OS à son `Project` ; (2) une TS dédiée dans AI Company OS (ex. TS-078) ; (3) merger sans suivi Notion. Décision CEO attendue.
+- **Connecteur MCP Notion** : sa requête SQL a renvoyé des `Canonical ID` vides (TS-004, 007, 009, 010) alors que les pages les contiennent depuis le 2026-12-18 (index en retard). La sync de production, qui passe par l'API Notion, n'est pas affectée (vérifié). Claude lit désormais les pages une par une (`notion-fetch`).
 - Écarts à signaler au PO :
-  1. TS-002…011 n'ont pas de `Canonical ID` dans Notion, et leurs 8 tâches n'ont pas de `TASK-NNN`. La sync ne les suit donc pas : les statuts sont mis à la main par le CEO.
-  2. Le CA1 de TS-007 (« login → overview ») dépend d'US-001 (E1). Proposition : un smoke E2E « overview servie, API joignable ».
-  3. Le CA1 de TS-011 est irréaliste avec un disque de 25 Go (voir plus haut).
-- Petite dette : `TestClient` signale que `httpx` est déprécié (au profit de `httpx2`), et ESLint reste en 9 / TypeScript en 6.0, en attendant que l'écosystème Next suive.
+  1. Le CA1 de TS-007 (« login → overview ») dépend d'US-001 (E1). Proposition : un smoke E2E « overview servie, API joignable ».
+  2. Le CA1 de TS-011 (« ≥ 25 Go libres ») est irréaliste avec un disque de 25 Go. Cible proposée : ≥ 5 Go libres en régime de travail (5,6 Go libres le 2026-12-23).
+- Petite dette : `TestClient` signale que `httpx` est déprécié (au profit de `httpx2`) ; ESLint reste en 9 et TypeScript en 6.0, en attendant l'écosystème Next ; la ligne d'état du `README.md` racine est obsolète.
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : dans un terminal séparé, `cd ~/Documents/ai-company-os && git switch docs/TS-011_suivi-20261222 && sudo bash infrastructure/dev/setup-machine.sh`, puis `newgrp docker` (le script arrive sur `develop` avec le merge de cette PR).
-2. **CEO** : rendre requis, dans les rulesets de `develop` et `main`, les checks `ci-backend`, `ci-dashboard`, `licenses`, `dependency-audit`, `sast`, `codeql (python)`, `codeql (javascript-typescript)`, `dependency-review`. Ajouter éventuellement la règle « Code scanning results ».
-3. **Claude** : compléter TS-011 (`docs/dev-setup.md`, avec les règles d'hygiène disque), puis TS-004 dès que Docker fonctionne, et TS-010 en parallèle.
-4. **Claude** : vague 3, TS-007 et TS-009, après le merge de TS-004.
-5. **PO / CEO** : `Canonical ID` et `TASK-NNN` des stories E0 dans Notion ; story de suivi pour le durcissement de la chaîne d'approvisionnement (règles Semgrep pnpm/Dependabot exclues, lockfile hashé pour les outils CI `uvx`).
+1. **CEO** : `sudo apt install make` (requis par le `Makefile` de TS-010), puis rouvrir la session pour utiliser docker sans `sg docker`.
+2. **CEO** : rendre requis, dans les rulesets de `develop` et `main`, les checks `ci-backend`, `ci-dashboard`, `licenses`, `dependency-audit`, `sast`, `codeql (python)`, `codeql (javascript-typescript)`, `dependency-review` ; ajouter éventuellement « Require code scanning results » (CodeQL).
+3. **CEO** : merger, ou demander à Claude de merger, les PR #22, #24 et #25 après les revues IA ; trancher TS-077 pour la PR #23 ; passer à In Review dans Notion les tâches des stories déjà mergées (TASK-004, 005, 006, 009, 010).
+4. **Claude** : traiter les retours des revues IA ; après le merge de TS-004, lancer TS-007 (`Notion: TS-007, TASK-011`) et TS-009 en parallèle ; supprimer les worktrees mergés.
+5. **PO** : story de suivi pour le durcissement de la chaîne d'approvisionnement (règles Semgrep pnpm/Dependabot exclues, lockfile hashé pour les outils CI `uvx`).
 
 ## Dernières décisions techniques
 
@@ -82,5 +89,9 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-22 | Python 3.13 pour le backend | PR #17 |
 | 2026-12-22 | LGPL de `@img/sharp-libvips` acceptée, étendue aux variantes `sharp-win32-*` / `sharp-wasm32` ; 0BSD, Python-2.0, BlueOak-1.0.0, CC0-1.0, CC-BY-4.0 approuvées | PR #18, PR #21, `docs/licenses.md` |
 | 2026-12-22 | CI : uniquement des actions publiées par GitHub ; outils (uv, pnpm, Semgrep…) en ligne de commande | PR #19 à #21 |
+
+| 2026-12-23 | PR d'une story : la ligne `Notion:` liste la story et les `TASK-NNN` travaillées, qui avancent ensemble | PR #23, `docs/NOTION_INTEGRATION.md` |
+| 2026-12-23 | Driver PostgreSQL `asyncpg` (Apache-2.0) ; psycopg écarté (LGPL) | PR #24 |
+| 2026-12-23 | Hooks locaux via `core.hooksPath=.githooks` (pre-commit lancé par `uvx`, pas d'installation globale) | PR #25 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).

@@ -37,11 +37,10 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 
 *À mettre à jour à chaque PR.*
 
-- **Phase actuelle** : **Phase 1 (MVP) démarrée le 2026-12-22**, EPIC E0 en cours. Mergées : TS-002 (backend), TS-003 (dashboard), TS-005 (CI backend), TS-006 (CI dashboard), TS-008 (licences et dépendances), PR #17 à #21.
+- **Phase actuelle** : **Phase 1 (MVP)**, EPIC E0 en cours. Mergées : TS-002, TS-003, TS-005, TS-006, TS-008 (PR #17 à #21). Prêtes pour revue : TS-011 (#22), convention story + tâches (#23), TS-004 (#24), TS-010 (#25).
 - **Prochaine étape** :
-  1. TS-011 : installer Docker et le swap zram (script sudo lancé par le CEO). Le disque reste à 25 Go.
-  2. TS-004 (Compose + PostgreSQL + Alembic) et TS-010 (outillage dev).
-  3. TS-007 (E2E) et TS-009 (release multi-arch), après TS-004.
-  4. CEO : rendre requis les nouveaux checks CI dans les rulesets.
-- **En attente** : `Canonical ID` et `TASK-NNN` des stories E0 dans Notion (PO) ; portage de la sync dans Wealth Quest (TS-077) après TASK-044.
+  1. Merges #22, #24, #25 (CEO, ou Claude sur demande) ; décision sur le rattachement Notion de TS-077 (#23).
+  2. TS-007 (E2E) et TS-009 (release multi-arch) après TS-004.
+  3. CEO : `sudo apt install make` ; rendre requis les nouveaux checks CI dans les rulesets.
+- **En attente** : durcissement de la chaîne d'approvisionnement (story de suivi à créer par le PO).
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
