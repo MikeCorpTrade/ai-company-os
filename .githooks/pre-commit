@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Lance les hooks de .pre-commit-config.yaml sur les fichiers indexés (TS-010).
+# Activation : make setup (ou git config core.hooksPath .githooks).
+# pre-commit n'est pas installé globalement : uvx l'exécute à la version épinglée ci-dessous
+# (garder la même que PRE_COMMIT dans le Makefile).
+set -euo pipefail
+if ! command -v uvx >/dev/null 2>&1; then
+  echo "✋ uvx introuvable : installez uv (https://docs.astral.sh/uv/) ou lancez 'make setup'." >&2
+  exit 1
+fi
+exec uvx --from pre-commit==4.7.0 pre-commit run --hook-stage pre-commit
