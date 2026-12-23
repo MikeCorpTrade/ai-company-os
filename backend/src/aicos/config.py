@@ -5,6 +5,7 @@ fait échouer le démarrage au lieu de basculer silencieusement sur une valeur c
 """
 
 from enum import StrEnum
+from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,6 +33,8 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     worker_poll_interval_seconds: float = 1.0
+    # Fichier touché à chaque tour du worker (healthcheck Docker) ; aucun si absent.
+    worker_heartbeat_file: Path | None = None
 
 
 def get_settings() -> Settings:
