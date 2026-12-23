@@ -43,11 +43,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-- **TS-011 — Préparation de la machine de dev** : **pas terminée**.
-  - Script versionné : `infrastructure/dev/setup-machine.sh` (nettoyage disque, swap zram 4 Go, Docker Engine depuis le dépôt officiel, rotation des logs).
-  - Les deux premiers lancements ont échoué : un premier sans terminal (`!`), un second en attendant le verrou apt d'`unattended-upgrades`. Le script attend désormais ce verrou jusqu'à 10 min.
-  - Docker n'est pas installé, le swap n'est pas actif. Le nettoyage (étape 1) a probablement été fait.
-  - **Disque de 25 Go non extensible** (décision CEO) : le CA1 « ≥ 25 Go libres » est impossible, écart à signaler au PO (cible proposée : ≥ 10 Go libres). 7,2 Go libres en fin de journée.
+- **TS-011 — Préparation de la machine de dev** : **faite le 2026-12-23** (PR #22). Docker 29.10.2 et Compose v5.8.1 installés, swap zram actif, procédure dans `docs/dev-setup.md` et script `infrastructure/dev/setup-machine.sh`. Disque de 25 Go non extensible : le CA1 « ≥ 25 Go libres » est irréaliste, écart signalé au PO (6,7 Go libres).
 - **Reste de l'EPIC E0** :
   - en attente de Docker : TS-004 (Compose + PostgreSQL + Alembic), puis TS-007 (E2E) et TS-009 (release multi-arch) ;
   - indépendante de Docker : TS-010 (outillage dev).
