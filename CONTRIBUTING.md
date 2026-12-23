@@ -61,8 +61,8 @@ Un seul mécanisme, donc pas de `pre-commit install` (pre-commit refuse de s'ins
   hygiène (espaces, fin de fichier, YAML/TOML, conflits, gros fichiers), gitleaks, ruff (backend),
   prettier (dashboard). pre-commit n'est pas installé : `uvx` l'exécute à une version épinglée.
   Ruff et prettier sont ceux des lockfiles ; les dépôts tiers sont épinglés par SHA de commit.
-  Au premier lancement, pre-commit télécharge Go pour compiler gitleaks (une fois, ~350 Mo en cache
-  dans `~/.cache/pre-commit`). Tout lancer : `make pre-commit`.
+  Au premier lancement, pre-commit télécharge Go pour compiler gitleaks (une fois, ~550 Mo en cache
+  dans `~/.cache/pre-commit` et `~/.cache/go-build`). Tout lancer : `make pre-commit`.
 
 ## Vérifications automatiques sur chaque PR
 
