@@ -501,6 +501,29 @@ class DevelopSyncTest(unittest.TestCase):
         for page_id in TASKS_075.values():
             self.assertEqual(status_of(fake, page_id), "Ready")
 
+    def test_story_pr_listing_tasks_moves_them_with_the_story(self) -> None:
+        # Convention (TS-077) : la PR d'une story liste dans « Notion: » les tâches travaillées ;
+        # elles avancent avec la story, les autres tâches de la story ne bougent pas.
+        body = "Notion: TS-075, TASK-039, TASK-040"
+        named = {"TASK-039", "TASK-040"}
+        fake = FakeNotion(fixture_rows())
+        report = run_sync(fake, for_id("TS-075", body=body, draft=True))
+        self.assertEqual(status_of(fake, TS075), "In Progress")
+        for identifier, page_id in TASKS_075.items():
+            expected = "In Progress" if identifier in named else "Ready"
+            self.assertEqual(status_of(fake, page_id), expected, identifier)
+        patches = dict(fake.patches)
+        for identifier in named:
+            self.assertEqual(patches[norm(TASKS_075[identifier])]["Pull Request"],
+                             {"url": "https://github.com/o/r/pull/7"})
+        self.assertEqual(report.matched, {"TS-075"} | named)
+
+        run_sync(fake, for_id("TS-075", body=body), action="ready_for_review")
+        self.assertEqual(status_of(fake, TS075), "In Review")
+        for identifier, page_id in TASKS_075.items():
+            expected = "In Review" if identifier in named else "Ready"
+            self.assertEqual(status_of(fake, page_id), expected, identifier)
+
     def test_pre_canonical_task_titles_never_resolve_as_the_parent(self) -> None:
         # Titles shaped like the old "TS-001 — …" tasks: the story PR must hit the story only.
         fake = FakeNotion(fixture_rows(pre_canonical_titles=True))

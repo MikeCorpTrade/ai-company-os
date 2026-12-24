@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Lance les hooks de .pre-commit-config.yaml sur les fichiers indexés (TS-010).
+# Activation : make setup (ou git config core.hooksPath .githooks).
+# pre-commit n'est pas installé globalement : uvx l'exécute à la version épinglée dans
+# .githooks/pre-commit-version (source unique, lue aussi par le Makefile).
+set -euo pipefail
+# Les hooks `local` appellent uv (ruff) et pnpm (prettier) : on échoue tôt avec un message clair.
+for tool in uvx uv pnpm; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "✋ $tool introuvable : installez uv (https://docs.astral.sh/uv/) et pnpm (corepack enable), puis lancez 'make setup'." >&2
+    exit 1
+  fi
+done
+version_file="$(git rev-parse --show-toplevel)/.githooks/pre-commit-version"
+version="$(tr -d '[:space:]' <"$version_file")"
+exec uvx --from "pre-commit==${version}" pre-commit run --hook-stage pre-commit
