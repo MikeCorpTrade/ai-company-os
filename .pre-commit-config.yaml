@@ -1,0 +1,58 @@
+# Hooks pre-commit (TS-010). Lancés à chaque commit par .githooks/pre-commit, ou à la main :
+#   make pre-commit    (= uvx pre-commit run --all-files, version dans .githooks/pre-commit-version)
+# Les hooks `local` appellent les outils déjà verrouillés du projet (uv.lock, pnpm-lock.yaml) :
+# mêmes versions qu'en CI, rien de plus à télécharger. Dépôts tiers épinglés par SHA de commit.
+minimum_pre_commit_version: "4.0.0"
+default_install_hook_types: [pre-commit]
+default_stages: [pre-commit]
+
+repos:
+  # Hygiène des fichiers (MIT, Python pur, léger).
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        # Comme .editorconfig : Markdown exclu (espaces de fin parfois voulus, ex. « Notion: »).
+        exclude: \.md$
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--allow-multiple-documents] # pnpm-lock.yaml contient plusieurs documents
+      - id: check-toml
+      - id: check-added-large-files
+        args: [--maxkb=500]
+
+  # Secrets dans les changements indexés (MIT). Même outil que le check `security / gitleaks`.
+  # Au premier lancement, pre-commit télécharge Go pour compiler gitleaks (une fois, en cache).
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      # Ruff de backend/uv.lock ; config lue dans backend/pyproject.toml.
+      - id: ruff-check
+        name: ruff check (backend)
+        entry: uv run --project backend --frozen ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+        files: ^backend/
+      - id: ruff-format
+        name: ruff format (backend)
+        entry: uv run --project backend --frozen ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        files: ^backend/
+      # Prettier de pnpm-lock.yaml, lancé depuis apps/dashboard pour lire sa config, son
+      # .prettierignore et son plugin Tailwind (chemins rendus relatifs au dashboard).
+      - id: prettier
+        name: prettier (dashboard)
+        entry: >-
+          bash -c 'cd apps/dashboard && exec pnpm exec prettier --write --ignore-unknown
+          "${@#apps/dashboard/}"' --
+        language: system
+        types: [text]
+        files: ^apps/dashboard/
