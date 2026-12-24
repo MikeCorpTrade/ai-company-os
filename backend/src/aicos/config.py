@@ -6,8 +6,9 @@ fait échouer le démarrage au lieu de basculer silencieusement sur une valeur c
 
 from enum import StrEnum
 from pathlib import Path
+from typing import Self
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +16,14 @@ class Environment(StrEnum):
     DEV = "dev"
     TEST = "test"
     PROD = "prod"
+
+
+class LLMProvider(StrEnum):
+    """Fournisseur LLM. Le fournisseur réel du MVP sera ajouté par TS-030."""
+
+    NONE = "none"
+    # Réponses factices déterministes, pour les tests E2E uniquement (TS-007).
+    FAKE = "fake"
 
 
 class Settings(BaseSettings):
@@ -35,6 +44,15 @@ class Settings(BaseSettings):
     worker_poll_interval_seconds: float = 1.0
     # Fichier touché à chaque tour du worker (healthcheck Docker) ; aucun si absent.
     worker_heartbeat_file: Path | None = None
+    llm_provider: LLMProvider = LLMProvider.NONE
+
+    @model_validator(mode="after")
+    def _fake_llm_only_in_test(self) -> Self:
+        """TS-007 : le fournisseur factice est refusé au démarrage hors ``AICOS_ENV=test``."""
+        if self.llm_provider is LLMProvider.FAKE and self.env is not Environment.TEST:
+            msg = "AICOS_LLM_PROVIDER=fake n'est autorisé qu'avec AICOS_ENV=test"
+            raise ValueError(msg)
+        return self
 
 
 def get_settings() -> Settings:

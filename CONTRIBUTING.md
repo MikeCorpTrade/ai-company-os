@@ -83,6 +83,7 @@ Un seul mécanisme, donc pas de `pre-commit install` (pre-commit refuse de s'ins
 | `ci-backend / changes`, `ci-backend / backend` | Détection des changements et vérifications détaillées (ne pas les rendre requis : `backend` est ignoré quand le backend ne change pas) | Via `ci-backend` |
 | `ci-dashboard / ci-dashboard` | Dashboard : eslint, prettier, tsc, vitest, build (toujours lancé ; réussit vite si la PR ne touche pas le dashboard) | Oui (à rendre requis) |
 | `compose-check / compose-check` | Synthèse de la vérification Docker Compose (TS-004) : `config -q`, build des images backend et dashboard sans push, `up --wait` du profil `core` (healthchecks verts, CA1), `alembic downgrade base` puis `upgrade head` dans le conteneur (CA2), PostgreSQL sans port publié (CA3), puis `down -v`. Toujours lancé ; passe aussitôt si la PR ne touche ni la stack (compose, `backend/`, `apps/dashboard/`, workspace pnpm) ni le workflow | Oui (à rendre requis sur `develop` et `main`) |
+| `e2e / e2e` | Synthèse du smoke E2E (TS-007) : stack Compose `core` réelle (`AICOS_ENV=test`, fournisseur LLM factice), Playwright Chromium (`apps/e2e`) : `/healthz` de l'API, overview du dashboard servie et voyant l'API ; rapport Playwright en artefact en cas d'échec, puis `down -v`. Toujours lancé ; passe aussitôt si la PR ne touche ni la stack, ni `apps/`, ni le workspace pnpm, ni le workflow. En local : `make up` puis `make e2e` | Oui (à rendre requis sur `develop` et `main`) |
 | `PR event / record-pr-event` | Relais sans secret de l'événement de PR (ADR-0015) | Non |
 | `Notion sync tests / Notion sync tests` | Tests du script de synchronisation (Notion simulé) | Non (recommandé requis plus tard) |
 
@@ -98,7 +99,7 @@ GitHub `notion`, `CLAUDE_CODE_OAUTH_TOKEN` dans `ai-review` ; les deux environne
 que la branche `develop` (*Settings → Environments → Deployment branches*). Ne jamais ajouter de
 secret à un workflow déclenché par `pull_request` ou par un push de branche de travail.
 
-Checks prévus en Phase 1 (E0) : E2E Playwright, release multi-arch.
+Checks prévus en Phase 1 (E0) : release multi-arch.
 
 ### Revues IA et consommation de tokens
 
