@@ -1,0 +1,18 @@
+# Surcharge de DÉVELOPPEMENT uniquement (TS-004, CA3) : publie PostgreSQL sur la boucle locale
+# pour les outils de l'hôte (psql, `uv run alembic …` hors conteneur). Jamais sur un VPS.
+#
+#   docker compose -f compose.yaml -f compose.dev.yaml --profile core up -d --wait
+#
+# Le réseau `backend` étant interne, la base est aussi rattachée à un réseau `dev-host` pour
+# que la publication de port fonctionne.
+
+services:
+  db:
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    networks:
+      - backend
+      - dev-host
+
+networks:
+  dev-host: {}

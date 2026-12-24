@@ -32,6 +32,24 @@ Système d'exploitation d'entreprise piloté par des agents IA, sous contrôle s
 
 Next.js · TypeScript · Tailwind · shadcn/ui · Recharts — FastAPI · Pydantic · SQLAlchemy · Alembic — PostgreSQL (également utilisé comme file de jobs) — LLM via des adaptateurs OpenAI-compatible (Ollama optionnel) — Docker Compose.
 
+## Démarrer la stack
+
+Prérequis : Docker Engine et le plugin Compose (pas Docker Desktop, voir [licences](docs/licenses.md)).
+
+```bash
+cp .env.example .env        # puis remplacer POSTGRES_PASSWORD (openssl rand -hex 32)
+docker compose --profile core up -d --build --wait   # db, migrations, api, worker, dashboard
+curl http://127.0.0.1:8000/healthz                   # API ; dashboard sur http://127.0.0.1:3000
+docker compose --profile core down                   # arrêt (-v efface aussi la base)
+```
+
+- Le service `migrate` applique `alembic upgrade head` avant le démarrage de l'API et du worker.
+- Seuls l'API et le dashboard sont publiés, sur `127.0.0.1` uniquement ; PostgreSQL ne l'est pas.
+  En développement, `docker compose -f compose.yaml -f compose.dev.yaml --profile core up -d`
+  le publie sur `127.0.0.1:5432` (pour `psql` ou `uv run alembic …` depuis l'hôte).
+- Profils `llm-local` (Ollama) et `proxy` (Caddy, VPS) : réservés, encore sans service
+  ([ADR-0010](docs/adr/0010-deployment-local-first.md)).
+
 ## Licence
 
 Tous droits réservés. Le code est public en lecture, mais aucune licence de réutilisation n'est accordée à ce stade.
