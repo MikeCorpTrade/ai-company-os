@@ -1,0 +1,147 @@
+name: compose-check
+
+# Vérification de la stack Docker Compose (TS-004) : configuration valide, build des images
+# backend et dashboard (sans push), démarrage du profil `core` jusqu'aux healthchecks verts
+# (CA1), migrations Alembic dans le conteneur (CA2), PostgreSQL publié sur aucun port (CA3).
+#
+# Check à rendre requis (facultatif) : « compose-check » (job de synthèse ci-dessous).
+# Même schéma que ci-backend.yml : pas de filtre `paths` sur le déclencheur (un check requis non
+# déclenché resterait « en attente ») ; le job `changes` détecte via `git diff` si la stack a
+# changé, `stack` ne tourne que dans ce cas, et `compose-check` synthétise. Sur un push vers
+# develop, la vérification tourne toujours.
+#
+# Sécurité : aucun secret (variables factices propres au runner), aucun `pull_request_target`,
+# jeton en lecture seule, aucune image poussée, actions GitHub officielles épinglées par SHA.
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compose-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      stack: ${{ steps.diff.outputs.stack }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: La stack a-t-elle changé ?
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "Push sur develop : vérification complète."; echo "stack=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Même logique que ci-backend.yml : au moindre doute, vérification complète.
+          if ! git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" \
+             || ! changed="$(git diff --name-only "origin/${BASE_REF}" HEAD)"; then
+            echo "Comparaison impossible : vérification complète par prudence."
+            echo "stack=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if printf '%s\n' "$changed" | grep -qE '^(compose(\.[a-z]+)?\.yaml$|backend/|apps/dashboard/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/compose-check\.yml$)'; then
+            echo "Stack modifiée : vérification complète."; echo "stack=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Stack non modifiée : vérification inutile."; echo "stack=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  stack:
+    name: stack
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Valeurs factices pour une base éphémère du runner, détruite en fin de job : pas des secrets.
+      AICOS_ENV: test
+      POSTGRES_USER: aicos
+      POSTGRES_DB: aicos
+      POSTGRES_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configuration Compose valide
+        run: |
+          set -euo pipefail
+          docker compose version
+          docker compose --profile core config -q
+          docker compose --profile core -f compose.yaml -f compose.dev.yaml config -q
+      - name: PostgreSQL publié sur aucun port hors mode dev (CA3)
+        run: |
+          set -euo pipefail
+          if docker compose --profile core config --format json | jq -e '.services.db.ports // [] | length > 0' >/dev/null; then
+            echo "::error::Le service db publie un port dans compose.yaml."; exit 1
+          fi
+          echo "✅ Aucun port publié pour db."
+      - name: Build des images (sans push)
+        run: docker compose --profile core build
+      - name: Démarrage du profil core jusqu'aux healthchecks verts (CA1)
+        run: docker compose --profile core up -d --wait --wait-timeout 180
+      - name: Vérification des services
+        run: |
+          set -euo pipefail
+          docker compose --profile core ps -a
+          for svc in db api worker dashboard; do
+            health="$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")")"
+            echo "$svc : $health"
+            [ "$health" = "healthy" ] || { echo "::error::$svc n'est pas healthy ($health)."; exit 1; }
+          done
+          code="$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -a -q migrate)")"
+          [ "$code" = "0" ] || { echo "::error::migrate a échoué (code $code)."; exit 1; }
+          curl -fsS http://127.0.0.1:8000/healthz
+          echo
+          curl -fsS -o /dev/null -w 'dashboard : HTTP %{http_code}\n' http://127.0.0.1:3000/
+      - name: Migrations dans le conteneur (CA2 : downgrade base puis upgrade head)
+        run: |
+          set -euo pipefail
+          docker compose --profile core run --rm --no-deps migrate alembic downgrade base
+          docker compose --profile core run --rm --no-deps migrate alembic upgrade head
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose --profile core logs --no-color --tail 200
+      - name: Arrêt et nettoyage
+        if: always()
+        run: docker compose --profile core down -v --remove-orphans
+
+  compose-check:
+    # Check stable à rendre requis : toujours exécuté, même quand `stack` est ignoré.
+    name: compose-check
+    needs: [changes, stack]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Synthèse
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.stack }}
+          STACK: ${{ needs.stack.result }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::Détection des changements en échec ($CHANGES)."; exit 1
+          fi
+          if [ "$NEEDED" != "true" ]; then
+            echo "✅ Stack non modifiée : rien à vérifier."; exit 0
+          fi
+          if [ "$STACK" = "success" ]; then
+            echo "✅ Stack Compose verte."; exit 0
+          fi
+          echo "::error::Vérification de la stack en échec ($STACK)."; exit 1
