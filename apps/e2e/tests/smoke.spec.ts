@@ -23,5 +23,8 @@ test("l'overview est servie et voit l'API", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "AI Company OS" }),
   ).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("API joignable");
+  // Filtré par texte : reste valide si d'autres régions `status` apparaissent sur la page.
+  await expect(
+    page.getByRole("status").filter({ hasText: "API joignable" }),
+  ).toBeVisible();
 });
