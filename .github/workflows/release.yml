@@ -1,0 +1,221 @@
+name: release
+
+# Publication d'une release (TS-009, ADR-0010) sur tag SemVer `vX.Y.Z` posé par le CEO sur `main`
+# après le merge d'une release develop → main (ADR-0019) :
+#   1. guard   : tag SemVer valide, pointant sur un commit de `main` ;
+#   2. build   : images backend et dashboard pour linux/amd64 et linux/arm64 sur runners natifs
+#                (arm64 : `ubuntu-24.04-arm`, gratuit pour un dépôt public), poussées par digest
+#                sur GHCR avec labels OCI, SBOM SPDX et provenance SLSA (mode=max) ;
+#   3. publish : index multi-arch tagué `X.Y.Z` (et `latest` hors pré-release), vérification des
+#                deux plateformes, extraction des SBOM ;
+#   4. github-release : release GitHub avec notes générées et SBOM en pièces jointes.
+#
+# Images : ghcr.io/<propriétaire>/aicos-backend (api, worker, migrate) et aicos-dashboard, mêmes
+# noms que compose.yaml. Le même build est rejoué sans push sur chaque PR (release-check.yml).
+#
+# Sécurité : seul GITHUB_TOKEN, permissions par job (`packages: write` pour build et publish,
+# `contents: write` pour github-release seulement), aucune action tierce (buildx, GHCR et gh en
+# CLI), outillage BuildKit épinglé par digest (.github/scripts/build-image.sh).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+      owner: ${{ steps.check.outputs.owner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag SemVer sur un commit de main
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          if [[ ! "$TAG" =~ $semver ]]; then
+            echo "::error::Tag « $TAG » invalide : attendu vX.Y.Z ou vX.Y.Z-suffixe (SemVer)."; exit 1
+          fi
+          commit="$(git rev-parse HEAD)"
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          if ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::Le tag $TAG ($commit) ne pointe pas sur un commit de main : rien n'est publié."; exit 1
+          fi
+          version="${TAG#v}"
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          {
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+            echo "owner=${OWNER,,}"
+          } >> "$GITHUB_OUTPUT"
+          echo "✅ $TAG → $commit (sur main), pré-release : $prerelease."
+
+  build:
+    name: build (${{ matrix.component }}, ${{ matrix.arch }})
+    needs: guard
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        component: [backend, dashboard]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Connexion à GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build et push par digest (linux/${{ matrix.arch }})
+        env:
+          COMPONENT: ${{ matrix.component }}
+          ARCH: ${{ matrix.arch }}
+          REPOSITORY: ghcr.io/${{ needs.guard.outputs.owner }}/aicos-${{ matrix.component }}
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/digests"
+          bash .github/scripts/build-image.sh "$COMPONENT" "$ARCH" push "$REPOSITORY" "$VERSION" \
+            "$RUNNER_TEMP/digests/${COMPONENT}-${ARCH}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.component }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/${{ matrix.component }}-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 1
+      - name: Déconnexion de GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+  publish:
+    name: publish
+    needs: [guard, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+      - name: Connexion à GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Index multi-arch, tags et SBOM
+        env:
+          OWNER: ${{ needs.guard.outputs.owner }}
+          VERSION: ${{ needs.guard.outputs.version }}
+          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          digests="$RUNNER_TEMP/digests"
+          sboms="$RUNNER_TEMP/sboms"
+          mkdir -p "$sboms"
+          for component in backend dashboard; do
+            repository="ghcr.io/${OWNER}/aicos-${component}"
+            tags=(--tag "${repository}:${VERSION}")
+            [ "$PRERELEASE" = "true" ] || tags+=(--tag "${repository}:latest")
+            # Annotations d'index : GHCR les affiche et relie le paquet au dépôt.
+            docker buildx imagetools create "${tags[@]}" \
+              --annotation "index:org.opencontainers.image.source=${SOURCE_URL}" \
+              --annotation "index:org.opencontainers.image.version=${VERSION}" \
+              --annotation "index:org.opencontainers.image.revision=${GITHUB_SHA}" \
+              --annotation "index:org.opencontainers.image.description=AI Company OS : aicos-${component}" \
+              "${repository}@$(cat "${digests}/${component}-amd64")" \
+              "${repository}@$(cat "${digests}/${component}-arm64")"
+            docker buildx imagetools inspect "${repository}:${VERSION}"
+            for arch in amd64 arm64; do
+              # Échoue si la plateforme manque à l'index ou si son SBOM est absent.
+              docker buildx imagetools inspect "${repository}:${VERSION}" \
+                --format "{{ json (index .SBOM \"linux/${arch}\").SPDX }}" > "${sboms}/aicos-${component}-${VERSION}-linux-${arch}.spdx.json"
+              if ! jq -e '.spdxVersion' "${sboms}/aicos-${component}-${VERSION}-linux-${arch}.spdx.json" >/dev/null; then
+                echo "::error::SBOM absent pour aicos-${component} linux/${arch}."; exit 1
+              fi
+              docker buildx imagetools inspect "${repository}:${VERSION}" \
+                --format "{{ json (index .Provenance \"linux/${arch}\").SLSA }}" | jq -e 'type == "object"' >/dev/null \
+                || { echo "::error::Provenance absente pour aicos-${component} linux/${arch}."; exit 1; }
+            done
+            echo "✅ ${repository}:${VERSION} publié (linux/amd64, linux/arm64)."
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sboms
+          path: ${{ runner.temp }}/sboms
+          if-no-files-found: error
+          retention-days: 1
+      - name: Déconnexion de GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+  github-release:
+    name: github-release
+    needs: [guard, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sboms
+          path: ${{ runner.temp }}/sboms
+      - name: Release GitHub (notes générées, SBOM joints)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ needs.guard.outputs.owner }}
+          VERSION: ${{ needs.guard.outputs.version }}
+          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/sboms/*.spdx.json)
+          [ "${#files[@]}" -eq 4 ] || { echo "::error::4 SBOM attendus, ${#files[@]} trouvés."; exit 1; }
+          # Rejouer le workflow sur un tag déjà publié met seulement les SBOM à jour.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+            echo "Release $TAG existante : SBOM mis à jour."; exit 0
+          fi
+          flags=(--verify-tag --generate-notes --title "$TAG")
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease --latest=false); fi
+          notes="Images multi-arch (linux/amd64, linux/arm64) :
+
+          - \`ghcr.io/${OWNER}/aicos-backend:${VERSION}\`
+          - \`ghcr.io/${OWNER}/aicos-dashboard:${VERSION}\`
+
+          SBOM SPDX joints ; provenance : \`docker buildx imagetools inspect <image> --format '{{ json .Provenance }}'\`."
+          gh release create "$TAG" "${files[@]}" "${flags[@]}" --notes "$notes"

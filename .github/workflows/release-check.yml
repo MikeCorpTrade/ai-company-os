@@ -1,0 +1,118 @@
+name: release-check
+
+# Dry-run de la release multi-arch (TS-009) : les images backend et dashboard sont construites
+# pour linux/amd64 ET linux/arm64 exactement comme dans release.yml (même script, mêmes labels,
+# SBOM et provenance), mais rien n'est poussé. Prouve en CI que le build arm64 passe avant
+# qu'un tag de release ne le découvre.
+#
+# Check à rendre requis : « release-check » (job de synthèse ci-dessous).
+# Même schéma que compose-check.yml : pas de filtre `paths` (un check requis non déclenché
+# resterait « en attente ») ; `changes` détecte via `git diff` si une image peut avoir changé,
+# `build` ne tourne que dans ce cas, `release-check` synthétise. Sur un push vers develop, le
+# dry-run tourne toujours.
+#
+# arm64 natif : runner `ubuntu-24.04-arm` (gratuit pour un dépôt public), pas d'émulation QEMU
+# (build du dashboard 5 à 10 fois plus lent sous QEMU, et un conteneur --privileged de moins).
+#
+# Sécurité : aucun secret, aucun `pull_request_target`, jeton en lecture seule, aucun registre
+# contacté en écriture, actions GitHub officielles épinglées par SHA.
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      images: ${{ steps.diff.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Les images ont-elles pu changer ?
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "Push sur develop : dry-run complet."; echo "images=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Même logique que compose-check.yml : au moindre doute, dry-run complet.
+          if ! git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" \
+             || ! changed="$(git diff --name-only "origin/${BASE_REF}" HEAD)"; then
+            echo "Comparaison impossible : dry-run complet par prudence."
+            echo "images=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if printf '%s\n' "$changed" | grep -qE '^(backend/|apps/dashboard/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/release(-check)?\.yml$|\.github/scripts/build-image\.sh$)'; then
+            echo "Images potentiellement modifiées : dry-run complet."; echo "images=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Images non modifiées : dry-run inutile."; echo "images=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: build (${{ matrix.component }}, ${{ matrix.arch }})
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, dashboard]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build linux/${{ matrix.arch }} sans push (SBOM et provenance compris)
+        env:
+          COMPONENT: ${{ matrix.component }}
+          ARCH: ${{ matrix.arch }}
+        run: bash .github/scripts/build-image.sh "$COMPONENT" "$ARCH" check
+
+  release-check:
+    # Check stable à rendre requis : toujours exécuté, même quand `build` est ignoré.
+    name: release-check
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Synthèse
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.images }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::Détection des changements en échec ($CHANGES)."; exit 1
+          fi
+          if [ "$NEEDED" != "true" ]; then
+            echo "✅ Images non modifiées : rien à vérifier."; exit 0
+          fi
+          if [ "$BUILD" = "success" ]; then
+            echo "✅ Images amd64 et arm64 construites (dry-run)."; exit 0
+          fi
+          echo "::error::Dry-run multi-arch en échec ($BUILD)."; exit 1
