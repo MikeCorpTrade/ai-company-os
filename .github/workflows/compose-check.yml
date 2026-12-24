@@ -108,7 +108,7 @@ jobs:
           curl -fsS http://127.0.0.1:8000/healthz
           echo
           curl -fsS -o /dev/null -w 'dashboard : HTTP %{http_code}\n' http://127.0.0.1:3000/
-      - name: Migrations dans le conteneur (CA2 : downgrade base puis upgrade head)
+      - name: Migrations dans le conteneur, CA2 (downgrade base puis upgrade head)
         run: |
           set -euo pipefail
           docker compose --profile core run --rm --no-deps migrate alembic downgrade base
