@@ -32,8 +32,37 @@ Le nom de branche doit respecter la regex `^(feature|bugfix|chore|docs)/(US|TS|B
 ### Hooks locaux
 
 ```bash
-git config core.hooksPath .githooks
+git config core.hooksPath .githooks   # ou : make hooks
 ```
+
+Voir [Outillage local](#outillage-local).
+
+## Outillage local
+
+Prérequis : `uv`, Node 24 avec corepack (pnpm), GNU `make` (`sudo apt install make`), Docker pour `up`/`down`.
+
+```bash
+make            # liste les cibles
+make setup      # uv sync, pnpm install, active les hooks Git
+make lint       # ruff check + format --check, eslint, prettier --check (lecture seule)
+make format     # ruff format + check --fix, prettier --write
+make typecheck  # mypy strict, tsc
+make test       # pytest --cov (backend), vitest (dashboard)
+make ci         # pre-commit, lint, typecheck, test, build : comme la CI
+make up / down  # stack Compose, profil core (nécessite compose.yaml, TS-004) ; down garde les volumes
+```
+
+**Hooks Git** : tous versionnés dans `.githooks/`, activés par `core.hooksPath` (`make hooks`).
+Un seul mécanisme, donc pas de `pre-commit install` (pre-commit refuse de s'installer quand
+`core.hooksPath` est défini) :
+
+- `pre-push` refuse tout push vers `main` ou `develop`.
+- `pre-commit` lance [`.pre-commit-config.yaml`](.pre-commit-config.yaml) sur les fichiers indexés :
+  hygiène (espaces, fin de fichier, YAML/TOML, conflits, gros fichiers), gitleaks, ruff (backend),
+  prettier (dashboard). pre-commit n'est pas installé : `uvx` l'exécute à une version épinglée.
+  Ruff et prettier sont ceux des lockfiles ; les dépôts tiers sont épinglés par SHA de commit.
+  Au premier lancement, pre-commit télécharge Go pour compiler gitleaks (une fois, ~550 Mo en cache
+  dans `~/.cache/pre-commit` et `~/.cache/go-build`). Tout lancer : `make pre-commit`.
 
 ## Vérifications automatiques sur chaque PR
 
