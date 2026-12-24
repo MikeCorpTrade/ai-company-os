@@ -39,20 +39,20 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
     - politique dans `.github/license-policy.toml` ;
     - CA1 prouvé : une dépendance GPL fait échouer `licenses`.
   - Les CI ne laissent aucun check requis bloqué « en attente » : elles détectent elles-mêmes les changements (comparaison à la base explicite, vérification complète au moindre doute).
+- **TS-004 — Compose + PostgreSQL + Alembic** (PR #24, mergée le 2026-12-24, `Notion: TS-004, TASK-007, TASK-008`) :
+  - `compose.yaml` (profil `core` : db pgvector, migrate, api, worker, dashboard), `compose.dev.yaml` (Postgres sur 127.0.0.1:5432), `.env.example` sans valeur par défaut ;
+  - Dockerfiles multi-stage non-root, images épinglées par digest, conteneurs en lecture seule, `cap_drop: ALL` ;
+  - Alembic (asyncpg, Apache-2.0), migration 0001 réversible ;
+  - nouveau check **`compose-check`** : build, `up --wait` du profil core (CA1), downgrade/upgrade Alembic (CA2), aucun port db publié (CA3).
+- **TS-010 — Outillage dev** (PR #25, mergée le 2026-12-24) : `.pre-commit-config.yaml` (ruff, prettier, gitleaks, épinglés par SHA), `.githooks/` via `core.hooksPath`, version de pre-commit unique (`.githooks/pre-commit-version`), `Makefile`.
 - **TS-077 — convention story + tâches** (PR #23, mergée le 2026-12-24, sans suivi Notion sur décision CEO) : une PR de story liste ses `TASK-NNN` dans `Notion:`, qui avancent avec elle. Vérifié en production sur la PR #24 (TS-004, TASK-007 et TASK-008 passés à In Progress, « 3 matched, 0 unmatched »).
 - **Outils installés côté utilisateur** : uv 0.14.0 et pnpm 12.30.1 (corepack), dans `~/.local/bin` ; `make` installé par le CEO le 2026-12-24. Rulesets mis à jour par le CEO le 2026-12-24 (checks CI requis).
 
 ## Fonctionnalités en cours
 
-Trois PR prêtes pour revue ; retours des revues IA traités le 2026-12-24 ; merge par Claude autorisé par le CEO le 2026-12-24 une fois les checks verts :
+Retours des revues IA traités le 2026-12-24 ; merge par Claude autorisé par le CEO pour #22 :
 - **PR #22 — TS-011, machine de dev** (`docs/TS-011_suivi-20261222`) : **livrée côté code**. Docker 29.10.2, Compose v5.8.1, swap zram 4 Go zstd (appliqué après redémarrage), `make` ; procédure `docs/dev-setup.md`, script `infrastructure/dev/setup-machine.sh`. Seul reste ouvert l'écart du CA1 (≥ 25 Go libres), à trancher par le PO. Porte aussi le suivi `PROGRESS.md`.
-- **PR #24 — TS-004, Compose + PostgreSQL + Alembic** (`feature/TS-004_compose-postgres-alembic`, `Notion: TS-004, TASK-007, TASK-008`) :
-  - `compose.yaml` (profil `core` : db pgvector, migrate, api, worker, dashboard ; `llm-local` et `proxy` réservés), `compose.dev.yaml` (Postgres sur 127.0.0.1:5432), `.env.example` sans valeur par défaut ;
-  - Dockerfiles multi-stage non-root, images épinglées par digest, conteneurs en lecture seule, `cap_drop: ALL` ;
-  - Alembic (asyncpg, Apache-2.0 ; psycopg écarté car LGPL), migration 0001 réversible (`vector` + `schema_info`) ;
-  - CA1, CA2 et CA3 vérifiés en local ; le test des migrations de `ci-backend` est actif.
-- **PR #25 — TS-010, outillage dev** (`feature/TS-010_outillage-dev`) : `.pre-commit-config.yaml` (ruff, prettier, gitleaks, hygiène ; épinglés par SHA), `.githooks/pre-commit` et `pre-push` via `core.hooksPath`, `Makefile` (`setup`, `lint`, `typecheck`, `test`, `up`, `down`…).
-- **Reste de l'EPIC E0** : TS-007 (E2E) et TS-009 (release multi-arch), après le merge de TS-004. TS-009 n'utilisera aucune action `docker/*` tierce (buildx, GHCR et SBOM en ligne de commande) : pas de changement d'allowlist.
+- **TS-007 — E2E smoke** (`feature/TS-007_e2e-smoke`, `Notion: TS-007, TASK-011`) et **TS-009 — release multi-arch** (`feature/TS-009_release-multiarch`, `Notion: TS-009`) : lancées le 2026-12-24 en parallèle (sous-agents). TS-009 sans action `docker/*` tierce : pas de changement d'allowlist.
 - **PR #16** (`docs/TASK-001_cloture-ts-001`, clôture de TS-001) : toujours ouverte, à traiter par le CEO.
 
 ## Bugs connus
@@ -66,9 +66,9 @@ Trois PR prêtes pour revue ; retours des revues IA traités le 2026-12-24 ; mer
 
 ## Prochaine tâche à réaliser
 
-1. **Claude** : merger #25, #24 puis #22 dès que leurs checks sont verts (autorisé par le CEO le 2026-12-24) ; supprimer les worktrees mergés.
-2. **Claude** : lancer TS-007 (`Notion: TS-007, TASK-011`) et TS-009 en parallèle, après le merge de TS-004.
-3. **CEO** : mettre TS-077 à jour à la main dans Notion ; passer à In Review les tâches des stories déjà mergées (TASK-004, 005, 006, 009, 010) ; ajouter aux checks requis le nouveau check Compose de TS-004 s'il est créé.
+1. **Claude** : finir TS-007 et TS-009 (PR brouillons → prêtes pour revue), traiter les revues IA ; merge seulement sur demande du CEO.
+2. **CEO** : rendre requis `compose-check` (et plus tard les checks de synthèse de TS-007 et TS-009) sur develop et main.
+3. **CEO** : mettre TS-077 à jour à la main dans Notion ; passer à In Review les tâches des stories déjà mergées (TASK-004, 005, 006, 009, 010) .
 4. **PO** : trancher les écarts de CA1 de TS-011 et de TS-007.
 5. **PO** : story de suivi pour le durcissement de la chaîne d'approvisionnement (règles Semgrep pnpm/Dependabot exclues, lockfile hashé pour les outils CI `uvx`).
 
