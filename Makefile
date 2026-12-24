@@ -8,8 +8,9 @@ SHELL := bash
 
 UV := uv run --frozen
 PNPM := pnpm
-# Même version que .githooks/pre-commit.
-PRE_COMMIT := uvx --from pre-commit==4.7.0 pre-commit
+# Version unique de pre-commit, partagée avec le hook .githooks/pre-commit.
+PRE_COMMIT_VERSION := $(strip $(file < .githooks/pre-commit-version))
+PRE_COMMIT := uvx --from pre-commit==$(PRE_COMMIT_VERSION) pre-commit
 COMPOSE := docker compose --profile core
 
 export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0

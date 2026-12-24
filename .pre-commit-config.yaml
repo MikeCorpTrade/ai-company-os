@@ -1,5 +1,5 @@
 # Hooks pre-commit (TS-010). Lancés à chaque commit par .githooks/pre-commit, ou à la main :
-#   make pre-commit    (= uvx --from pre-commit==4.7.0 pre-commit run --all-files)
+#   make pre-commit    (= uvx pre-commit run --all-files, version dans .githooks/pre-commit-version)
 # Les hooks `local` appellent les outils déjà verrouillés du projet (uv.lock, pnpm-lock.yaml) :
 # mêmes versions qu'en CI, rien de plus à télécharger. Dépôts tiers épinglés par SHA de commit.
 minimum_pre_commit_version: "4.0.0"
