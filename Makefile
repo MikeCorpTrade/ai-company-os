@@ -16,7 +16,7 @@ COMPOSE := docker compose --profile core
 export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
 
 .PHONY: help setup hooks lint format typecheck test test-backend test-dashboard build \
-	pre-commit ci up down
+	pre-commit ci up down e2e
 
 help: ## Affiche cette aide
 	@echo "Cibles disponibles :"
@@ -77,3 +77,8 @@ up: ## Démarre la stack Compose (profil core) ; nécessite compose.yaml (TS-004
 
 down: ## Arrête la stack Compose (profil core), volumes conservés
 	$(COMPOSE) down
+
+e2e: ## Smoke E2E Playwright (Chromium) contre la stack core déjà démarrée (`make up`)
+	@echo "==> E2E : Playwright (stack core sur 127.0.0.1:3000 et :8000)"
+	$(PNPM) -C apps/e2e exec playwright install chromium
+	$(PNPM) -C apps/e2e e2e

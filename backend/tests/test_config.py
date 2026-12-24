@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from aicos.config import Environment, Settings, get_settings
+from aicos.config import Environment, LLMProvider, Settings, get_settings
 
 FAKE_URL = "postgresql://user:pw@localhost:5432/aicos"
 
@@ -11,7 +11,7 @@ FAKE_URL = "postgresql://user:pw@localhost:5432/aicos"
 @pytest.fixture(autouse=True)
 def _isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Isole les tests de l'environnement et d'un éventuel fichier ``.env`` local."""
-    for name in ("AICOS_ENV", "AICOS_DATABASE_URL"):
+    for name in ("AICOS_ENV", "AICOS_DATABASE_URL", "AICOS_LLM_PROVIDER"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)
 
@@ -57,3 +57,31 @@ def test_no_secret_field_has_default() -> None:
     assert secret_fields, "au moins un champ secret attendu"
     for name in secret_fields:
         assert Settings.model_fields[name].is_required(), f"{name} ne doit pas avoir de défaut"
+
+
+def test_llm_provider_defaults_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AICOS_DATABASE_URL", FAKE_URL)
+
+    assert get_settings().llm_provider is LLMProvider.NONE
+
+
+def test_fake_llm_allowed_in_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AICOS_DATABASE_URL", FAKE_URL)
+    monkeypatch.setenv("AICOS_ENV", "test")
+    monkeypatch.setenv("AICOS_LLM_PROVIDER", "fake")
+
+    assert get_settings().llm_provider is LLMProvider.FAKE
+
+
+@pytest.mark.parametrize("env", [None, "dev", "prod"])
+def test_fake_llm_refused_outside_test_env(
+    monkeypatch: pytest.MonkeyPatch, env: str | None
+) -> None:
+    """TS-007 : le fournisseur factice fait échouer le démarrage hors ``AICOS_ENV=test``."""
+    monkeypatch.setenv("AICOS_DATABASE_URL", FAKE_URL)
+    monkeypatch.setenv("AICOS_LLM_PROVIDER", "fake")
+    if env is not None:
+        monkeypatch.setenv("AICOS_ENV", env)
+
+    with pytest.raises(ValidationError, match="AICOS_ENV=test"):
+        get_settings()

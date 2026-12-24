@@ -98,7 +98,7 @@ Projet `backend/` géré avec uv, package `aicos`, points d'entrée `api` et `wo
 ### TS-006 — CI dashboard · M · S · 🟦 PR #20
 `ci-dashboard.yml` : eslint, prettier, tsc, vitest, build.
 
-### TS-007 — Tests E2E · M · M · ⬜
+### TS-007 — Tests E2E · M · M · 🟦 PR #26
 `e2e.yml` : stack Compose réelle et Playwright. Un fournisseur LLM factice n'est autorisé **qu'en environnement de test**, et le flag `AICOS_ENV=test` est vérifié au démarrage.
 - **CA1** : un scénario « login → voir l'overview » passe.
 
