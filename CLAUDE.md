@@ -38,10 +38,10 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 
 *À mettre à jour à chaque PR.*
 
-- **Phase actuelle** : Phase 0 terminée (conception, ADR, backlog, gouvernance du repo et CI de gouvernance TS-001), plus la synchronisation Notion sécurisée et le Done automatique (TS-073, ADR-0014 à 0017), la sync par `Canonical ID` et les releases en commit de merge (TS-075, ADR-0018 et 0019).
-- **Prochaine étape** : feu vert du CEO pour la **Phase 1 (MVP)**, qui commence par l'EPIC E0 :
-  1. TS-011 : préparer la machine de dev (disque ≥ 40 Go, swap, Docker Engine) — action manuelle du CEO.
-  2. TS-002 / TS-003 / TS-004 : squelettes backend, dashboard et Compose.
-  3. TS-005 → TS-008 : CI backend, dashboard, E2E, licences.
-- **En attente** : renseignement des `Canonical ID` manquants dans Notion (ChatGPT) ; portage de la sync dans Wealth Quest (TS-077) après la migration `workflow_run` du CEO (TASK-044).
+- **Phase actuelle** : **Phase 1 (MVP)**, EPIC E0 en cours. Mergées : TS-002, TS-003, TS-005, TS-006, TS-008 (PR #17 à #21), TS-077 (#23), TS-004 (#24), TS-010 (#25), TS-011 (#22, écart CA1 à trancher par le PO).
+- **Prochaine étape** :
+  1. TS-007 (E2E) et TS-009 (release multi-arch), en cours en parallèle.
+  2. CEO : rendre requis `compose-check`.
+  3. PO : écarts de CA1 de TS-011 et TS-007.
+- **En attente** : durcissement de la chaîne d'approvisionnement (story de suivi à créer par le PO).
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
