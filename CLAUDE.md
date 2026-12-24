@@ -37,10 +37,9 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 
 *À mettre à jour à chaque PR.*
 
-- **Phase actuelle** : **Phase 1 (MVP)**, EPIC E0 en cours. Mergées : TS-002, TS-003, TS-005, TS-006, TS-008 (PR #17 à #21). Prêtes pour revue : TS-011 (#22), convention story + tâches (#23), TS-004 (#24), TS-010 (#25).
+- **Phase actuelle** : **Phase 1 (MVP)**, EPIC E0 en cours. Mergées : TS-002, TS-003, TS-005, TS-006, TS-008 (PR #17 à #21), convention story + tâches TS-077 (#23). Livrées côté code, en cours de merge : TS-011 (#22, écart CA1 à trancher par le PO), TS-004 (#24), TS-010 (#25).
 - **Prochaine étape** :
-  1. Merges #22, #24, #25 (CEO, ou Claude sur demande) ; décision sur le rattachement Notion de TS-077 (#23).
-  2. TS-007 (E2E) et TS-009 (release multi-arch) après TS-004.
-  3. CEO : `sudo apt install make` ; rendre requis les nouveaux checks CI dans les rulesets.
+  1. TS-007 (E2E) et TS-009 (release multi-arch), en parallèle après le merge de TS-004.
+  2. PO : écarts de CA1 de TS-011 et TS-007.
 - **En attente** : durcissement de la chaîne d'approvisionnement (story de suivi à créer par le PO).
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.

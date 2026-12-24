@@ -10,10 +10,16 @@ echo "== Espace avant"; df -h / | tail -1
 echo "== 1. Récupération d'espace"
 apt-get clean
 journalctl --vacuum-size=100M >/dev/null
-snap set system refresh.retain=2
-snap list --all | awk '/disabled/{print $1, $3}' | while read -r name rev; do
-  snap remove "$name" --revision="$rev" >/dev/null && echo "  snap $name rév. $rev supprimée"
-done
+if command -v snap >/dev/null 2>&1; then
+  snap set system refresh.retain=2
+  snap list --all | awk '/disabled/{print $1, $3}' | while read -r name rev; do
+    if snap remove "$name" --revision="$rev" >/dev/null; then
+      echo "  snap $name rév. $rev supprimée"
+    else
+      echo "  snap $name rév. $rev : suppression impossible, ignorée"
+    fi
+  done
+fi
 
 echo "== 2. Swap zram 4 Go (aucun disque consommé)"
 apt-get update -qq
@@ -47,7 +53,9 @@ usermod -aG docker "$TARGET_USER"
 apt-get clean
 
 echo "== Vérifications"
-docker run --rm hello-world | grep -m1 "Hello from Docker"
+# Sortie capturée avant le grep : pas de SIGPIPE sous pipefail.
+hello="$(docker run --rm hello-world)"
+grep -m1 "Hello from Docker" <<<"$hello"
 docker compose version
 swapon --show
 echo "== Espace après"; df -h / | tail -1

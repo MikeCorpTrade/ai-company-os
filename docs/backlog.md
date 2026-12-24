@@ -15,7 +15,7 @@
 | **Branche** | `feature/US-012_titre-court`, `feature/TS-005_ci-backend`, `bugfix/BUG-003_titre` (tirée de `develop`) |
 | **Priorité** | MoSCoW : **M**ust, **S**hould, **C**ould, **W**on't (pour l'instant) |
 | **Taille** | S (≤ ½ j), M (≤ 2 j), L (≤ 5 j). Une story L doit être découpée si possible |
-| **Statut** | ⬜ À faire · 🟦 En cours · ✅ Fait |
+| **Statut** | ⬜ À faire · 🟦 En cours (« 🟦 PR #N » : livrée côté code, PR ouverte ou mergée, en attente du verdict QA) · ✅ Fait (posé par Notion) |
 
 ### Definition of Ready (DoR)
 
