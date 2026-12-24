@@ -21,7 +21,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - actions sur allowlist épinglées par SHA (toutes les actions publiées par GitHub sont autorisées) ;
   - hook local `pre-push`.
 - **TS-001** (CI de gouvernance et revue IA), **TS-073** (sync Notion sécurisée, ADR-0014 à 0017), **TS-075** (sync par `Canonical ID`, releases en commit de merge, ADR-0018 et 0019) : livrées.
-- **Phase 1 démarrée le 2026-12-22 (EPIC E0)**. Stories mergées dans `develop` (squash) :
+- **Phase 1 démarrée le 2026-12-22 — EPIC E0 terminée côté code le 2026-12-24**. Stories mergées dans `develop` (squash) :
   - **TS-002 — Squelette backend** (PR #17) :
     - `backend/` géré par uv, Python 3.13, package `aicos` ;
     - FastAPI `GET /healthz`, worker minimal ;
@@ -45,14 +45,15 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - Alembic (asyncpg, Apache-2.0), migration 0001 réversible ;
   - nouveau check **`compose-check`** : build, `up --wait` du profil core (CA1), downgrade/upgrade Alembic (CA2), aucun port db publié (CA3).
 - **TS-010 — Outillage dev** (PR #25, mergée le 2026-12-24) : `.pre-commit-config.yaml` (ruff, prettier, gitleaks, épinglés par SHA), `.githooks/` via `core.hooksPath`, version de pre-commit unique (`.githooks/pre-commit-version`), `Makefile`.
+- **TS-011 — Machine de dev** (PR #22, mergée le 2026-12-24) : Docker 29.10.2, Compose v5.8.1, zram 4 Go zstd, `make` ; `infrastructure/dev/setup-machine.sh`, `docs/dev-setup.md`. CA1 (≥ 25 Go libres) à trancher par le PO.
+- **TS-007 — Smoke E2E** (PR #26, mergée le 2026-12-24, `Notion: TS-007, TASK-011`) : `apps/e2e` Playwright 1.66.1 (Chromium), check **`e2e`** sur la stack Compose réelle (`/healthz`, overview « API joignable ») ; `AICOS_LLM_PROVIDER=fake` refusé hors `AICOS_ENV=test`. CA1 « login → overview » reporté à US-001.
+- **TS-009 — Release multi-arch** (PR #27, mergée le 2026-12-24) : `release.yml` sur tag `v*` (tag sur la pointe de `main`, release immuable, `latest` monotone, jobs d'écriture dans l'environnement `release`), images `ghcr.io/mikecorptrade/aicos-backend|dashboard` amd64 (natif) + arm64 (runner `ubuntu-24.04-arm`), SBOM SPDX, provenance ; dry-run **`release-check`** sur les PR. Chemin de publication jamais exécuté (premier tag).
 - **TS-077 — convention story + tâches** (PR #23, mergée le 2026-12-24, sans suivi Notion sur décision CEO) : une PR de story liste ses `TASK-NNN` dans `Notion:`, qui avancent avec elle. Vérifié en production sur la PR #24 (TS-004, TASK-007 et TASK-008 passés à In Progress, « 3 matched, 0 unmatched »).
 - **Outils installés côté utilisateur** : uv 0.14.0 et pnpm 12.30.1 (corepack), dans `~/.local/bin` ; `make` installé par le CEO le 2026-12-24. Rulesets mis à jour par le CEO le 2026-12-24 (checks CI requis).
 
 ## Fonctionnalités en cours
 
-Retours des revues IA traités le 2026-12-24 ; merge par Claude autorisé par le CEO pour #22 :
-- **PR #22 — TS-011, machine de dev** (`docs/TS-011_suivi-20261222`) : **livrée côté code**. Docker 29.10.2, Compose v5.8.1, swap zram 4 Go zstd (appliqué après redémarrage), `make` ; procédure `docs/dev-setup.md`, script `infrastructure/dev/setup-machine.sh`. Seul reste ouvert l'écart du CA1 (≥ 25 Go libres), à trancher par le PO. Porte aussi le suivi `PROGRESS.md`.
-- **TS-007 — E2E smoke** (`feature/TS-007_e2e-smoke`, `Notion: TS-007, TASK-011`) et **TS-009 — release multi-arch** (`feature/TS-009_release-multiarch`, `Notion: TS-009`) : lancées le 2026-12-24 en parallèle (sous-agents). TS-009 sans action `docker/*` tierce : pas de changement d'allowlist.
+- **PR #28 — release `develop → main` de l'EPIC E0** (ouverte le 2026-12-24, 11 PR livrées #17 à #27) : checks requis verts, merge `develop → main` testé sans conflit. À merger par le CEO en **commit de merge**. Done dans Notion seulement pour les PR portant `qa:ok` (voir Prochaine tâche).
 - **PR #16** (`docs/TASK-001_cloture-ts-001`, clôture de TS-001) : toujours ouverte, à traiter par le CEO.
 
 ## Bugs connus
@@ -62,15 +63,16 @@ Retours des revues IA traités le 2026-12-24 ; merge par Claude autorisé par le
 - Écarts à signaler au PO :
   1. Le CA1 de TS-007 (« login → overview ») dépend d'US-001 (E1). Proposition : un smoke E2E « overview servie, API joignable ».
   2. Le CA1 de TS-011 (« ≥ 25 Go libres ») est irréaliste avec un disque de 25 Go. Cible proposée : ≥ 5 Go libres en régime de travail (5,6 Go libres le 2026-12-23).
+- Risques connus (TS-009) : le chemin de publication de `release.yml` (push GHCR, index multi-arch, SBOM, release) n'a jamais tourné, il sera validé au premier tag ; l'image dashboard fige `NEXT_PUBLIC_API_URL=http://localhost:8000` (build dédié à prévoir pour un déploiement, P6).
 - Petite dette : `TestClient` signale que `httpx` est déprécié (au profit de `httpx2`) ; ESLint reste en 9 et TypeScript en 6.0, en attendant l'écosystème Next ; la ligne d'état du `README.md` racine est obsolète.
 
 ## Prochaine tâche à réaliser
 
-1. **Claude** : finir TS-007 et TS-009 (PR brouillons → prêtes pour revue), traiter les revues IA ; merge seulement sur demande du CEO.
-2. **CEO** : rendre requis `compose-check` (et plus tard les checks de synthèse de TS-007 et TS-009) sur develop et main.
-3. **CEO** : mettre TS-077 à jour à la main dans Notion ; passer à In Review les tâches des stories déjà mergées (TASK-004, 005, 006, 009, 010) .
-4. **PO** : trancher les écarts de CA1 de TS-011 et de TS-007.
-5. **PO** : story de suivi pour le durcissement de la chaîne d'approvisionnement (règles Semgrep pnpm/Dependabot exclues, lockfile hashé pour les outils CI `uvx`).
+1. **CEO** : poser `qa:ok` sur les PR #17 à #27, puis merger la PR #28 en commit de merge (ADR-0019).
+2. **CEO** : passer à Done à la main dans Notion ce que la sync ne peut pas terminer : TASK-004, 005, 006, 009, 010 (non nommées par les PR #17 à #21), puis leurs stories TS-002, 003, 005, 006 ; TS-077 (projet Wealth Quest).
+3. **CEO** : rendre requis `compose-check`, `e2e` et `release-check` sur `develop` et `main` ; créer l'environnement `release` (relecteur : CEO, limité aux tags `v*`) et un ruleset de tags `v*` ; vérifier *Workflow permissions*. Puis, si souhaité, premier tag `v0.1.0` sur la pointe de `main` et passage des paquets GHCR en Public.
+4. **PO** : trancher les écarts de CA1 de TS-011 (≥ 5 Go proposé) et TS-007 (login → US-001) ; story de suivi du durcissement de la chaîne d'approvisionnement.
+5. **Claude** : après feu vert du CEO, démarrer l'EPIC suivante (E1, à confirmer dans `docs/backlog.md`).
 
 ## Dernières décisions techniques
 
@@ -91,6 +93,9 @@ Retours des revues IA traités le 2026-12-24 ; merge par Claude autorisé par le
 | 2026-12-23 | PR d'une story : la ligne `Notion:` liste la story et les `TASK-NNN` travaillées, qui avancent ensemble | PR #23, `docs/NOTION_INTEGRATION.md` |
 | 2026-12-23 | Driver PostgreSQL `asyncpg` (Apache-2.0) ; psycopg écarté (LGPL) | PR #24 |
 | 2026-12-23 | Hooks locaux via `core.hooksPath=.githooks` (pre-commit lancé par `uvx`, pas d'installation globale) | PR #25 |
-| 2026-12-24 | Claude autorisé à merger #22, #24, #25 ; #23 mergée sans suivi Notion (TS-077 rattachée à Wealth Quest) | Session CEO |
+| 2026-12-24 | Claude autorisé à merger #22 à #27 ; #23 mergée sans suivi Notion (TS-077 rattachée à Wealth Quest) | Session CEO |
+| 2026-12-24 | Nouveaux checks de synthèse `compose-check`, `e2e`, `release-check` (même schéma `changes` → travail → synthèse `always()`) | PR #24, #26, #27 |
+| 2026-12-24 | Release : arm64 natif sur `ubuntu-24.04-arm` (pas de QEMU), aucune action `docker/*`, tag sur la pointe de `main`, release immuable, `latest` monotone, environnement `release` | PR #27, `CONTRIBUTING.md#release` |
+| 2026-12-24 | Fournisseur LLM factice (`fake`) autorisé seulement avec `AICOS_ENV=test` | PR #26 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
