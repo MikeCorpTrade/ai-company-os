@@ -27,7 +27,7 @@ Le nom de branche doit respecter la regex `^(feature|bugfix|chore|docs)/(US|TS|B
 - Vers `main` (release) : **commit de merge uniquement** (« Create a merge commit »), jamais de squash ni de back-merge ; `develop` n'est jamais supprimée (ADR-0019).
 - **Toutes les conversations de revue doivent être résolues** avant de merger, y compris celles ouvertes par les agents IA (règle imposée par le ruleset).
 - **Le CEO merge**, ou Claude sur sa demande explicite dans la session, pour une PR nommée (ADR-0017). Aucun autre assistant ni automatisme ne merge.
-- Releases : PR `develop → main` mergée en commit de merge, puis tag `vX.Y.Z` (SemVer).
+- Releases : PR `develop → main` mergée en commit de merge, puis tag `vX.Y.Z` (SemVer) : voir [Release](#release).
 
 ### Hooks locaux
 
@@ -83,6 +83,8 @@ Un seul mécanisme, donc pas de `pre-commit install` (pre-commit refuse de s'ins
 | `ci-backend / changes`, `ci-backend / backend` | Détection des changements et vérifications détaillées (ne pas les rendre requis : `backend` est ignoré quand le backend ne change pas) | Via `ci-backend` |
 | `ci-dashboard / ci-dashboard` | Dashboard : eslint, prettier, tsc, vitest, build (toujours lancé ; réussit vite si la PR ne touche pas le dashboard) | Oui (à rendre requis) |
 | `compose-check / compose-check` | Synthèse de la vérification Docker Compose (TS-004) : `config -q`, build des images backend et dashboard sans push, `up --wait` du profil `core` (healthchecks verts, CA1), `alembic downgrade base` puis `upgrade head` dans le conteneur (CA2), PostgreSQL sans port publié (CA3), puis `down -v`. Toujours lancé ; passe aussitôt si la PR ne touche ni la stack (compose, `backend/`, `apps/dashboard/`, workspace pnpm) ni le workflow | Oui (à rendre requis sur `develop` et `main`) |
+| `release-check / release-check` | Synthèse du dry-run de release multi-arch (TS-009) : images backend et dashboard construites pour `linux/amd64` et `linux/arm64` sur runners natifs, avec SBOM et provenance, **sans push** (même script que `release.yml`). Toujours lancé ; passe aussitôt si la PR ne touche ni `backend/`, ni `apps/dashboard/`, ni le workspace pnpm, ni les fichiers de release | Oui (à rendre requis sur `develop` et `main`) |
+| `release-check / changes`, `release-check / build (…)` | Détection des changements et builds par image et architecture (ne pas les rendre requis) | Via `release-check` |
 | `PR event / record-pr-event` | Relais sans secret de l'événement de PR (ADR-0015) | Non |
 | `Notion sync tests / Notion sync tests` | Tests du script de synchronisation (Notion simulé) | Non (recommandé requis plus tard) |
 
@@ -98,7 +100,7 @@ GitHub `notion`, `CLAUDE_CODE_OAUTH_TOKEN` dans `ai-review` ; les deux environne
 que la branche `develop` (*Settings → Environments → Deployment branches*). Ne jamais ajouter de
 secret à un workflow déclenché par `pull_request` ou par un push de branche de travail.
 
-Checks prévus en Phase 1 (E0) : E2E Playwright, release multi-arch.
+Checks prévus en Phase 1 (E0) : E2E Playwright.
 
 ### Revues IA et consommation de tokens
 
@@ -109,6 +111,37 @@ Les agents IA consomment le quota de l'abonnement Claude du CEO. Pour le maîtri
 - Pour une nouvelle revue après des corrections, posez le label **`ai-review`** sur la PR. Il est retiré automatiquement à la fin.
 - Les agents tournent sur Sonnet, limités à 20 tours chacun. Suivi de la consommation : `/usage` dans Claude Code.
 - Secret `CLAUDE_CODE_OAUTH_TOKEN` : token généré par `claude setup-token` (abonnement Pro ou Max), enregistré dans l'environnement `ai-review` (*Settings → Environments → ai-review → Secrets*, ou `gh secret set CLAUDE_CODE_OAUTH_TOKEN --env ai-review -R MikeCorpTrade/ai-company-os`, coller la valeur à l'invite). Si les agents échouent en quelques millisecondes avec `is_error: true` et un coût de 0 $, le token est refusé : en générer un nouveau.
+
+## Release
+
+Une release se fait en deux temps, par le CEO (ADR-0014, ADR-0019) :
+
+1. Merger la PR `develop → main` en **commit de merge**.
+2. Poser un tag SemVer annoté sur le commit de merge de `main`, puis le pousser :
+
+   ```bash
+   git fetch origin && git tag -a v0.1.0 origin/main -m "v0.1.0" && git push origin v0.1.0
+   ```
+
+Le tag déclenche [`release.yml`](.github/workflows/release.yml) (TS-009, ADR-0010) :
+
+| Job | Rôle | Permissions |
+|---|---|---|
+| `guard` | Refuse un tag non SemVer (`vX.Y.Z`, ou `vX.Y.Z-suffixe` pour une pré-release) ou qui ne pointe pas sur un commit de `main` | `contents: read` |
+| `build (…)` | Backend et dashboard, `linux/amd64` (`ubuntu-24.04`) et `linux/arm64` (`ubuntu-24.04-arm`, natif, sans QEMU) ; push par digest sur GHCR, labels OCI, SBOM SPDX, provenance SLSA `mode=max` | `packages: write` |
+| `publish` | Index multi-arch `ghcr.io/mikecorptrade/aicos-backend` et `aicos-dashboard`, tagués `X.Y.Z` et `latest` (pas `latest` pour une pré-release) ; vérifie les deux plateformes, le SBOM et la provenance | `packages: write` |
+| `github-release` | Release GitHub avec notes générées et les 4 SBOM en pièces jointes | `contents: write` |
+
+- Aucun secret : seul `GITHUB_TOKEN`. Aucune action tierce : buildx, GHCR et `gh` en CLI ;
+  BuildKit et le scanner SBOM sont épinglés par digest dans
+  [`.github/scripts/build-image.sh`](.github/scripts/build-image.sh), script partagé avec le
+  dry-run `release-check` des PR.
+- L'image dashboard fige `NEXT_PUBLIC_API_URL=http://localhost:8000` (valeur par défaut) : une
+  autre origine (VPS, P6) demandera un build dédié.
+- Rejouer le workflow sur un tag déjà publié réécrit les tags d'images et met à jour les SBOM
+  de la release existante.
+- Vérifier une image : `docker buildx imagetools inspect ghcr.io/mikecorptrade/aicos-backend:X.Y.Z`
+  (ajouter `--format '{{ json .SBOM }}'` ou `'{{ json .Provenance }}'`).
 
 ## Definition of Done
 
