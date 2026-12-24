@@ -106,7 +106,7 @@ Projet `backend/` géré avec uv, package `aicos`, points d'entrée `api` et `wo
 pip-licenses, license-checker, pip-audit, npm audit, Semgrep, Bandit, CodeQL et dependency-review activés dans `security.yml`.
 - **CA1** : l'ajout d'une dépendance GPL/AGPL/SSPL fait échouer la CI.
 
-### TS-009 — CD : release et images multi-arch · S · M · ⬜
+### TS-009 — CD : release et images multi-arch · S · M · 🟦 PR #27
 `release.yml` : sur tag `v*`, build buildx amd64 et arm64, push vers GHCR, SBOM et release GitHub.
 
 ### TS-010 — Outillage développeur · S · S · 🟦 PR #25
