@@ -117,7 +117,7 @@ Les agents IA consomment le quota de l'abonnement Claude du CEO. Pour le maîtri
 Une release se fait en deux temps, par le CEO (ADR-0014, ADR-0019) :
 
 1. Merger la PR `develop → main` en **commit de merge**.
-2. Poser un tag SemVer annoté sur le commit de merge de `main`, puis le pousser :
+2. Poser un tag SemVer annoté sur la **pointe** de `main` (le commit de merge), puis le pousser :
 
    ```bash
    git fetch origin && git tag -a v0.1.0 origin/main -m "v0.1.0" && git push origin v0.1.0
@@ -127,9 +127,9 @@ Le tag déclenche [`release.yml`](.github/workflows/release.yml) (TS-009, ADR-00
 
 | Job | Rôle | Permissions |
 |---|---|---|
-| `guard` | Refuse un tag non SemVer (`vX.Y.Z`, ou `vX.Y.Z-suffixe` pour une pré-release) ou qui ne pointe pas sur un commit de `main` | `contents: read` |
+| `guard` | Refuse un tag non SemVer (`vX.Y.Z`, ou `vX.Y.Z-suffixe` pour une pré-release), un tag qui ne pointe pas sur la pointe de `main`, ou une version dont la release existe déjà | `contents: read` |
 | `build (…)` | Backend et dashboard, `linux/amd64` (`ubuntu-24.04`) et `linux/arm64` (`ubuntu-24.04-arm`, natif, sans QEMU) ; push par digest sur GHCR, labels OCI, SBOM SPDX, provenance SLSA `mode=max` | `packages: write` |
-| `publish` | Index multi-arch `ghcr.io/mikecorptrade/aicos-backend` et `aicos-dashboard`, tagués `X.Y.Z` et `latest` (pas `latest` pour une pré-release) ; vérifie les deux plateformes, le SBOM et la provenance | `packages: write` |
+| `publish` | Index multi-arch `ghcr.io/mikecorptrade/aicos-backend` et `aicos-dashboard`, tagués `X.Y.Z`, et `latest` seulement si c'est la plus haute version stable (`latest` ne recule jamais) ; vérifie les deux plateformes, le SBOM et la provenance | `packages: write` |
 | `github-release` | Release GitHub avec notes générées et les 4 SBOM en pièces jointes | `contents: write` |
 
 - Aucun secret : seul `GITHUB_TOKEN`. Aucune action tierce : buildx, GHCR et `gh` en CLI ;
@@ -138,8 +138,17 @@ Le tag déclenche [`release.yml`](.github/workflows/release.yml) (TS-009, ADR-00
   dry-run `release-check` des PR.
 - L'image dashboard fige `NEXT_PUBLIC_API_URL=http://localhost:8000` (valeur par défaut) : une
   autre origine (VPS, P6) demandera un build dédié.
-- Rejouer le workflow sur un tag déjà publié réécrit les tags d'images et met à jour les SBOM
-  de la release existante.
+- **Une release publiée est immuable** : `guard` refuse une version dont la release GitHub existe.
+  Si le workflow échoue avant `github-release`, corriger puis relancer le run (les tags d'images
+  de cette version, pas encore publiée, sont alors réécrits). Un échec en cours de matrice peut
+  laisser des images sans tag (digests orphelins) dans GHCR : inoffensives, supprimables à la main.
+- Référencer une image en production par son digest (`image@sha256:…`), pas par `latest`.
+- **Aucun secret en `--build-arg`** : la provenance `mode=max` publie les arguments de build. Un
+  secret de build passe par `--secret`.
+- **Protection (CEO)** : `build`, `publish` et `github-release` tournent dans l'environnement
+  GitHub `release`. Le configurer avec un relecteur requis (le CEO) et le limiter aux tags `v*`
+  (*Settings → Environments*), et créer un ruleset de tags `v*` réservant la création au CEO
+  (mise à jour et suppression interdites).
 - Vérifier une image : `docker buildx imagetools inspect ghcr.io/mikecorptrade/aicos-backend:X.Y.Z`
   (ajouter `--format '{{ json .SBOM }}'` ou `'{{ json .Provenance }}'`).
 

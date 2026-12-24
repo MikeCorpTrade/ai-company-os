@@ -5,8 +5,10 @@
 #   build-image.sh <backend|dashboard> <amd64|arm64> check
 #   build-image.sh <backend|dashboard> <amd64|arm64> push <dépôt GHCR> <version> <fichier digest>
 #
-# Le build est identique dans les deux modes : même builder BuildKit épinglé, mêmes labels OCI,
-# même SBOM (SPDX, scanner syft épinglé) et même attestation de provenance (mode=max). Seule la
+# Le build est identique dans les deux modes : même builder BuildKit épinglé, mêmes labels OCI
+# (sauf `org.opencontainers.image.version` : `sha-…` en check, la version SemVer en push),
+# même SBOM (SPDX, scanner syft épinglé) et même attestation de provenance (mode=max : elle publie
+# les build-args, donc jamais de secret en --build-arg ; utiliser --secret). Seule la
 # sortie change : archive OCI jetée (check) ou push par digest sans tag (push) ; release.yml
 # assemble ensuite l'index multi-arch et pose les tags.
 set -euo pipefail
