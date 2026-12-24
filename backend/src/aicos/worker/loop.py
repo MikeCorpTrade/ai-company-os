@@ -27,9 +27,19 @@ class Worker:
         """Un tour de polling. Sans file de jobs pour l'instant (ADR-0004)."""
 
     def beat(self) -> None:
-        """Signale que la boucle tourne (healthcheck du conteneur)."""
-        if self._heartbeat_file is not None:
+        """Signale que la boucle tourne (healthcheck du conteneur).
+
+        Une erreur d'écriture (disque plein, /tmp absent…) est journalisée sans arrêter le
+        worker : le healthcheck le signalera « unhealthy », ce qui suffit à alerter.
+        """
+        if self._heartbeat_file is None:
+            return
+        try:
             self._heartbeat_file.touch()
+        except OSError:
+            logger.exception(
+                "Impossible de mettre à jour le fichier de battement %s", self._heartbeat_file
+            )
 
     def stop(self) -> None:
         self._stop.set()
