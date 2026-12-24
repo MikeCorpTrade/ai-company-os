@@ -26,7 +26,7 @@ L'organisation démarre petite (3 agents) et grandit par phases validées. Chaqu
 | Couche | Choix | Remarque |
 |---|---|---|
 | Dashboard | Next.js (App Router) + TS + Tailwind + shadcn/ui + Recharts | Client pur de l'API, aucune logique métier |
-| API | Python 3.12 + FastAPI + Pydantic v2 | REST + SSE, OpenAPI → client TS généré |
+| API | Python 3.13 + FastAPI + Pydantic v2 | REST + SSE, OpenAPI → client TS généré |
 | Domaine | Package Python `aicos` | Partagé par l'API et le worker, indépendant des frameworks |
 | BDD | PostgreSQL 17 (pgvector disponible, non utilisé au MVP), SQLAlchemy 2 async, Alembic | Source de vérité unique |
 | File / jobs | PostgreSQL : `task_runs` + `FOR UPDATE SKIP LOCKED` + baux + `LISTEN/NOTIFY` | [ADR-0004](../adr/0004-postgres-job-queue.md) |
