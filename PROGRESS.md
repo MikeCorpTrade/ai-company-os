@@ -61,8 +61,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 - Aucun bug applicatif.
 - **Connecteur MCP Notion** : sa requête SQL a renvoyé des `Canonical ID` vides (TS-004, 007, 009, 010) alors que les pages les contiennent depuis le 2026-12-18 (index en retard). La sync de production, qui passe par l'API Notion, n'est pas affectée (vérifié). Claude lit désormais les pages une par une (`notion-fetch`).
-- Écarts à signaler au PO :
-  1. Le CA1 de TS-011 (« ≥ 25 Go libres ») est irréaliste avec un disque de 25 Go. Cible proposée : ≥ 5 Go libres en régime de travail (5,6 Go libres le 2026-12-23).
+- Écart à signaler au PO : le CA1 de TS-011 (« ≥ 25 Go libres ») est irréaliste avec un disque de 25 Go. Cible proposée : ≥ 5 Go libres en régime de travail (5,6 Go libres le 2026-12-23).
 - Risques connus (TS-009) : le chemin de publication de `release.yml` (push GHCR, index multi-arch, SBOM, release) n'a jamais tourné, il sera validé au premier tag ; l'image dashboard fige `NEXT_PUBLIC_API_URL=http://localhost:8000` (build dédié à prévoir pour un déploiement, P6).
 - Petite dette : `TestClient` signale que `httpx` est déprécié (au profit de `httpx2`) ; ESLint reste en 9 et TypeScript en 6.0, en attendant l'écosystème Next ; la ligne d'état du `README.md` racine est obsolète.
 
@@ -71,7 +70,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 1. **CEO** : poser `qa:ok` sur les PR #17 à #27, puis merger la PR #28 en commit de merge (ADR-0019).
 2. **CEO** : passer à Done à la main dans Notion ce que la sync ne peut pas terminer : TASK-004, 005, 006, 009, 010 (non nommées par les PR #17 à #21), puis leurs stories TS-002, 003, 005, 006 ; TS-077 (projet Wealth Quest).
 3. **CEO** : rendre requis `compose-check`, `e2e` et `release-check` sur `develop` et `main` ; créer l'environnement `release` (relecteur : CEO, limité aux tags `v*`) et un ruleset de tags `v*` ; vérifier *Workflow permissions*. Puis, si souhaité, premier tag `v0.1.0` sur la pointe de `main` et passage des paquets GHCR en Public.
-4. **PO** : trancher l'écart de CA1 de TS-011 (≥ 5 Go proposé) ; story de suivi du durcissement de la chaîne d'approvisionnement.
+4. **PO** : trancher l'écart de CA1 de TS-011 (≥ 5 Go proposé) ; **recommandation CTO (revue sécurité de la PR #31)** : avant E7 (approbations), une story « garde du mode local » — API refusant un bind non loopback tant qu'E1 n'est pas livré, validation des en-têtes `Host`/`Origin` (DNS rebinding, CSRF), test CI vérifiant que tous les ports Compose sont liés à `127.0.0.1` ; story de suivi du durcissement de la chaîne d'approvisionnement.
 5. **Claude** : après feu vert du CEO, démarrer l'EPIC suivante : **E2 (gestion des agents)**, E1 étant reporté en P1.5 (PR #31).
 
 ## Dernières décisions techniques

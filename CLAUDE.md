@@ -38,7 +38,7 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 
 *À mettre à jour à chaque PR.*
 
-- **Phase actuelle** : **Phase 1 (MVP)** ; **EPIC E0 terminée côté code** (TS-002 à TS-011 et TS-077 mergées dans `develop`, PR #17 à #27). Release `develop → main` ouverte : PR #28.
+- **Phase actuelle** : **Phase 1 (MVP)** ; **EPIC E0 terminée côté code** (TS-002 à TS-011 et TS-077 mergées dans `develop`, PR #17 à #27 ; CA1 de TS-011 à trancher par le PO). Release `develop → main` ouverte : PR #28.
 - **Prochaine étape** :
   1. CEO : `qa:ok` sur #17 à #27, merge de #28 en commit de merge ; Done manuel des tâches non nommées (voir `PROGRESS.md`).
   2. CEO : rendre requis `compose-check`, `e2e`, `release-check` ; environnement `release` et ruleset de tags `v*`.
