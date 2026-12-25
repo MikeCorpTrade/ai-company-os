@@ -38,10 +38,10 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 
 *À mettre à jour à chaque PR.*
 
-- **Phase actuelle** : **Phase 1 (MVP)**, EPIC E0 en cours. Mergées : TS-002, TS-003, TS-005, TS-006, TS-008 (PR #17 à #21), TS-077 (#23), TS-004 (#24), TS-010 (#25), TS-011 (#22, écart CA1 à trancher par le PO).
+- **Phase actuelle** : **Phase 1 (MVP)** ; **EPIC E0 terminée côté code** (TS-002 à TS-011 et TS-077 mergées dans `develop`, PR #17 à #27 ; CA1 de TS-011 à trancher par le PO). Release `develop → main` ouverte : PR #28.
 - **Prochaine étape** :
-  1. TS-007 (E2E, #26) et TS-009 (release multi-arch, #27) : prêtes pour revue ; merge sur demande du CEO. Elles bouclent l'EPIC E0.
-  2. CEO : rendre requis `compose-check`, `e2e` et `release-check` ; protéger l'environnement `release` et les tags `v*` (voir CONTRIBUTING.md#release).
-  3. PO : écarts de CA1 de TS-011 et TS-007.
+  1. CEO : `qa:ok` sur #17 à #27, merge de #28 en commit de merge ; Done manuel des tâches non nommées (voir `PROGRESS.md`).
+  2. CEO : rendre requis `compose-check`, `e2e`, `release-check` ; environnement `release` et ruleset de tags `v*`.
+  3. PO : écart de CA1 de TS-011. Puis feu vert pour l'EPIC suivante, **E2** (E1 reporté en P1.5, PR #31).
 - **En attente** : durcissement de la chaîne d'approvisionnement (story de suivi à créer par le PO).
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
