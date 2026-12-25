@@ -3,6 +3,7 @@
 - **Statut** : Accepté
 - **Date** : 2026-12-13
 - **Décideur** : CEO (sur proposition du CTO)
+- **Calendrier** : mise en œuvre en P1.5 (EPIC E1), après le MVP fonctionnel et avant toute exposition réseau (décision CEO du 2026-12-24, PR #31). La décision technique ci-dessous est inchangée.
 
 ## Contexte
 

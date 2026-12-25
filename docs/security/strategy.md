@@ -8,7 +8,7 @@
 |---|---|---|
 | Agent compromis par injection de prompt | Un document demande à l'agent d'exfiltrer des données ou de s'attribuer des droits | Capacités appliquées côté serveur ; aucun outil de gouvernance côté agent |
 | Agent en boucle | Délégations infinies, épuisement du quota | Limites dures (profondeur, appels, messages, durée) |
-| Attaquant réseau | Bruteforce, CSRF, XSS sur le dashboard | Aucune exposition en P1 ; sessions durcies, CSRF, CSP, rate limit |
+| Attaquant réseau | Bruteforce, CSRF, XSS sur le dashboard | Aucune exposition réseau jusqu'à E1 (P1.5) : MVP local uniquement, ports liés à `127.0.0.1` ; puis sessions durcies, CSRF, CSP, rate limit (E1) |
 | Fuite de secrets | Clé API commitée | gitleaks, push protection GitHub, `.env` ignoré |
 | Chaîne d'approvisionnement | Dépendance malveillante | Lockfiles, Dependabot, pip-audit/npm audit, actions épinglées par SHA |
 | Approbation détournée | Une approbation réutilisée pour une autre action | Hash du payload, expiration, usage unique |
@@ -16,6 +16,8 @@
 ## Contrôles
 
 ### Authentification
+
+Livrée par l'EPIC E1 en **P1.5**, après le MVP fonctionnel et avant toute exposition réseau ou ouverture multi-utilisateur (décision CEO du 2026-12-24, PR #31). D'ici là, l'application reste strictement locale.
 
 - Compte CEO unique au MVP, mot de passe en argon2id.
 - Sessions serveur en cookie `HttpOnly; Secure; SameSite=Strict`.
