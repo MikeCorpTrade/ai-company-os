@@ -7,15 +7,16 @@
 | Lot | EPIC | Contenu | Critère de fin |
 |---|---|---|---|
 | 1.0 Socle | E0 | Docker Engine, Compose `core`, Postgres, backend (uv), Next.js, CI backend/dashboard/E2E | `docker compose up` → `/healthz` vert ; CI verte |
-| 1.1 Auth | E1 | Compte CEO (bootstrap CLI), sessions, CSRF, audit du login | Tests login, logout, expiration |
-| 1.2 Agents | E2 | CRUD, instructions versionnées, permissions modifiables par le CEO seulement, statuts réels | Un agent ne peut pas modifier ses permissions (test) |
-| 1.3 Tâches | E3 | Machine à états, sous-tâches, dépendances, livrable obligatoire, historique | Toutes les transitions testées |
-| 1.4 Worker | E4 | File `task_runs`, baux, heartbeat, reprise, idempotence | `kill -9` du worker → reprise sans doublon |
-| 1.5 LLM | E5 | `LLMProvider`, adaptateur OpenAI-compatible, routeur, quotas | Run réel ; `offline` réel si le fournisseur est indisponible |
-| 1.6 Runtime | E6 | Boucle de tool-calling bornée et outils MVP | Le COO décompose une demande et deux agents livrent |
-| 1.7 Approbations | E7 | `action_requests` hachées, Approval Center | Réutilisation et altération refusées |
-| 1.8 Dashboard | E8 | Overview, Agents, Tasks (liste et Kanban), Approvals, Audit, SSE | Aucun bouton inactif, aucune donnée fictive |
-| 1.9 Observabilité | E9 | Logs JSON, historique d'exécution, page santé | |
+| 1.1 Agents | E2 | CRUD, instructions versionnées, permissions modifiables par le CEO seulement, statuts réels | Un agent ne peut pas modifier ses permissions (test) |
+| 1.2 Tâches | E3 | Machine à états, sous-tâches, dépendances, livrable obligatoire, historique | Toutes les transitions testées |
+| 1.3 Worker | E4 | File `task_runs`, baux, heartbeat, reprise, idempotence | `kill -9` du worker → reprise sans doublon |
+| 1.4 LLM | E5 | `LLMProvider`, adaptateur OpenAI-compatible, routeur, quotas | Run réel ; `offline` réel si le fournisseur est indisponible |
+| 1.5 Runtime | E6 | Boucle de tool-calling bornée et outils MVP | Le COO décompose une demande et deux agents livrent |
+| 1.6 Approbations | E7 | `action_requests` hachées, Approval Center | Réutilisation et altération refusées |
+| 1.7 Dashboard | E8 | Overview, Agents, Tasks (liste et Kanban), Approvals, Audit, SSE | Aucun bouton inactif, aucune donnée fictive |
+| 1.8 Observabilité | E9 | Logs JSON, historique d'exécution, page santé | |
+
+Le MVP (E0, E2 à E9) est utilisable uniquement en environnement local sans authentification. E1 (authentification et sécurité) est planifié en P1.5 : il doit être terminé avant toute exposition réseau ou ouverture multi-utilisateur.
 
 Les pages Organization, Projects, BU, Memory, Finance et Analytics n'apparaissent pas au MVP : on évite les coquilles vides.
 
@@ -24,12 +25,13 @@ Les pages Organization, Projects, BU, Memory, Finance et Analytics n'apparaissen
 | Phase | Contenu | EPICs |
 |---|---|---|
 | P0 | Conception, ADR, backlog, gouvernance du repo | — |
-| P1 | MVP | E0 à E9 |
+| P1 | MVP fonctionnel, sans authentification | E0, E2 à E9 |
+| P1.5 | Authentification et sécurité de base ; après validation du MVP et avant toute exposition réseau ou ouverture multi-utilisateur | E1 |
 | P2 | Hiérarchie, communication et délégation, mémoire (FTS), projets, notifications, fetch web filtré | E10 à E13 |
 | P3 | Business Units, isolation RLS, Business Launch, AI Hiring, agents partagés | E14 à E16 |
 | P4 | Planification, délégation intelligente, sandbox d'exécution, LangGraph optionnel | E17, E18 |
 | P5 | Finance, Cost Guard étendu, CFO en lecture seule, routage de modèles | E19, E20 |
-| P6 | Déploiement VPS, sauvegardes, monitoring, charge, résilience, Valkey si besoin | E21 |
+| P6 | Déploiement VPS, sauvegardes, monitoring, charge, résilience, Valkey si besoin (après E1) | E21 |
 
 ## 17. Risques et compromis
 

@@ -37,7 +37,7 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 | EPIC | Titre | Phase | Stories |
 |---|---|---|---|
 | E0 | Fondations & DevOps | P0-P1 | TS-001 → TS-011 |
-| E1 | Authentification & sécurité de base | P1 | US-001 → US-004, TS-012 → TS-013 |
+| E1 | Authentification & sécurité de base | P1.5 (post-MVP) | US-001 → US-004, TS-012 → TS-013 |
 | E2 | Gestion des agents | P1 | US-010 → US-016, TS-020 |
 | E3 | Gestion des tâches | P1 | US-020 → US-026, TS-021 → TS-022 |
 | E4 | Moteur d'exécution | P1 | TS-023 → TS-027 |
@@ -100,7 +100,8 @@ Projet `backend/` géré avec uv, package `aicos`, points d'entrée `api` et `wo
 
 ### TS-007 — Tests E2E · M · M · 🟦 PR #26
 `e2e.yml` : stack Compose réelle et Playwright. Un fournisseur LLM factice n'est autorisé **qu'en environnement de test**, et le flag `AICOS_ENV=test` est vérifié au démarrage.
-- **CA1** : un scénario « login → voir l'overview » passe.
+- **CA1** : en développement local, le dashboard s'affiche sans authentification et communique avec l'API ; le healthcheck API répond correctement. Aucun parcours de login n'est requis pour le MVP.
+- **Hors périmètre MVP** : le parcours login → overview sera testé dans E1 (P1.5), avant toute exposition réseau ou ouverture multi-utilisateur.
 
 ### TS-008 — Contrôle des licences et des dépendances · M · S · 🟦 PR #21
 pip-licenses, license-checker, pip-audit, npm audit, Semgrep, Bandit, CodeQL et dependency-review activés dans `security.yml`.
@@ -116,7 +117,9 @@ pre-commit (ruff, prettier, gitleaks), hook `pre-push` qui bloque `main` et `dev
 Agrandir le disque de la VM (≥ 40 Go), ajouter 4 Go de swap, installer Docker Engine et le plugin Compose (pas Docker Desktop), uv et pnpm.
 - **CA1** : `docker run hello-world` OK ; `df` montre ≥ 25 Go libres.
 
-## E1 — Authentification & sécurité de base
+## E1 — Authentification & sécurité de base (P1.5 — post-MVP)
+
+> **Décision produit :** E1 est reporté après validation du MVP fonctionnel (E0, E2 à E9), puis devient obligatoire avant toute exposition réseau ou ouverture multi-utilisateur. Jusque-là, l'application reste réservée au développement local.
 
 ### US-001 — Se connecter au dashboard · M · M · ⬜
 En tant que CEO, je veux me connecter avec un mot de passe, afin que personne d'autre ne puisse piloter l'entreprise.
