@@ -58,6 +58,11 @@ Quand Claude Code démarre une tâche ou une story Notion, dans cet ordre, avant
    avec l'ID, modèle rempli, notamment la ligne `Notion: TASK-NNN`. Le brouillon passe l'élément
    à **In Progress**. GitHub refuse une PR sans commit : le premier commit est le premier petit
    changement réel (test, plan, premier fichier), jamais un commit vide.
+   **PR d'une story qui a des tâches** (une PR pour plusieurs tâches de la même story) : la ligne
+   `Notion:` liste la story **et** les `TASK-NNN` travaillées, par exemple
+   `Notion: TS-004, TASK-007, TASK-008`. Chaque ID nommé suit le statut de la PR (brouillon → In
+   Progress, prête → In Review) : la story et ces tâches avancent ensemble. Les tâches de la
+   story qui ne sont pas listées ne bougent pas. Test : `test_story_pr_listing_tasks_moves_them_with_the_story`.
 3. Ne passer la PR en **prête pour revue** que quand le travail est fini et que les checks
    passent : l'élément passe à **In Review**, et les revues IA tournent (elles ignorent les
    brouillons).
@@ -161,7 +166,7 @@ Seuls les enregistrements **nommés** par la PR et résolus sont écrits.
   `qa:ok`.
 - Une **story ou un bug avec des tâches** passe à Done (bug : Closed) seulement quand **toutes**
   ses tâches du projet sont Done. Une tâche Blocked, In Review, Backlog… le garde ouvert.
-- Une PR qui nomme **seulement** la story ne termine **pas** ses tâches et ne les modifie pas :
+- Une PR qui nomme **seulement** la story (sans lister ses `TASK-NNN` dans `Notion:`) ne termine **pas** ses tâches et ne les modifie pas :
   la story n'est évaluée que par ses tâches.
 - Une **story ou un bug sans tâche** passe directement à Done (bug : Closed).
 - Les tâches enfants ne reçoivent plus les liens de la PR de leur story : chacune garde ses

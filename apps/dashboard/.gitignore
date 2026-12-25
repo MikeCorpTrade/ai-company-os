@@ -1,0 +1,14 @@
+# Dépendances
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Tests
+coverage/
+
+# Divers
+*.tsbuildinfo
+.env*.local

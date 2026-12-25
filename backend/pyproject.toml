@@ -1,0 +1,77 @@
+[project]
+name = "aicos"
+version = "0.1.0"
+description = "AI Company OS : backend (API FastAPI et worker)"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.14",
+    "asyncpg>=0.30",
+    "fastapi>=0.115",
+    "pydantic-settings>=2.6",
+    "sqlalchemy[asyncio]>=2.0",
+    "uvicorn[standard]>=0.32",
+]
+
+[project.scripts]
+aicos-api = "aicos.api.__main__:main"
+aicos-worker = "aicos.worker.__main__:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aicos"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "W",
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # bugbear
+    "UP",  # pyupgrade
+    "S",   # bandit (sécurité)
+    "SIM",
+    "RUF",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert autorisé dans les tests
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+# Couverture exigée par la CI (TS-005) : `uv run pytest --cov`.
+# Les sources sont des chemins et non des noms de paquets : coverage inclut ainsi aussi les
+# fichiers jamais importés (comptés à 0 %), au lieu d'échouer sur « No data to report » tant
+# que domain/ et governance/ ne contiennent que leur __init__.py vide.
+[tool.coverage.run]
+source = ["src/aicos/domain", "src/aicos/governance"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

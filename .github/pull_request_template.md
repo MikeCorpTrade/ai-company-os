@@ -1,6 +1,7 @@
 ## Story
 
-<!-- ID Notion lu par la synchronisation : la tâche (TASK-NNN), ou la story si elle n'a pas de tâche -->
+<!-- IDs Notion lus par la synchronisation : la tâche (TASK-NNN), ou la story si elle n'a pas de tâche.
+     PR d'une story avec tâches : la story ET les tâches travaillées, ex. « Notion: TS-004, TASK-007, TASK-008 ». -->
 Notion: 
 
 ## Ce qui change

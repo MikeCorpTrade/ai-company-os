@@ -1,0 +1,12 @@
+# Contexte de build (racine du dépôt) réduit au workspace pnpm et au dashboard.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/dashboard/
+apps/dashboard/node_modules
+apps/dashboard/.next
+apps/dashboard/coverage
+apps/dashboard/**/*.test.ts
+apps/dashboard/**/*.test.tsx
+apps/dashboard/Dockerfile*

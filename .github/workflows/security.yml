@@ -49,3 +49,165 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           format: table
+
+  # ---------------------------------------------------------------- TS-008 : licences et dépendances
+  # Outils lancés en ligne de commande (versions épinglées), sans action tierce ni compte ni secret.
+  # Politique : .github/license-policy.toml ; documentation : docs/licenses.md.
+
+  licenses:
+    name: licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: backend/.python-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Outils (uv, pnpm via corepack)
+        run: |
+          python -m pip install --disable-pip-version-check uv==0.14.0
+          corepack enable
+      - name: Tests du script de contrôle
+        run: python3 -I -m unittest discover -s .github/scripts -p "test_check_licenses.py" -v
+      - name: Licences Python (pip-licenses, dépendances prod et dev de uv.lock, toutes plateformes)
+        working-directory: backend
+        run: |
+          # Les marqueurs de plateforme sont retirés pour contrôler aussi les paquets Windows ou macOS.
+          uv export --frozen --all-groups --no-emit-project --no-header --no-annotate \
+            | sed -E 's/ ; [^\\]*\\$/ \\/' > "$RUNNER_TEMP/requirements-all.txt"
+          uv venv "$RUNNER_TEMP/licenses-venv"
+          uv pip install --python "$RUNNER_TEMP/licenses-venv/bin/python" \
+            --no-deps --no-build --require-hashes -r "$RUNNER_TEMP/requirements-all.txt"
+          uvx pip-licenses@6.0.2 --python "$RUNNER_TEMP/licenses-venv/bin/python" \
+            --format=json --from=mixed > "$RUNNER_TEMP/python-licenses.json"
+          python3 -I ../.github/scripts/check_licenses.py python "$RUNNER_TEMP/python-licenses.json" uv.lock
+      - name: Licences Node (pnpm licenses, toutes les dépendances du lockfile, toutes plateformes)
+        if: ${{ !cancelled() }}
+        run: |
+          # Modification locale au runner (non commitée) : installer les binaires optionnels de toutes
+          # les plateformes du lockfile pour lire leur licence. Aucun script d'installation n'est lancé.
+          printf '%s\n' 'supportedArchitectures:' \
+            '  os: [android, darwin, freebsd, linux, netbsd, openharmony, win32]' \
+            '  cpu: [arm, arm64, ia32, loong64, ppc64, riscv64, s390x, wasm32, x64]' \
+            '  libc: [glibc, musl]' >> pnpm-workspace.yaml
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm licenses list --json --recursive > "$RUNNER_TEMP/node-licenses.json"
+          python3 -I .github/scripts/check_licenses.py node "$RUNNER_TEMP/node-licenses.json" pnpm-lock.yaml
+
+  dependency-audit:
+    name: dependency-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # Faux positifs acceptés (docs/licenses.md § Outillage) : identifiants séparés par des espaces,
+      # chacun justifié en commentaire avec une date de réexamen. Vide à ce jour.
+      PIP_AUDIT_IGNORE: ""
+      PNPM_AUDIT_IGNORE: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: backend/.python-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Outils (uv, pnpm via corepack)
+        run: |
+          python -m pip install --disable-pip-version-check uv==0.14.0
+          corepack enable
+      - name: pip-audit (backend, dépendances prod et dev, toutes plateformes)
+        working-directory: backend
+        run: |
+          uv export --frozen --all-groups --no-emit-project --no-header --no-annotate \
+            | sed -E 's/ ; [^\\]*\\$/ \\/' > "$RUNNER_TEMP/requirements-all.txt"
+          ignores=()
+          for id in $PIP_AUDIT_IGNORE; do ignores+=(--ignore-vuln "$id"); done
+          # pip-audit n'expose pas la sévérité : toute vulnérabilité connue fait échouer.
+          uvx pip-audit@2.10.1 --disable-pip --require-hashes --progress-spinner off \
+            -r "$RUNNER_TEMP/requirements-all.txt" "${ignores[@]}"
+      - name: pnpm audit (sévérité high et critical)
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          ignores=()
+          for id in $PNPM_AUDIT_IGNORE; do ignores+=(--ignore "$id"); done
+          pnpm audit --audit-level high "${ignores[@]}"
+
+  sast:
+    name: sast
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SEMGREP_SEND_METRICS: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: backend/.python-version
+      - name: Outils (uv)
+        run: python -m pip install --disable-pip-version-check uv==0.14.0
+      - name: Bandit (code Python, sévérité et confiance ≥ medium)
+        run: |
+          uvx bandit@1.9.4 -r backend/src .github/scripts -x '*/tests/*,*/test_*.py' \
+            --severity-level medium --confidence-level medium
+      - name: Semgrep CE (règles publiques p/default, sans compte ni token)
+        if: ${{ !cancelled() }}
+        # Règles exclues : durcissements de configuration pnpm et Dependabot (minimumReleaseAge,
+        # trustPolicy, blockExoticSubdeps, cooldown) qui relèvent d'une décision CEO, pas d'une faille
+        # du code. Voir docs/licenses.md § Outillage.
+        run: |
+          uvx semgrep@1.190.0 scan --config p/default --error --metrics=off \
+            --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age \
+            --exclude-rule package_managers.pnpm.pnpm-trust-policy.pnpm-trust-policy \
+            --exclude-rule package_managers.pnpm.pnpm-block-exotic-sub-dependencies.pnpm-block-exotic-sub-dependencies \
+            --exclude-rule package_managers.dependabot.dependabot-missing-cooldown.dependabot-missing-cooldown
+
+  codeql:
+    name: codeql (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  dependency-review:
+    name: dependency-review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Cohérent avec .github/license-policy.toml (la LGPL est contrôlée par le job `licenses`).
+          deny-licenses: >-
+            GPL-1.0-only, GPL-1.0-or-later, GPL-2.0-only, GPL-2.0-or-later,
+            GPL-3.0-only, GPL-3.0-or-later, AGPL-1.0-only, AGPL-1.0-or-later,
+            AGPL-3.0-only, AGPL-3.0-or-later, SSPL-1.0, BUSL-1.1
