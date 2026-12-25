@@ -42,6 +42,6 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 - **Prochaine étape** :
   1. CEO : `qa:ok` sur #17 à #27, merge de #28 en commit de merge ; Done manuel des tâches non nommées (voir `PROGRESS.md`).
   2. CEO : rendre requis `compose-check`, `e2e`, `release-check` ; environnement `release` et ruleset de tags `v*`.
-  3. PO : écarts de CA1 de TS-011 et TS-007. Puis feu vert pour l'EPIC suivante.
+  3. PO : écart de CA1 de TS-011. Puis feu vert pour l'EPIC suivante, **E2** (E1 reporté en P1.5, PR #31).
 - **En attente** : durcissement de la chaîne d'approvisionnement (story de suivi à créer par le PO).
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
