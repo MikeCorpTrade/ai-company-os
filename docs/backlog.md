@@ -58,6 +58,7 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 | E19 | Finance | P5 | US-190 → US-195 |
 | E20 | Cost Guard étendu & routage | P5 | US-200 → US-203, TS-200 |
 | E21 | Industrialisation | P6 | TS-210 → TS-218 |
+| E34 | Expérience utilisateur premium & cockpit opérateur | P1 (en parallèle d'E2, incrémental) | US-072 → US-077, TS-078 → TS-084, TASK-057 → TASK-071 |
 
 ---
 
@@ -343,6 +344,49 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 - Statuts runtime produits uniquement par le worker.
 - Instructions immuables et versionnées ; configuration paid guard testée.
 - Tests backend, sécurité et intégration verts ; documentation synchronisée.
+
+
+## E34 — Expérience utilisateur premium & cockpit opérateur
+
+> **Objectif :** livrer progressivement une expérience desktop-first premium, avec thèmes clair et sombre de premier rang, navigation cohérente et cockpit opérateur. E34 est piloté dans Notion sous l'identifiant canonique **E34**. Notion reste la source de vérité ; ce tableau est son miroir technique. L'initiative ne remplace pas E8 et ne modifie pas les frontières backend/runtime d'E2.
+
+### User stories
+
+- **US-072 — Fondations visuelles et thèmes :** tokens sémantiques, thèmes clair/sombre et préférences persistées.
+- **US-073 — Navigation et shell applicatif :** structure desktop-first, navigation et états globaux cohérents.
+- **US-074 — Cockpit Overview :** synthèse opérationnelle issue des données réelles du backend.
+- **US-075 — Expérience de gestion des agents :** liste, détail, création, édition et actions sûres.
+- **US-076 — Tâches et workflows :** vues de suivi, détail et interactions d'exécution.
+- **US-077 — Activité, analytics et paramètres :** flux d'activité, coûts/usage et préférences.
+
+### Technical stories et tâches
+
+| TS | Périmètre | Tâches principales |
+|---|---|---|
+| TS-078 | Design tokens, composants et thèmes | TASK-057 audit UI ; TASK-058 tokens/thèmes ; TASK-059 primitives accessibles |
+| TS-079 | Shell applicatif et navigation | TASK-060 |
+| TS-080 | Composition Overview et données de synthèse | TASK-061 à TASK-062 |
+| TS-081 | Interfaces de gestion des agents | TASK-063 à TASK-064 |
+| TS-082 | Tâches, workflows et interactions d'exécution | TASK-065 à TASK-066 |
+| TS-083 | Activity, analytics et visualisations | TASK-067 à TASK-068 ; TASK-071 pour Settings |
+| TS-084 | Qualité UI, accessibilité et performance | TASK-069 tests/accessibilité CI ; TASK-070 mesures/optimisations |
+
+### Stratégie de parallélisation E2 / E34
+
+- **Voie E2 backend :** commencer par TS-028 (modèle et migrations), puis TS-029 (API). TS-020 peut avancer en analyse de contrats sans redéfinir le modèle Agent ; TS-034 à TS-037 suivent leurs dépendances métier et de sécurité.
+- **Voie E34 fondations :** TASK-057 et TS-078 auditent l'UI existante et définissent les tokens/primitives sans modifier les contrats backend. TS-079 peut suivre dès que les conventions de composants et de thème sont stabilisées.
+- **Voie E34 écrans :** préparer les contrats de lecture, états de chargement/erreur/vide et mocks typés ; brancher les écrans sur les endpoints réels après validation de TS-029. Aucun état métier/runtime ne doit être simulé en production.
+- **Travail parallèle autorisé :** E2 et les fondations E34 peuvent progresser simultanément. Les écrans Agents dépendent des contrats API E2 ; les écrans Tasks/Workflows dépendent des contrats E3/E4 et doivent rester sur des adaptateurs/mocks de développement clairement isolés jusque-là.
+- **Intégration :** isoler les worktrees/branches par agent et attribuer un propriétaire par fichier partagé. Pas de modification concurrente des composants shell, tokens ou contrats API.
+- **Garde-fous :** API backend autoritaire pour validation, permissions, quotas, budgets et statuts ; aucun secret dans le navigateur ; aucun accès distant ou multi-utilisateur avant E1 et TS-014. E34 n'autorise ni migration Supabase ni remplacement de la stack.
+
+### Ordre recommandé
+
+1. E2 : TS-028 puis TS-029 (socle de données et API).
+2. E34 : TASK-057, TS-078 et TS-079 (audit, système visuel, shell), en parallèle du socle E2.
+3. E2 : TS-020, TS-035, TS-036 et TS-037 selon leurs dépendances ; TS-034 après les contrats E3/E4.
+4. E34 : TS-080 à TS-083, avec branchement progressif aux contrats backend disponibles.
+5. E34 : TS-084 en transversal, avec tests d'accessibilité et mesures de performance avant acceptation.
 
 ## E3 — Gestion des tâches
 
