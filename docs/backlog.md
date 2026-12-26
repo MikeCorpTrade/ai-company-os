@@ -38,7 +38,7 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 |---|---|---|---|
 | E0 | Fondations & DevOps | P0-P1 | TS-001 → TS-011 |
 | E1 | Authentification & sécurité de base | P1.5 (post-MVP) | US-001 → US-004, TS-012 → TS-013 |
-| E2 | Gestion des agents | P1 | US-010 → US-016, TS-020, TS-028, TS-029, TS-034 → TS-037, TASK-031 → TASK-056 |
+| E2 | Gestion des agents | P1 | US-010 → US-016, TS-020, TS-028, TS-029, TS-034 → TS-037, TASK-031 → TASK-038, TASK-044 → TASK-056, TASK-072 → TASK-076 |
 | E3 | Gestion des tâches | P1 | US-020 → US-026, TS-021 → TS-022 |
 | E4 | Moteur d'exécution | P1 | TS-023 → TS-027 |
 | E5 | Fournisseurs LLM | P1 | TS-030 → TS-033, US-030 → US-031 |
@@ -142,6 +142,15 @@ En tant que CEO, je veux créer mon compte via une commande `aicos create-ceo`, 
 ### US-004 — Activer le TOTP · S · M · ⬜
 En tant que CEO, je veux activer la double authentification TOTP, afin de protéger le dashboard avant toute exposition réseau.
 - **CA1** : des codes de secours sont générés et ne sont affichés qu'une seule fois.
+
+### TS-014 — Garde de sécurité du mode local · P1 · ⬜
+
+Empêcher toute exposition réseau accidentelle tant que l'authentification E1 n'est pas livrée. Cette story est un prérequis obligatoire avant tout usage hors de la machine locale ; elle ne remplace pas E1.
+
+- **CA1 — Bind loopback :** l'API refuse de démarrer si l'adresse de bind n'est pas une adresse loopback (`127.0.0.1` ou `::1`).
+- **CA2 — Host/Origin :** validation stricte des en-têtes Host et Origin ; rejet des valeurs non approuvées ; origines locales explicitement configurables.
+- **CA3 — Compose/CI :** inspection de la configuration Compose ; la CI échoue si un port applicatif est publié sur une interface non-loopback.
+- **CA4 — Défense en profondeur :** aucune configuration par défaut ne permet l'accès distant ; les exceptions locales sont explicites, documentées et testées.
 
 ### TS-012 — CSRF et en-têtes de sécurité · M · S · ⬜
 Double-submit CSRF sur toutes les mutations, CSP stricte, HSTS (VPS), `X-Content-Type-Options`, `Referrer-Policy`.
@@ -296,13 +305,13 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 
 **TS-029 — API Agents**
 - TASK-038 : définir AgentCreate, AgentUpdate et AgentRead. CA : validation champs requis/protégés ; aucune donnée secrète dans AgentRead.
-- TASK-039 : implémenter POST /agents avec validation et audit. CA : 201 nominal, 422 invalide, audit acteur/cible/delta.
-- TASK-040 : implémenter GET /agents et GET /agents/{id}. CA : pagination, filtres autorisés, 404 et exclusion des supprimés.
-- TASK-041 : implémenter PATCH /agents/{id} et règles de champs modifiables. CA : patch partiel, champs protégés exclus, 404/409/422, audit.
-- TASK-042 : documenter OpenAPI et tester les contrats de l'API agents. CA : tests Postgres nominal/erreurs/pagination/audit/champs interdits ; OpenAPI à jour.
+- TASK-072 : implémenter POST /agents avec validation et audit. CA : 201 nominal, 422 invalide, audit acteur/cible/delta.
+- TASK-073 : implémenter GET /agents et GET /agents/{id}. CA : pagination, filtres autorisés, 404 et exclusion des supprimés.
+- TASK-074 : implémenter PATCH /agents/{id} et règles de champs modifiables. CA : patch partiel, champs protégés exclus, 404/409/422, audit.
+- TASK-075 : documenter OpenAPI et tester les contrats de l'API agents. CA : tests Postgres nominal/erreurs/pagination/audit/champs interdits ; OpenAPI à jour.
 
 **TS-034 — Cycle de vie**
-- TASK-043 : implémenter activation, désactivation et réactivation. CA : désactivé non assignable ; réactivation sans perte d'historique.
+- TASK-076 : implémenter activation, désactivation et réactivation. CA : désactivé non assignable ; réactivation sans perte d'historique.
 - TASK-044 : implémenter suppression logique avec confirmation et motif. CA : confirmation, deleted_at/deleted_by/reason, idempotence.
 - TASK-045 : gérer tâches et runs actifs lors d'une désactivation/suppression. CA : détection et transmission au contrat E3/E4 ; aucun abandon silencieux.
 
@@ -325,12 +334,12 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 
 **Ordre de réalisation recommandé**
 1. TS-028 / TASK-034 à TASK-037 : socle de données.
-2. TS-029 / TASK-038 à TASK-042 : API et validations.
+2. TS-029 / TASK-038 et TASK-072 à TASK-075 : API et validations.
 3. TS-020 / TASK-031 à TASK-033 : statuts runtime (peut être parallélisé après le modèle).
 4. TS-035 / TASK-046 à TASK-049 : instructions versionnées.
 5. TS-036 / TASK-050 à TASK-053 : permissions (revue sécurité obligatoire).
 6. TS-037 / TASK-054 à TASK-056 : configuration modèle, après accord sur le contrat E5.
-7. TS-034 / TASK-043 à TASK-045 : cycle de vie, après contrats E3/E4.
+7. TS-034 / TASK-076 et TASK-044 à TASK-045 : cycle de vie, après contrats E3/E4.
 
 **Definition of Ready E2**
 - Contrats de dépendances E3/E4/E5/E6 identifiés et versionnés.
@@ -348,7 +357,7 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 
 ## E34 — Expérience utilisateur premium & cockpit opérateur
 
-> **Objectif :** livrer progressivement une expérience desktop-first premium, avec thèmes clair et sombre de premier rang, navigation cohérente et cockpit opérateur. E34 est piloté dans Notion sous l'identifiant canonique **E34**. Notion reste la source de vérité ; ce tableau est son miroir technique. L'initiative ne remplace pas E8 et ne modifie pas les frontières backend/runtime d'E2.
+> **Objectif :** livrer progressivement une expérience desktop-first premium, avec thèmes clair et sombre de premier rang, navigation cohérente et cockpit opérateur. E34 est piloté dans Notion sous l'identifiant canonique **E34**. Notion reste la source de vérité ; ce tableau est son miroir technique. **E8 conserve la propriété fonctionnelle du MVP UI** (contenu métier, parcours minimum, intégration API/SSE et critères de disponibilité) ; E34 apporte le système visuel, le shell UX et la montée en qualité des mêmes surfaces, sans créer de seconde implémentation des écrans E8. E34 ne modifie pas les frontières backend/runtime d'E2.
 
 ### User stories
 
@@ -371,10 +380,18 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 | TS-083 | Activity, analytics et visualisations | TASK-067 à TASK-068 ; TASK-071 pour Settings |
 | TS-084 | Qualité UI, accessibilité et performance | TASK-069 tests/accessibilité CI ; TASK-070 mesures/optimisations |
 
+### Frontière de responsabilité E8 / E34
+
+- **E8 est propriétaire des fonctionnalités UI MVP** : US-060 Overview, US-061 Agents, US-062/063 Tasks et US-064 Audit Logs, ainsi que des contrats API/SSE minimums TS-060/TS-061.
+- **E34 est propriétaire de la qualité d'expérience transverse** : tokens, thèmes, composants, navigation/shell, responsive desktop/tablette/mobile, accessibilité, performance et cohérence visuelle. TS-079 fait évoluer le shell minimal E8/TS-062 ; il ne crée pas un second shell.
+- **Correspondance sans duplication :** US-074 affine l'Overview E8/US-060 ; US-075 affine les pages Agents E8/US-061 ; US-076 affine les vues Tasks E8/US-062/US-063. Ces stories E34 ajoutent des critères UX et ne recréent ni les règles métier, ni les endpoints, ni les parcours fonctionnels déjà livrés par E8.
+- **US-077** étend le journal d'audit minimum E8/US-064 vers un Activity feed et ajoute Analytics/Settings ; ces extensions ne sont pas des doublons du périmètre MVP E8.
+- **Règle d'implémentation :** réutiliser les pages, composants, routes et contrats existants ; toute évolution de contrat API est portée par l'Epic backend concerné et validée avant consommation par l'UI.
+
 ### Stratégie de parallélisation E2 / E34
 
 - **Voie E2 backend :** commencer par TS-028 (modèle et migrations), puis TS-029 (API). TS-020 peut avancer en analyse de contrats sans redéfinir le modèle Agent ; TS-034 à TS-037 suivent leurs dépendances métier et de sécurité.
-- **Voie E34 fondations :** TASK-057 et TS-078 auditent l'UI existante et définissent les tokens/primitives sans modifier les contrats backend. TS-079 peut suivre dès que les conventions de composants et de thème sont stabilisées.
+- **Voie E34 fondations :** TASK-057 et TS-078 auditent l'UI existante et définissent les tokens/primitives sans modifier les contrats backend. TS-079 fait évoluer le shell E8 existant ; il ne doit pas introduire une navigation ou un layout concurrent.
 - **Voie E34 écrans :** préparer les contrats de lecture, états de chargement/erreur/vide et mocks typés ; brancher les écrans sur les endpoints réels après validation de TS-029. Aucun état métier/runtime ne doit être simulé en production.
 - **Travail parallèle autorisé :** E2 et les fondations E34 peuvent progresser simultanément. Les écrans Agents dépendent des contrats API E2 ; les écrans Tasks/Workflows dépendent des contrats E3/E4 et doivent rester sur des adaptateurs/mocks de développement clairement isolés jusque-là.
 - **Intégration :** isoler les worktrees/branches par agent et attribuer un propriétaire par fichier partagé. Pas de modification concurrente des composants shell, tokens ou contrats API.
