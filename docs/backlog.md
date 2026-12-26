@@ -147,9 +147,9 @@ En tant que CEO, je veux activer la double authentification TOTP, afin de proté
 
 Empêcher toute exposition réseau accidentelle tant que l'authentification E1 n'est pas livrée. Cette story est un prérequis obligatoire avant tout usage hors de la machine locale ; elle ne remplace pas E1.
 
-- **CA1 — Bind loopback :** l'API refuse de démarrer si l'adresse de bind n'est pas une adresse loopback (`127.0.0.1` ou `::1`).
+- **CA1 — Bind compatible conteneur :** dans Docker, l'API peut écouter sur `0.0.0.0` (ou une adresse adaptée au réseau du conteneur) pour être joignable par les autres services. Hors conteneur, le bind doit rester loopback.
 - **CA2 — Host/Origin :** validation stricte des en-têtes Host et Origin ; rejet des valeurs non approuvées ; origines locales explicitement configurables.
-- **CA3 — Compose/CI :** inspection de la configuration Compose ; la CI échoue si un port applicatif est publié sur une interface non-loopback.
+- **CA3 — Publication Compose/CI limitée au loopback :** la CI inspecte la configuration Compose et échoue si un port applicatif est publié sur une interface hôte non-loopback. Les ports publiés doivent être explicitement liés à `127.0.0.1` (ou `::1` en IPv6). L'adresse d'écoute interne du conteneur (par exemple `0.0.0.0`) est distincte de l'adresse de publication sur l'hôte.
 - **CA4 — Défense en profondeur :** aucune configuration par défaut ne permet l'accès distant ; les exceptions locales sont explicites, documentées et testées.
 
 ### TS-012 — CSRF et en-têtes de sécurité · M · S · ⬜
