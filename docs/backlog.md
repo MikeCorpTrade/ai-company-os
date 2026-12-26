@@ -147,10 +147,10 @@ En tant que CEO, je veux activer la double authentification TOTP, afin de proté
 
 Empêcher toute exposition réseau accidentelle tant que l'authentification E1 n'est pas livrée. Cette story est un prérequis obligatoire avant tout usage hors de la machine locale ; elle ne remplace pas E1.
 
-- **CA1 — Bind compatible conteneur :** dans Docker, l'API peut écouter sur `0.0.0.0` (ou une adresse adaptée au réseau du conteneur) pour être joignable par les autres services. Hors conteneur, le bind doit rester loopback.
+- **CA1 — Mode réseau explicite :** l'application ne détecte jamais implicitement qu'elle tourne dans un conteneur. Le réglage `AICOS_NETWORK_MODE` accepte uniquement `local` ou `container`. L'image Docker officielle définit explicitement `AICOS_NETWORK_MODE=container`. En mode `container`, un bind non-loopback (par exemple `0.0.0.0`) est autorisé pour le réseau interne ; en mode `local`, seul le loopback est accepté. Si le réglage est absent ou invalide, le démarrage échoue (fail closed).
 - **CA2 — Host/Origin :** validation stricte des en-têtes Host et Origin ; rejet des valeurs non approuvées ; origines locales explicitement configurables.
-- **CA3 — Publication Compose/CI limitée au loopback :** la CI inspecte la configuration Compose et échoue si un port applicatif est publié sur une interface hôte non-loopback. Les ports publiés doivent être explicitement liés à `127.0.0.1` (ou `::1` en IPv6). L'adresse d'écoute interne du conteneur (par exemple `0.0.0.0`) est distincte de l'adresse de publication sur l'hôte.
-- **CA4 — Défense en profondeur :** aucune configuration par défaut ne permet l'accès distant ; les exceptions locales sont explicites, documentées et testées.
+- **CA3 — Compose résolu/CI :** la CI exécute `docker compose config` sur la configuration effective de chaque combinaison de fichiers, profils et surcharges utilisée. Elle échoue si un port applicatif publié ne précise pas une adresse hôte loopback (`127.0.0.1` ou `::1`), si l'adresse est non-loopback, ou si un service applicatif utilise `network_mode: host`. Les ports publiés sans IP explicite sont refusés.
+- **CA4 — Défense en profondeur :** aucune configuration par défaut ne permet l'accès distant ; les exceptions sont explicites, documentées et testées.
 
 ### TS-012 — CSRF et en-têtes de sécurité · M · S · ⬜
 Double-submit CSRF sur toutes les mutations, CSP stricte, HSTS (VPS), `X-Content-Type-Options`, `Referrer-Policy`.
