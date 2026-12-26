@@ -17,7 +17,7 @@
 | 1.8 Observabilité | E9 | Logs JSON, historique d'exécution, page santé | |
 | 1.9 Expérience premium (incrémentale) | E34 | Design system, thèmes, shell UX et amélioration des surfaces E8 existantes ; pas de duplication des fonctionnalités MVP | Qualité UX/accessibilité/performance validées ; fonctionnalités et contrats métier restent ceux d'E8/E2/E3/E4 |
 
-Le MVP (E0, E2 à E9) est utilisable uniquement en environnement local sans authentification. E34 améliore progressivement l'expérience des surfaces E8 sans créer de seconde implémentation fonctionnelle. Le mode local reste protégé par TS-014 (écoute interne Docker compatible avec le réseau du conteneur ; ports publiés par Compose limités au loopback hôte ; validation Host/Origin et contrôle CI). E1 (authentification et sécurité) doit être terminé, en complément de TS-014, avant toute exposition réseau ou ouverture multi-utilisateur.
+Le MVP (E0, E2 à E9) est utilisable uniquement en environnement local sans authentification. E34 améliore progressivement l'expérience des surfaces E8 sans créer de seconde implémentation fonctionnelle. Le mode local reste protégé par TS-014 (mode réseau explicite `AICOS_NETWORK_MODE` avec échec fermé par défaut ; écoute non-loopback autorisée uniquement dans le mode conteneur défini par l'image Docker ; ports publiés par la configuration Compose résolue limités au loopback hôte, sans `network_mode: host` ; validation Host/Origin et contrôle CI). E1 (authentification et sécurité) doit être terminé, en complément de TS-014, avant toute exposition réseau ou ouverture multi-utilisateur.
 
 Les pages Organization, Projects, BU, Memory, Finance et Analytics n'apparaissent pas au MVP : on évite les coquilles vides.
 
