@@ -814,7 +814,7 @@ class ReleaseAndParentTest(unittest.TestCase):
     def test_story_without_tasks_still_requires_product_acceptance(self) -> None:
         fake = FakeNotion(fixture_rows())
         out = release(fake, [merged_pr(13, "US-034", qa_ok=True), merged_pr(14, "TS-074", qa_ok=True)], env=WQ_ENV)
-        self.assertEqual((status_of(fake, US034), status_of(fake, TS074)), ("Ready", "Ready"))
+        self.assertEqual((status_of(fake, US034), status_of(fake, TS074)), ("Backlog", "In Review"))
         self.assertIn("Notion sync complete: 2 matched, 0 unmatched", out)
 
     def test_bug_task_released_closes_the_bug(self) -> None:
