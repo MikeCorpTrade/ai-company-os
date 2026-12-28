@@ -44,7 +44,7 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 | 8 | Revue | Agents IA (indicatifs), CEO | Manuel |
 | 9 | QA | Verdict `qa:ok` / `qa:ko` sur la PR mergée dans `develop` (agent QA quand l'application existera ; CEO à la main d'ici là) | Manuel pour l'instant |
 | 10 | Release | PR `develop → main` mergée en **commit de merge** par le CEO (ADR-0019 ; CD en P6) | Manuel |
-| 11 | Done | La sync passe à Done les tâches des PR livrées avec `qa:ok`, puis les stories dont toutes les tâches sont terminées (ADR-0016) | Automatisé |
+| 11 | Done | La sync passe à Done les tâches livrées avec `qa:ok` ; les US/TS restent à valider manuellement dans Notion, même si toutes leurs tâches sont terminées. Les bugs conservent leur clôture automatique QA + release. | Automatisé pour tâches/bugs ; acceptation US/TS manuelle |
 
 Pas de synchronisation avec les GitHub Issues (inutile pour un MVP mono-développeur).
 
