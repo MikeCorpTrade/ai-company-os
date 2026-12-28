@@ -556,6 +556,9 @@ structlog JSON, identifiant de corrélation par requête et par run, aucun secre
 ### TS-072 — Journal d'audit chaîné · M · M · ⬜
 `audit_log` append-only (aucun UPDATE ni DELETE accordé au rôle applicatif), chaîné par hash, avec une commande de vérification de la chaîne.
 
+### TS-085 — Séparer livraison technique et acceptation métier dans la sync Notion · M · S · ⬜
+Les tâches passent à Done après QA + release ; les US/TS restent à valider explicitement par le PO/CEO dans Notion, même si toutes leurs tâches sont terminées. Les bugs conservent leur clôture QA + release.
+
 ### US-070 — Historique d'exécution · M · S · ⬜
 En tant que CEO, je veux voir les runs d'un agent ou d'une tâche (durée, appels LLM, tokens, outils, erreurs), afin de diagnostiquer.
 
