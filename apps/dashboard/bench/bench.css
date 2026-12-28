@@ -1,0 +1,23 @@
+@import "../src/app/globals.css";
+
+/* Mise en page du banc d'essai seulement : les primitives n'utilisent que globals.css. */
+main {
+  display: grid;
+  gap: 2.5rem;
+  max-width: 60rem;
+  margin: auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+main > section {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}

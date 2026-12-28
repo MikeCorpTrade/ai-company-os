@@ -5,8 +5,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import type { ApiHealth } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 type OverviewProps = {
   health: ApiHealth;
@@ -31,19 +31,16 @@ export function Overview({ health, actions }: OverviewProps) {
 
       <Card aria-labelledby="api-status-title">
         <CardHeader>
-          <CardTitle id="api-status-title">État de l&apos;API</CardTitle>
+          <CardTitle id="api-status-title" level={2}>
+            État de l&apos;API
+          </CardTitle>
           <CardDescription>Liveness du backend</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          <p role="status" className="flex items-center gap-2 font-medium">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-2.5 rounded-full",
-                isUp ? "bg-success" : "bg-destructive",
-              )}
-            />
-            {isUp ? "API joignable" : "API injoignable"}
+          <p role="status">
+            <StatusBadge tone={isUp ? "success" : "destructive"}>
+              {isUp ? "API joignable" : "API injoignable"}
+            </StatusBadge>
           </p>
           {health.status === "down" && (
             <p className="text-sm text-muted-foreground">

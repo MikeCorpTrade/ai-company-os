@@ -2,10 +2,13 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/** Carte. Nommée (`aria-labelledby` ou `aria-label`), elle devient un repère `region`. */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
+  const isNamed = Boolean(props["aria-labelledby"] ?? props["aria-label"]);
   return (
     <div
       data-slot="card"
+      role={isNamed ? "region" : undefined}
       className={cn(
         "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
         className,
@@ -28,9 +31,15 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+type CardTitleProps = React.ComponentProps<"h2"> & {
+  /** Niveau de titre, à choisir selon la place de la carte dans la page. */
+  level: 2 | 3 | 4;
+};
+
+function CardTitle({ level, className, ...props }: CardTitleProps) {
+  const Heading = `h${level}` as const;
   return (
-    <div
+    <Heading
       data-slot="card-title"
       className={cn("leading-none font-semibold", className)}
       {...props}
