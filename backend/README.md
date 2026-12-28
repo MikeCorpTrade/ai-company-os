@@ -21,6 +21,36 @@ Aucune variable secrète n'a de valeur par défaut : si elle manque, le démarra
 Le driver est [asyncpg](https://github.com/MagicStack/asyncpg) (Apache-2.0), choisi dans
 `aicos.db` : psycopg et psycopg2 sont sous LGPL, refusée par défaut ([licences](../docs/licenses.md)).
 
+## API agents (TS-029)
+
+Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
+
+| Opération | Effet |
+|---|---|
+| `POST /agents` | Crée un agent `offline`, version 1 (201, en-tête `Location`) |
+| `GET /agents` | Liste triée par identifiant. Filtres : `status`, `department`, `level`, `supervisor_id`, `search`, `include_deleted`. Pagination : `limit` (1 à 100) et `cursor`, à reprendre de `next_cursor` (`null` sur la dernière page) |
+| `GET /agents/{id}` | Détail ; 404 si l'agent est supprimé, sauf `include_deleted=true` |
+| `PATCH /agents/{id}` | Modifie les champs présents ; `null` efface un champ facultatif |
+
+- **Version** : `PATCH` exige `expected_version`, la version lue. Si elle est périmée : 409 avec
+  `current_version`. Des valeurs identiques ne changent ni la version ni l'audit ; un corps sans
+  aucun champ à modifier est refusé (422).
+- **Erreurs** : toujours `{"code", "message", "fields": [{"field", "message"}], "current_version"}`.
+  Le `code` est stable ; aucune valeur reçue n'est renvoyée.
+- **Écritures** : `application/json` seulement (415 sinon), 1 Mio au maximum (413). Aucun CORS.
+- **Pas de login avant E1** : l'API reste locale. L'acteur audité est fixé côté serveur
+  (`ceo-local`). Le contrôle de `Host` et `Origin` (DNS rebinding) relève de TS-014.
+
+### Audit
+
+Chaque création ou modification validée écrit une ligne JSON sur la sortie standard de l'API
+(`docker compose logs api`) : `type` (`audit`), `id`, `occurred_at`, `actor`, `action`
+(`agent.created`, `agent.updated`), `target`, `version` et `delta` (avant et après, champs modifiés
+seulement). Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
+
+Limite jusqu'à TS-072 (`audit_log` en base) : l'événement est écrit juste après le commit ; un arrêt
+du processus entre les deux le perd, et la conservation est celle des logs du conteneur.
+
 ## Migrations (Alembic)
 
 `alembic.ini` ne contient aucune URL : `migrations/env.py` lit `AICOS_DATABASE_URL`. Chaque

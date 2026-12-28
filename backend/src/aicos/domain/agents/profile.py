@@ -28,14 +28,18 @@ def _reject_nul(value: str) -> str:
     return value
 
 
-# Espaces de bord retirés avant le contrôle de longueur : « non vide » exclut les blancs seuls.
-_Text = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1), AfterValidator(_reject_nul)
-]
-_ShortText = Annotated[_Text, Field(max_length=120)]
-_Items = Annotated[
-    list[Annotated[_Text, Field(max_length=MAX_ITEM_LENGTH)]], Field(max_length=MAX_LIST_ITEMS)
-]
+def _text(max_length: int) -> tuple[StringConstraints, AfterValidator]:
+    """Espaces de bord retirés avant le contrôle de longueur : « non vide » exclut les blancs."""
+    constraints = StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+    return constraints, AfterValidator(_reject_nul)
+
+
+# Types des champs du profil, partagés avec les schémas de l'API : une règle, un seul endroit.
+ShortText = Annotated[str, *_text(120)]
+DepartmentCode = Annotated[str, Field(max_length=64, pattern=DEPARTMENT_PATTERN)]
+Description = Annotated[str, *_text(2000)]
+Items = Annotated[list[Annotated[str, *_text(MAX_ITEM_LENGTH)]], Field(max_length=MAX_LIST_ITEMS)]
+AvatarReference = Annotated[str, Field(max_length=255, pattern=AVATAR_PATTERN)]
 
 
 class AgentProfile(BaseModel):
@@ -43,14 +47,14 @@ class AgentProfile(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    name: _ShortText
-    job_title: _ShortText
-    department: Annotated[str, Field(max_length=64, pattern=DEPARTMENT_PATTERN)] | None = None
+    name: ShortText
+    job_title: ShortText
+    department: DepartmentCode | None = None
     level: AgentLevel
-    description: Annotated[_Text, Field(max_length=2000)]
-    responsibilities: _Items = Field(default_factory=list)
-    objectives: _Items = Field(default_factory=list)
-    avatar: Annotated[str, Field(max_length=255, pattern=AVATAR_PATTERN)] | None = None
+    description: Description
+    responsibilities: Items = Field(default_factory=list)
+    objectives: Items = Field(default_factory=list)
+    avatar: AvatarReference | None = None
     supervisor_id: UUID | None = None
 
 
