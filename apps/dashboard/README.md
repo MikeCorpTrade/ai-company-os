@@ -47,13 +47,57 @@ Voir [.env.example](.env.example). Les variables `NEXT_PUBLIC_*` sont figées au
   pose la classe sur `<html>` : pas de script en ligne, pas de flash. Sans choix, le CSS suit
   `prefers-color-scheme`. La variante Tailwind `dark:` suit la même règle.
 
+## Primitives (`src/components/ui`)
+
+Un fichier par primitive. Celles marquées ◆ reposent sur [Base UI](https://base-ui.com) ; les autres
+n'ont aucune bibliothèque.
+
+| Primitive                | Écran prévu                                                       |
+| ------------------------ | ----------------------------------------------------------------- |
+| `Button`                 | Tous ; `loading` pendant un enregistrement                        |
+| `Field`                  | Création et édition d'un agent ou d'une tâche                     |
+| `Input`, `Textarea`      | Nom, recherche ; instructions, description                        |
+| `Select` ◆               | Niveau, superviseur, filtres des listes                           |
+| `Checkbox` ◆             | Filtre « agents supprimés », permissions                          |
+| `Switch` ◆               | Activer ou désactiver un agent                                    |
+| `StatusBadge`            | Statut d'un agent ou d'une tâche, état de l'API                   |
+| `Table`                  | Listes d'agents, de tâches et journal d'audit                     |
+| `Tabs` ◆                 | Profil d'un agent, détail d'une tâche                             |
+| `Menu` ◆, `Tooltip` ◆    | Actions d'une ligne (bouton « … »)                                |
+| `Dialog` ◆               | Création rapide d'une tâche                                       |
+| `ConfirmDialog` ◆        | Suppression d'un agent, avec motif ; annulation d'une tâche       |
+| `Alert`                  | Échec d'un enregistrement, avertissement                          |
+| `EmptyState`, `Skeleton` | Liste vide, chargement                                            |
+| `Card`                   | Overview et formulaires ; `CardTitle` demande son niveau de titre |
+
+À savoir :
+
+- **Lien qui ressemble à un bouton** : `<Link className={buttonClassName()}>` (`button-style.ts`).
+- **Bouton qui ouvre** : `<DialogTrigger render={<Button />}>Ouvrir</DialogTrigger>`.
+- **Textes d'agents** : ils ne sont pas fiables. Les passer comme texte, jamais en HTML brut.
+- **CSP** : `Select` désactive la balise `<style>` de Base UI. Reste une limite : `Select`, `Checkbox`
+  et `Switch` servent un champ caché avec un attribut `style`. La future CSP à nonce (TS-012) devra
+  prévoir `style-src-attr 'unsafe-inline'` ; sinon le navigateur journalise un refus, sans effet
+  visible.
+- **Poids** : le JavaScript d'une primitive ne pèse que sur les pages qui l'utilisent. Ses classes
+  rejoignent la feuille de style unique, partagée par toutes les pages.
+
+Tests dans un vrai navigateur (focus, clavier, 320 px, thèmes, CSP stricte) : le banc d'essai
+[bench/](bench/) n'est servi que pendant les tests et n'est jamais livré. Ces tests ne tournent pas
+encore en CI :
+
+```bash
+pnpm -C apps/e2e exec playwright install chromium   # une seule fois
+pnpm -C apps/e2e e2e:primitives
+```
+
 ## Règles
 
 - **Un seul point de sortie réseau** : [src/lib/api.ts](src/lib/api.ts). ESLint refuse `fetch`
   partout ailleurs (CA2 de TS-003 : aucun appel réseau autre que l'API backend).
 - **Aucune ressource externe** : polices système, pas de Google Fonts ni de CDN.
 - **Aucune télémétrie**.
-- Composants shadcn/ui dans `src/components/ui` (style `new-york`, base `neutral`, voir
-  [components.json](components.json)). Ils sont ajoutés à la main ou via `pnpm dlx shadcn add`,
-  puis relus : le code est versionné dans le repo.
+- Primitives dans `src/components/ui`, écrites à la main. [components.json](components.json) vise le
+  style shadcn/ui `base-vega`, conçu pour Base UI. Le code de `pnpm dlx shadcn add` doit être adapté
+  avant d'être versionné : il importe `cn` et `lucide-react`, deux paquets absents du projet.
 - Le client TypeScript de l'API sera généré depuis l'OpenAPI (ADR-0001) dans une story ultérieure.

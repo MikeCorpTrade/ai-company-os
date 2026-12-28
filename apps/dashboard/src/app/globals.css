@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Le banc d'essai des primitives n'est jamais livré : ses classes non plus. */
+@source not "../../bench";
+
 /* Thème shadcn/ui (base « neutral »). Polices système uniquement : aucune ressource externe (CA2). */
 
 /*

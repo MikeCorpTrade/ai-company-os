@@ -10,3 +10,4 @@ apps/dashboard/coverage
 apps/dashboard/**/*.test.ts
 apps/dashboard/**/*.test.tsx
 apps/dashboard/Dockerfile*
+apps/dashboard/bench
