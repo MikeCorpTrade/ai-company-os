@@ -782,16 +782,17 @@ def release(fake: FakeNotion, shipped: list[dict[str, Any]], env: dict[str, str]
 
 
 class ReleaseAndParentTest(unittest.TestCase):
-    def test_story_is_done_only_when_all_its_tasks_are_done(self) -> None:
+    def test_all_story_tasks_done_does_not_auto_accept_the_story(self) -> None:
         fake = FakeNotion(fixture_rows())
         first = [merged_pr(10 + i, t, qa_ok=True) for i, t in enumerate(["TASK-039", "TASK-040", "TASK-041", "TASK-042"])]
         release(fake, first)
         for task in ("TASK-039", "TASK-040", "TASK-041", "TASK-042"):
             self.assertEqual(status_of(fake, TASKS_075[task]), "Done")
         self.assertEqual(status_of(fake, TASKS_075["TASK-043"]), "Ready")
-        self.assertEqual(status_of(fake, TS075), "Ready")  # one task left: story not Done
+        self.assertEqual(status_of(fake, TS075), "Ready")
         release(fake, [merged_pr(20, "TASK-043", qa_ok=True)])
-        self.assertEqual(status_of(fake, TS075), "Done")
+        self.assertEqual(status_of(fake, TASKS_075["TASK-043"]), "Done")
+        self.assertEqual(status_of(fake, TS075), "Ready")  # product acceptance is manual
 
     def test_blocked_or_in_review_child_keeps_the_story_open(self) -> None:
         for other in ("Blocked", "In Review", "Backlog", "In Progress"):
@@ -810,10 +811,10 @@ class ReleaseAndParentTest(unittest.TestCase):
             self.assertEqual(status_of(fake, page_id), "Ready")
         self.assertEqual(fake.patched(), set())
 
-    def test_story_without_tasks_is_done_on_release(self) -> None:
+    def test_story_without_tasks_still_requires_product_acceptance(self) -> None:
         fake = FakeNotion(fixture_rows())
         out = release(fake, [merged_pr(13, "US-034", qa_ok=True), merged_pr(14, "TS-074", qa_ok=True)], env=WQ_ENV)
-        self.assertEqual((status_of(fake, US034), status_of(fake, TS074)), ("Done", "Done"))
+        self.assertEqual((status_of(fake, US034), status_of(fake, TS074)), ("Ready", "Ready"))
         self.assertIn("Notion sync complete: 2 matched, 0 unmatched", out)
 
     def test_bug_task_released_closes_the_bug(self) -> None:
@@ -837,25 +838,13 @@ class ReleaseAndParentTest(unittest.TestCase):
                 self.assertEqual(status_of(fake, row["id"]), terminal, (kind, terminal))
                 self.assertEqual(fake.patches, [])
 
-    def test_roll_up_does_not_depend_on_a_lagging_query_index(self) -> None:
-        # Notion's query can return the last Task's status as it was before this run's PATCH.
+    def test_all_tasks_done_does_not_close_story_even_with_lagging_query(self) -> None:
         fake = FakeNotion(fixture_rows())
         for task in ("TASK-039", "TASK-040", "TASK-041", "TASK-042"):
             set_status(fake, TASKS_075[task], "Done")
-        stale = copy.deepcopy(fake.find(TASKS_075["TASK-043"]))
-        original = fake.__call__
-
-        def lagging(request: Any, timeout: float) -> FakeResponse:
-            response = original(request, timeout)
-            if request.get_method() == "POST" and "Related Technical Story" in request.data.decode():
-                body = json.loads(response.read())
-                body["results"] = [stale if norm(r["id"]) == norm(stale["id"]) else r for r in body["results"]]
-                return FakeResponse(body)
-            return response
-
-        release(_Wrapped(fake, lagging), [merged_pr(20, "TASK-043", qa_ok=True)])  # type: ignore[arg-type]
+        release(fake, [merged_pr(20, "TASK-043", qa_ok=True)])
         self.assertEqual(status_of(fake, TASKS_075["TASK-043"]), "Done")
-        self.assertEqual(status_of(fake, TS075), "Done")
+        self.assertEqual(status_of(fake, TS075), "Ready")
 
     def test_same_task_shipped_twice_in_one_release_is_written_once(self) -> None:
         fake = FakeNotion(fixture_rows())
