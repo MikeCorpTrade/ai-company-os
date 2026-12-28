@@ -2,7 +2,7 @@
 
 - **Date** : 2026-12-28. **Code audité** : `apps/dashboard` au commit `e0082ff` (`develop`).
 - **Périmètre** : lecture et mesures seulement. Aucun fichier de `apps/dashboard/` n'est modifié.
-- **Suite** : TASK-058 (tokens et thèmes), puis TASK-059 (primitives accessibles). Le choix de la bibliothèque de primitives revient au CEO.
+- **Suite** : TASK-058 (tokens et thèmes), puis TASK-059 (primitives accessibles). Primitives : le CEO a retenu Base UI le 2026-12-28.
 
 Chaque constat porte un niveau de preuve :
 
@@ -21,7 +21,7 @@ L'interface est un squelette sain : une page, une carte, aucun composant client,
 | 1 | Majeur | Le thème sombre est défini mais jamais activé | Mesuré | TASK-058 |
 | 2 | Majeur | Bordures de champ et anneau de focus sous 3:1 | Mesuré | TASK-058 |
 | 3 | Majeur | Aucune primitive interactive : `card.tsx` est la seule | Lu | TASK-059 |
-| 4 | Majeur | `script-src` autorise `'unsafe-inline'` | Mesuré | À arbitrer (TS-012 ou E34) |
+| 4 | Majeur | `script-src` autorise `'unsafe-inline'` | Mesuré | TS-012 (E1), reporté |
 | 5 | Majeur | Aucun écran de chargement, d'erreur ou 404 propre au projet | Mesuré | E8 / TS-062 |
 | 6 | Moyen | Aucun test d'accessibilité, de thème ou de largeur d'écran | Lu | TASK-058, 059, 069 |
 | 7 | Moyen | Pas de token de succès, d'alerte ou d'information ; couleurs en dur | Lu | TASK-058 |
@@ -183,7 +183,9 @@ Mesuré après `next build` (Next.js 16.5.3, Turbopack), sur les fichiers réfé
 
 jsdom ne calcule ni mise en page ni couleurs réelles : les thèmes et le focus se vérifient dans Playwright.
 
-## 11. Recommandation de primitives (choix du CEO)
+## 11. Primitives : recommandation et choix du CEO
+
+**Décision du CEO (2026-12-28) : Base UI.** La comparaison qui l'a motivée est conservée ci-dessous.
 
 Versions, licences et React pris en charge : registre npm, lu le 2026-12-28. Poids et CSP : mesurés pour cet audit.
 
@@ -249,7 +251,7 @@ Risques :
 
 ## 13. Plan pour TASK-059 : primitives accessibles
 
-**Préalable** : choix du CEO (section 11) et accord pour modifier `pnpm-lock.yaml`.
+**Préalable** : Base UI est retenue (section 11) ; il reste à obtenir l'accord du CEO pour démarrer, ajouter les dépendances et modifier `pnpm-lock.yaml`.
 
 | Fichier | Changement |
 |---|---|
@@ -287,14 +289,14 @@ Référence : « Frontière de responsabilité E8 / E34 » dans `docs/backlog.md
 
 La CSP à nonce n'appartient ni à E8 ni à E34 : « CSP stricte » figure dans TS-012 (E1, P1.5).
 
-## 15. Points à trancher
+## 15. Décisions et points à trancher
 
-**CEO**
+**Décisions du CEO (2026-12-28)**
 
-1. Bibliothèque de primitives : Base UI est recommandée.
-2. CSP à nonce : attendre TS-012, ou l'avancer avant les premiers écrans qui affichent du texte produit par des agents. Je recommande de l'avancer, car ce texte n'est pas fiable.
+1. Bibliothèque de primitives : Base UI.
+2. CSP à nonce : pas avancée, elle reste dans TS-012 (E1). Risque connu : d'ici là, `'unsafe-inline'` reste actif, alors que de futurs écrans afficheront du texte produit par des agents, qui n'est pas fiable. Ce texte doit donc toujours passer par l'échappement de React, sans HTML brut.
 
-**PO**
+**À trancher par le PO**
 
 1. « Thème » figure à la fois dans TS-062 (E8) et dans US-072 / TS-078 (E34). Proposition : le retirer de TS-062.
 2. US-072 à US-077 et TS-078 à TS-084 n'ont pas de critères d'acceptation dans le miroir, alors que la DoR les demande.

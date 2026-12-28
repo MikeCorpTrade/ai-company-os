@@ -75,7 +75,7 @@ En attente de l'accord du CEO : TS-020, TS-029, TS-078 et TS-080 à TS-083.
 ## Prochaine tâche à réaliser
 
 1. **Chantier A** : terminer TS-028 (PR #41), puis revue.
-2. **CEO** : relire l'audit de TASK-057, puis choisir la bibliothèque de primitives et la date de la CSP à nonce (section 15 de l'audit).
+2. **CEO** : relire l'audit de TASK-057, puis autoriser ou non TS-078 (TASK-058, puis TASK-059 avec Base UI).
 3. **PO** : trancher le CA1 de TS-011 (≥ 5 Go proposé), traiter les écarts listés dans l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010). `qa:ok` est posé sur les PR #17 à #27, #29 et #31, pas sur #33, #36 et #38.
 5. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public. L'environnement `release` et le ruleset de tags `v*` sont en place, et `compose-check`, `e2e` et `release-check` sont requis (vérifié le 2026-12-28).
@@ -106,5 +106,6 @@ En attente de l'accord du CEO : TS-020, TS-029, TS-078 et TS-080 à TS-083.
 | 2026-12-24 | Décision produit : authentification (E1) reportée en P1.5, après le MVP fonctionnel et avant toute exposition réseau ; MVP local uniquement | PR #31 (CEO/PO) |
 | 2026-12-26 | TS-014 : mode réseau explicite `AICOS_NETWORK_MODE` (`local` ou `container`), échec au démarrage si absent ou invalide | PR #36, #38 |
 | 2026-12-28 | Feu vert pour E2 et E34 en parallèle, un worktree par chantier ; première vague : TS-028 et TASK-057 | Session CEO |
+| 2026-12-28 | Primitives d'interface : Base UI (MIT) ; aucune tâche d'E1 pour le moment, la CSP à nonce reste donc dans TS-012 | Session CEO, [audit](docs/architecture/ui-audit.md) |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
