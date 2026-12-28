@@ -59,7 +59,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 Vague 1, feu vert du CEO le 2026-12-28 pour E2 et E34 en parallèle :
 
-- **Chantier A — TS-028, modèle Agent** (E2, TASK-034 à 037) : modèle soumis à la validation du CEO. Aucun code sur `develop` au 2026-12-28 ; le développement aura sa propre PR.
+- **Chantier A — TS-028, modèle Agent** (E2, TASK-034 à 037) : modèle validé par le CEO le 2026-12-28, développement en cours dans la PR #41.
 - **Chantier B — TASK-057, audit de l'interface** (E34, PR #40) : audit rédigé dans [docs/architecture/ui-audit.md](docs/architecture/ui-audit.md), à relire.
 
 En attente de l'accord du CEO : TS-020, TS-029, TS-078 et TS-080 à TS-083.
@@ -74,7 +74,7 @@ En attente de l'accord du CEO : TS-020, TS-029, TS-078 et TS-080 à TS-083.
 
 ## Prochaine tâche à réaliser
 
-1. **Chantier A** : développer TS-028 une fois le modèle Agent validé par le CEO.
+1. **Chantier A** : terminer TS-028 (PR #41), puis revue.
 2. **CEO** : relire l'audit de TASK-057, puis choisir la bibliothèque de primitives et la date de la CSP à nonce (section 15 de l'audit).
 3. **PO** : trancher le CA1 de TS-011 (≥ 5 Go proposé), traiter les écarts listés dans l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010). `qa:ok` est posé sur les PR #17 à #27, #29 et #31, pas sur #33, #36 et #38.
