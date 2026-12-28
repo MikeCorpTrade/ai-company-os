@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-25. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-28. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -21,7 +21,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - actions sur allowlist épinglées par SHA (toutes les actions publiées par GitHub sont autorisées) ;
   - hook local `pre-push`.
 - **TS-001** (CI de gouvernance et revue IA), **TS-073** (sync Notion sécurisée, ADR-0014 à 0017), **TS-075** (sync par `Canonical ID`, releases en commit de merge, ADR-0018 et 0019) : livrées.
-- **Phase 1 démarrée le 2026-12-22 — EPIC E0 terminée côté code le 2026-12-24**. Stories mergées dans `develop` (squash) :
+- **Phase 1 démarrée le 2026-12-22 — EPIC E0 livrée sur `main` le 2026-12-25** (release PR #28). Stories :
   - **TS-002 — Squelette backend** (PR #17) :
     - `backend/` géré par uv, Python 3.13, package `aicos` ;
     - FastAPI `GET /healthz`, worker minimal ;
@@ -50,12 +50,19 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 - **TS-009 — Release multi-arch** (PR #27, mergée le 2026-12-24) : `release.yml` sur tag `v*` (tag sur la pointe de `main`, release immuable, `latest` monotone, jobs d'écriture dans l'environnement `release`), images `ghcr.io/mikecorptrade/aicos-backend|dashboard` amd64 (natif) + arm64 (runner `ubuntu-24.04-arm`), SBOM SPDX, provenance ; dry-run **`release-check`** sur les PR. Chemin de publication jamais exécuté (premier tag).
 - **TS-077 — convention story + tâches** (PR #23, mergée le 2026-12-24, sans suivi Notion sur décision CEO) : une PR de story liste ses `TASK-NNN` dans `Notion:`, qui avancent avec elle. Vérifié en production sur la PR #24 (TS-004, TASK-007 et TASK-008 passés à In Progress, « 3 matched, 0 unmatched »).
 - **Outils installés côté utilisateur** : uv 0.14.0 et pnpm 12.30.1 (corepack), dans `~/.local/bin` ; `make` installé par le CEO le 2026-12-24. Rulesets mis à jour par le CEO le 2026-12-24 (checks CI requis).
+- **Cadrage livré sur `main`** (releases PR #28, #34, #37 et #39, du 2026-12-25 au 2026-12-26) :
+  - PR #31 : authentification (E1) reportée en P1.5, après le MVP ;
+  - PR #33 : backlog E2 enrichi, EPIC E34 (UX premium) ajoutée en parallèle ;
+  - PR #36 et #38 : TS-014 (garde du mode local, `AICOS_NETWORK_MODE`) **spécifiée, pas développée**.
 
 ## Fonctionnalités en cours
 
-- **PR #28 — release `develop → main` de l'EPIC E0** (ouverte le 2026-12-24, 11 PR livrées #17 à #27) : checks requis verts, merge `develop → main` testé sans conflit. À merger par le CEO en **commit de merge**. Done dans Notion seulement pour les PR portant `qa:ok` (voir Prochaine tâche).
-- **PR #31 — report de l'authentification après le MVP** (`docs/TS-007_auth-apres-mvp`, PR du CEO reprise de la #30 après renommage de la branche) : E1 passe en P1.5, CA1 de TS-007 réécrit, `docs/roadmap.md` mis à jour.
-- PR #16 fermée sans merge le 2026-12-25 (contenu dépassé ; TS-001 déjà Done dans Notion).
+Vague 1, feu vert du CEO le 2026-12-28 pour E2 et E34 en parallèle :
+
+- **Chantier A — TS-028, modèle Agent** (E2, TASK-034 à 037) : modèle validé par le CEO le 2026-12-28, développement en cours dans la PR #41.
+- **Chantier B — TASK-057, audit de l'interface** (E34, PR #40) : audit rédigé dans [docs/architecture/ui-audit.md](docs/architecture/ui-audit.md), à relire.
+
+En attente de l'accord du CEO : TS-020, TS-029, TS-078 et TS-080 à TS-083.
 
 ## Bugs connus
 
@@ -67,11 +74,11 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : poser `qa:ok` sur les PR #17 à #27, puis merger la PR #28 en commit de merge (ADR-0019).
-2. **CEO** : passer à Done à la main dans Notion ce que la sync ne peut pas terminer : TASK-004, 005, 006, 009, 010 (non nommées par les PR #17 à #21), puis leurs stories TS-002, 003, 005, 006 ; TS-077 (projet Wealth Quest).
-3. **CEO** : rendre requis `compose-check`, `e2e` et `release-check` sur `develop` et `main` ; créer l'environnement `release` (relecteur : CEO, limité aux tags `v*`) et un ruleset de tags `v*` ; vérifier *Workflow permissions*. Puis, si souhaité, premier tag `v0.1.0` sur la pointe de `main` et passage des paquets GHCR en Public.
-4. **PO** : trancher l'écart de CA1 de TS-011 (≥ 5 Go proposé) ; **recommandation CTO (revue sécurité de la PR #31)** : avant E7 (approbations), une story « garde du mode local » — API refusant un bind non loopback tant qu'E1 n'est pas livré, validation des en-têtes `Host`/`Origin` (DNS rebinding, CSRF), test CI vérifiant que tous les ports Compose sont liés à `127.0.0.1` ; story de suivi du durcissement de la chaîne d'approvisionnement.
-5. **Claude** : après feu vert du CEO, démarrer l'EPIC suivante : **E2 (gestion des agents)**, E1 étant reporté en P1.5 (PR #31).
+1. **Chantier A** : terminer TS-028 (PR #41), puis revue.
+2. **CEO** : relire l'audit de TASK-057, puis autoriser ou non TS-078 (TASK-058, puis TASK-059 avec Base UI).
+3. **PO** : trancher le CA1 de TS-011 (≥ 5 Go proposé), traiter les écarts listés dans l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
+4. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010). `qa:ok` est posé sur les PR #17 à #27, #29 et #31, pas sur #33, #36 et #38.
+5. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public. L'environnement `release` et le ruleset de tags `v*` sont en place, et `compose-check`, `e2e` et `release-check` sont requis (vérifié le 2026-12-28).
 
 ## Dernières décisions techniques
 
@@ -97,5 +104,8 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-24 | Release : arm64 natif sur `ubuntu-24.04-arm` (pas de QEMU), aucune action `docker/*`, tag sur la pointe de `main`, release immuable, `latest` monotone, environnement `release` | PR #27, `CONTRIBUTING.md#release` |
 | 2026-12-24 | Fournisseur LLM factice (`fake`) autorisé seulement avec `AICOS_ENV=test` | PR #26 |
 | 2026-12-24 | Décision produit : authentification (E1) reportée en P1.5, après le MVP fonctionnel et avant toute exposition réseau ; MVP local uniquement | PR #31 (CEO/PO) |
+| 2026-12-26 | TS-014 : mode réseau explicite `AICOS_NETWORK_MODE` (`local` ou `container`), échec au démarrage si absent ou invalide | PR #36, #38 |
+| 2026-12-28 | Feu vert pour E2 et E34 en parallèle, un worktree par chantier ; première vague : TS-028 et TASK-057 | Session CEO |
+| 2026-12-28 | Primitives d'interface : Base UI (MIT) ; aucune tâche d'E1 pour le moment, la CSP à nonce reste donc dans TS-012 | Session CEO, [audit](docs/architecture/ui-audit.md) |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
