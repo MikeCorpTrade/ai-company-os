@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 
 import {
+  parseThemePreference,
   saveThemePreference,
   THEME_PREFERENCES,
   type ThemePreference,
@@ -21,17 +22,22 @@ type ThemeSwitcherProps = {
 
 /** Boutons radio natifs : flèches du clavier, nom et état accessibles sans code en plus. */
 export function ThemeSwitcher({ initialTheme }: ThemeSwitcherProps) {
-  const [selected, setSelected] = useState(initialTheme);
+  const groupRef = useRef<HTMLFieldSetElement>(null);
 
-  function select(theme: ThemePreference) {
-    setSelected(theme);
-    saveThemePreference(theme);
-  }
+  // Un choix fait avant le chargement du JavaScript n'a pas déclenché onChange : on l'applique ici.
+  useEffect(() => {
+    const checked =
+      groupRef.current?.querySelector<HTMLInputElement>("input:checked");
+    const theme = parseThemePreference(checked?.value);
+    if (theme !== initialTheme) {
+      saveThemePreference(theme);
+    }
+  }, [initialTheme]);
 
   return (
-    <fieldset>
+    <fieldset ref={groupRef}>
       <legend className="mb-1 text-sm text-muted-foreground">Thème</legend>
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-2">
         {THEME_PREFERENCES.map((theme) => (
           <label
             key={theme}
@@ -41,8 +47,10 @@ export function ThemeSwitcher({ initialTheme }: ThemeSwitcherProps) {
               type="radio"
               name="theme"
               value={theme}
-              checked={selected === theme}
-              onChange={() => select(theme)}
+              // Pas de restauration par le navigateur : le cookie fait foi.
+              autoComplete="off"
+              defaultChecked={theme === initialTheme}
+              onChange={() => saveThemePreference(theme)}
               className="accent-primary outline-none"
             />
             {LABELS[theme]}
