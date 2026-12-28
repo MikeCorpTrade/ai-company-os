@@ -121,6 +121,7 @@ class AgentRepository:
         cas rien n'est écrit et la version ne bouge pas.
         """
         reject_foreign_fields(changes)
+        # Retirer un superviseur ne peut pas créer de boucle : verrou inutile dans ce cas.
         if changes.get("supervisor_id") is not None:
             await self._lock_hierarchy()
         current = await self.get(agent_id)
