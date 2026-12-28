@@ -31,7 +31,9 @@ export function Overview({ health, actions }: OverviewProps) {
 
       <Card aria-labelledby="api-status-title">
         <CardHeader>
-          <CardTitle id="api-status-title">État de l&apos;API</CardTitle>
+          <CardTitle id="api-status-title" level={2}>
+            État de l&apos;API
+          </CardTitle>
           <CardDescription>Liveness du backend</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
