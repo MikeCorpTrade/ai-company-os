@@ -1,0 +1,174 @@
+"""Migration ``0002`` sur PostgreSQL : aller-retour à vide et peuplée, dérive modèle/migration
+(TS-028, CA4 ; TASK-035 et TASK-037)."""
+
+import asyncio
+import os
+import subprocess
+import sys
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from aicos.db import create_engine, metadata
+from aicos.domain.agents.ids import uuid7
+from tests.postgres import BACKEND, alembic, disposable_database, migrate, server_url
+
+INSERT_AGENT = (
+    "INSERT INTO agents (id, name, job_title, level, description, supervisor_id)"
+    " VALUES (:id, :name, 'COO', 'lead', 'Coordonne.', :supervisor_id)"
+)
+
+
+@pytest.fixture
+def empty_url() -> Iterator[str]:
+    """Base jetable propre au test, sans aucune migration."""
+    with disposable_database() as url:
+        yield url
+
+
+def run(url: str, statement: str, *parameters: dict[str, Any]) -> list[tuple[Any, ...]]:
+    async def execute() -> list[tuple[Any, ...]]:
+        engine = create_engine(url, pooled=False)
+        try:
+            async with engine.begin() as connection:
+                result = await connection.execute(text(statement), list(parameters) or None)
+                return [tuple(row) for row in result] if result.returns_rows else []
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(execute())
+
+
+def tables(url: str) -> set[str]:
+    return {
+        name for (name,) in run(url, "SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+    }
+
+
+def revision(url: str) -> str:
+    [(value,)] = run(url, "SELECT version_num FROM alembic_version")
+    return str(value)
+
+
+@pytest.mark.parametrize("populated", [False, True], ids=["vide", "peuplée"])
+def test_upgrade_downgrade_upgrade(empty_url: str, populated: bool) -> None:
+    migrate(empty_url, "upgrade", "0001")
+    # Date reconnaissable : prouve que la ligne de 0001 survit au lieu d'être recréée.
+    run(empty_url, "UPDATE schema_info SET initialized_at = '2020-01-02T03:04:05Z'")
+    schema_info = run(empty_url, "SELECT * FROM schema_info")
+
+    migrate(empty_url, "upgrade", "0002")
+    assert "agents" in tables(empty_url)
+    if populated:
+        boss = {"id": uuid7(), "name": "Boss", "supervisor_id": None}
+        run(empty_url, INSERT_AGENT, boss)
+        run(empty_url, INSERT_AGENT, {"id": uuid7(), "name": "Ada", "supervisor_id": boss["id"]})
+        agents = run(empty_url, "SELECT * FROM agents ORDER BY id")
+        migrate(empty_url, "upgrade", "head")  # répété : sans effet
+        assert len(agents) == 2
+        assert run(empty_url, "SELECT * FROM agents ORDER BY id") == agents
+
+    migrate(empty_url, "downgrade", "0001")
+    assert revision(empty_url) == "0001"
+    assert tables(empty_url) == {"alembic_version", "schema_info"}
+    assert run(empty_url, "SELECT * FROM schema_info") == schema_info
+    assert run(empty_url, "SELECT extname FROM pg_extension WHERE extname = 'vector'")
+
+    migrate(empty_url, "upgrade", "0002")
+    assert revision(empty_url) == "0002"
+    assert run(empty_url, "SELECT count(*) FROM agents") == [(0,)]
+    assert run(empty_url, "SELECT * FROM schema_info") == schema_info
+
+
+def test_alembic_check_detects_real_drift_only(empty_url: str) -> None:
+    migrate(empty_url, "upgrade", "head")
+    migrate(empty_url, "check")  # schema_info, sans modèle, est la seule table ignorée
+
+    run(empty_url, "CREATE TABLE rogue (id integer)")
+    result = alembic(empty_url, "check")
+
+    assert result.returncode != 0
+    assert "rogue" in result.stderr + result.stdout
+
+
+async def _describe(connection: AsyncConnection) -> dict[str, list[tuple[Any, ...]]]:
+    """Définition complète de ``agents`` dans le schéma courant, lue dans le catalogue."""
+    queries = {
+        "columns": """
+            SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
+                   pg_get_expr(d.adbin, d.adrelid)
+            FROM pg_attribute a
+            LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+            WHERE a.attrelid = 'agents'::regclass AND a.attnum > 0 ORDER BY 1""",
+        "constraints": """
+            SELECT conname, contype::text, pg_get_constraintdef(oid)
+            FROM pg_constraint WHERE conrelid = 'agents'::regclass ORDER BY 1""",
+        "indexes": """
+            SELECT indexname, replace(indexdef, ' ON ' || schemaname || '.', ' ON ')
+            FROM pg_indexes
+            WHERE tablename = 'agents' AND schemaname = current_schema() ORDER BY 1""",
+    }
+    return {
+        name: [tuple(row) for row in await connection.execute(text(query))]
+        for name, query in queries.items()
+    }
+
+
+@pytest.mark.anyio
+async def test_model_and_migration_define_the_same_table(engine: AsyncEngine) -> None:
+    """``alembic check`` ignore les CHECK et compare mal les index d'expression : on compare donc
+    dans le catalogue la table migrée et celle que le modèle créerait."""
+    async with engine.connect() as connection:
+        migrated = await _describe(connection)
+        await connection.execute(text("CREATE SCHEMA from_model"))
+        await connection.execute(text("SET LOCAL search_path TO from_model"))
+        await connection.run_sync(metadata.create_all, checkfirst=False)
+        from_model = await _describe(connection)
+        await connection.rollback()
+
+    assert len(migrated["columns"]) == 16
+    assert len([row for row in migrated["constraints"] if row[1] == "c"]) == 10
+    assert len(migrated["indexes"]) == 5
+    assert migrated == from_model
+
+
+def test_disposable_database_is_unique_and_removed() -> None:
+    server = server_url()
+    with disposable_database() as url:
+        name = make_url(url).database
+        assert name != make_url(server).database
+        exists = "SELECT count(*) FROM pg_database WHERE datname = :name"
+        assert run(server, exists.replace(":name", f"'{name}'")) == [(1,)]
+    assert run(server, exists.replace(":name", f"'{name}'")) == [(0,)]
+
+
+@pytest.mark.parametrize(
+    ("url", "reason"),
+    [
+        ("postgresql://aicos:s3cr3t-pw@127.0.0.1:1/aicos", "PostgreSQL injoignable"),
+        (None, "AICOS_DATABASE_URL est absente"),
+    ],
+)
+def test_missing_postgres_fails_instead_of_skipping(url: str | None, reason: str) -> None:
+    env = {key: value for key, value in os.environ.items() if key != "AICOS_DATABASE_URL"}
+    if url is not None:
+        env["AICOS_DATABASE_URL"] = url
+
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-k", "test_get_unknown_agent"],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+    assert result.returncode == 1, result.stdout
+    assert reason in result.stdout
+    assert "skipped" not in result.stdout
+    assert "s3cr3t-pw" not in result.stdout + result.stderr

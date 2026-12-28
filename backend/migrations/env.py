@@ -9,7 +9,10 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy.engine import Connection
+from sqlalchemy.schema import SchemaItem
 
+# Chaque module de modèles est importé ici pour que ``metadata`` soit complet.
+import aicos.domain.agents.model  # noqa: F401
 from aicos.config import get_settings
 from aicos.db import async_database_url, create_engine, metadata
 
@@ -18,6 +21,20 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = metadata
+
+
+def _include_object(
+    _item: SchemaItem,
+    name: str | None,
+    type_: str,
+    reflected: bool,
+    _compare_to: SchemaItem | None,
+) -> bool:
+    """Ignore la seule table sans modèle (``schema_info``, 0001) dans ``alembic check``.
+
+    Toute autre table présente en base mais absente des modèles reste signalée.
+    """
+    return not (type_ == "table" and reflected and name == "schema_info")
 
 
 def _database_url() -> str:
@@ -29,6 +46,7 @@ def run_migrations_offline() -> None:
     context.configure(
         url=async_database_url(_database_url()),
         target_metadata=target_metadata,
+        include_object=_include_object,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -37,7 +55,11 @@ def run_migrations_offline() -> None:
 
 
 def _run_sync(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_object=_include_object,
+    )
     with context.begin_transaction():
         context.run_migrations()
 

@@ -1,0 +1,48 @@
+"""Erreurs de domaine des agents. Aucun message ne recopie les valeurs refusées."""
+
+from collections.abc import Mapping
+from uuid import UUID
+
+
+class AgentError(Exception):
+    """Base des erreurs de domaine des agents."""
+
+
+class InvalidAgentError(AgentError, ValueError):
+    """Donnée refusée par la validation ; ``errors`` associe chaque champ à son motif."""
+
+    def __init__(self, errors: Mapping[str, str]) -> None:
+        self.errors = dict(errors)
+        details = " ; ".join(f"{field} : {reason}" for field, reason in self.errors.items())
+        super().__init__(f"Agent invalide ({details})")
+
+
+class AgentNotFoundError(AgentError):
+    """Agent inexistant, ou supprimé pour une opération qui exclut les supprimés."""
+
+    def __init__(self, agent_id: UUID) -> None:
+        self.agent_id = agent_id
+        super().__init__(f"Agent introuvable : {agent_id}")
+
+
+class AgentVersionConflictError(AgentError):
+    """Le profil a changé depuis la lecture de l'appelant (futur 409, US-012 CA3)."""
+
+    def __init__(self, agent_id: UUID, *, expected: int, current: int) -> None:
+        self.agent_id = agent_id
+        self.expected = expected
+        self.current = current
+        super().__init__(
+            f"Conflit de version sur l'agent {agent_id} : attendue {expected}, actuelle {current}"
+        )
+
+
+class AgentNameTakenError(AgentError):
+    """Un agent non supprimé porte déjà ce nom (casse ignorée)."""
+
+    def __init__(self) -> None:
+        super().__init__("Un agent non supprimé porte déjà ce nom")
+
+
+class InvalidSupervisorError(AgentError):
+    """Superviseur inexistant, supprimé, identique à l'agent ou créant une boucle."""
