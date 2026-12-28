@@ -1,8 +1,24 @@
 @import "tailwindcss";
 
+/* Le banc d'essai des primitives n'est jamais livré : ses classes non plus. */
+@source not "../../bench";
+
 /* Thème shadcn/ui (base « neutral »). Polices système uniquement : aucune ressource externe (CA2). */
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Thème : sans classe sur <html>, le réglage du système s'applique ; `.light` et `.dark` le forcent.
+ * La classe est posée par le serveur (src/app/layout.tsx). La variante `dark:` suit la même règle.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(html:not(.light, .dark), html:not(.light, .dark) *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --font-sans:
@@ -23,6 +39,13 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -32,50 +55,66 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/*
+ * Une seule définition par token : light-dark(clair, sombre). `color-scheme` choisit la valeur et
+ * accorde aussi les champs natifs et les barres de défilement.
+ * Contrastes vérifiés par src/app/globals.test.ts : texte 4,5:1 ; `input` et `ring` 3:1.
+ * `ring` et `input` s'emploient sans opacité (`ring-ring/50` repasserait sous le seuil).
+ * `border` est décoratif : la bordure d'un champ utilise `input`.
+ */
 :root {
+  color-scheme: light dark;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
+  --foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --card: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --card-foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --primary: light-dark(oklch(0.205 0 0), oklch(0.922 0 0));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
+  --secondary: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --secondary-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));
+  --muted: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --muted-foreground: light-dark(oklch(0.52 0 0), oklch(0.708 0 0));
+  --accent: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --accent-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));
+  --destructive: light-dark(oklch(0.55 0.22 27.3), oklch(0.72 0.17 22));
+  --destructive-foreground: light-dark(oklch(0.985 0 0), oklch(0.145 0 0));
+  --success: light-dark(oklch(0.5 0.12 155), oklch(0.76 0.16 155));
+  --success-foreground: light-dark(oklch(0.985 0 0), oklch(0.145 0 0));
+  --warning: light-dark(oklch(0.52 0.11 70), oklch(0.8 0.15 80));
+  --warning-foreground: light-dark(oklch(0.985 0 0), oklch(0.145 0 0));
+  --info: light-dark(oklch(0.52 0.16 255), oklch(0.74 0.12 250));
+  --info-foreground: light-dark(oklch(0.985 0 0), oklch(0.145 0 0));
+  --border: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 10%));
+  --input: light-dark(oklch(0.6 0 0), oklch(0.58 0 0));
+  --ring: light-dark(oklch(0.52 0 0), oklch(0.708 0 0));
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+:root.light {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background font-sans text-foreground;
+  }
+}
+
+/* Hors calque et prioritaire : aucun composant ne peut contourner le choix de l'utilisateur. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

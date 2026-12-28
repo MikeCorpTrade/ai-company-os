@@ -230,7 +230,7 @@ Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/of
 - **CA4** : heartbeat périmé au-delà d'un seuil configurable calcule `offline`; retour heartbeat recalcule l'état.
 - **CA5** : indisponibilité fournisseur distinguée d'un worker arrêté.
 
-### TS-028 — Modèle de données et persistance des agents · M · M · ⬜
+### TS-028 — Modèle de données et persistance des agents · M · M · 🟦 PR #41
 Définir l'entité Agent, champs, enums, contraintes, relations minimales, timestamps, soft-delete et migrations Alembic.
 - **CA1** : table agents avec UUID, identité, rôle/fonction, description, objectifs, avatar nullable, niveau, supervisor_id nullable, référence model_config, timestamps et soft-delete.
 - **CA2** : champs requis/facultatifs et enums validés dans le domaine et en base.
@@ -239,7 +239,7 @@ Définir l'entité Agent, champs, enums, contraintes, relations minimales, times
 - **CA5** : aucune clé secrète ni permission implicite dans le profil.
 - *Dépend de* : TS-004.
 
-### TS-029 — API de gestion des agents et validation métier · M · M · ⬜
+### TS-029 — API de gestion des agents et validation métier · M · M · 🟦 PR #44
 Endpoints REST CRUD, schémas Pydantic, pagination, filtres, erreurs documentées et audit des mutations.
 - **CA1** : POST crée un agent offline et renvoie 201.
 - **CA2** : GET liste paginée et GET détail excluent les agents supprimés par défaut.

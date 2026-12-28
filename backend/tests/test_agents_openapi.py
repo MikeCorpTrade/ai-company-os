@@ -1,0 +1,131 @@
+"""Schémas (TASK-038) et contrat OpenAPI (TASK-075) de l'API agents, sans base de données."""
+
+from typing import Any
+
+import pytest
+from pydantic import TypeAdapter
+
+from aicos.api import create_app
+from aicos.api.errors import ApiError
+from aicos.api.schemas import AgentCreate, AgentRead, AgentUpdate
+from aicos.domain.agents import AgentProfile
+
+SPEC: dict[str, Any] = create_app().openapi()
+SCHEMAS: dict[str, Any] = SPEC["components"]["schemas"]
+
+PROFILE_FIELDS = {
+    "name",
+    "job_title",
+    "department",
+    "level",
+    "description",
+    "responsibilities",
+    "objectives",
+    "avatar",
+    "supervisor_id",
+}
+
+
+def test_writable_fields_are_exactly_the_profile() -> None:
+    assert set(AgentCreate.model_fields) == PROFILE_FIELDS
+    assert set(AgentUpdate.model_fields) == PROFILE_FIELDS | {"expected_version"}
+
+
+@pytest.mark.parametrize("field", sorted(PROFILE_FIELDS))
+def test_update_applies_the_domain_rules(field: str) -> None:
+    """Même type et mêmes contraintes que le profil : aucune règle recopiée ne peut diverger."""
+    update, profile = AgentUpdate.model_fields[field], AgentProfile.model_fields[field]
+
+    assert update.annotation == profile.annotation
+    assert repr(update.metadata) == repr(profile.metadata)
+
+
+def test_read_exposes_a_fixed_list_of_fields() -> None:
+    """Un champ ajouté à ``AgentRecord`` ne devient pas public sans modifier ce test."""
+    assert set(AgentRead.model_fields) == PROFILE_FIELDS | {
+        "id",
+        "model_config_id",
+        "status",
+        "version",
+        "created_at",
+        "updated_at",
+        "deleted_at",
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "method", "statuses"),
+    [
+        ("/agents", "post", {"201", "400", "409", "413", "415", "422", "500", "503"}),
+        ("/agents", "get", {"200", "422", "500", "503"}),
+        ("/agents/{agent_id}", "get", {"200", "404", "422", "500", "503"}),
+        (
+            "/agents/{agent_id}",
+            "patch",
+            {"200", "400", "404", "409", "413", "415", "422", "500", "503"},
+        ),
+    ],
+)
+def test_documented_statuses_and_errors(path: str, method: str, statuses: set[str]) -> None:
+    responses = SPEC["paths"][path][method]["responses"]
+
+    assert set(responses) == statuses
+    for status, response in responses.items():
+        if status.startswith("2"):
+            continue
+        content = response["content"]["application/json"]
+        assert content["schema"] == {"$ref": "#/components/schemas/ApiError"}
+        assert content["examples"]
+        for code, example in content["examples"].items():
+            assert ApiError.model_validate(example["value"]).code == code
+
+
+def test_only_the_expected_operations_exist() -> None:
+    operations = {(path, method) for path, item in SPEC["paths"].items() for method in item}
+
+    assert operations == {
+        ("/healthz", "get"),
+        ("/agents", "get"),
+        ("/agents", "post"),
+        ("/agents/{agent_id}", "get"),
+        ("/agents/{agent_id}", "patch"),
+    }
+
+
+def test_default_fastapi_error_schema_is_gone() -> None:
+    assert "HTTPValidationError" not in SCHEMAS
+    assert "ValidationError" not in SCHEMAS
+
+
+def test_request_schemas() -> None:
+    create, update = SCHEMAS["AgentCreate"], SCHEMAS["AgentUpdate"]
+
+    assert create["additionalProperties"] is False
+    assert update["additionalProperties"] is False
+    assert set(create["required"]) == {"name", "job_title", "level", "description"}
+    assert update["required"] == ["expected_version"]
+    assert create["properties"]["name"]["maxLength"] == 120
+    assert create["properties"]["description"]["maxLength"] == 2000
+    # Un champ omis n'a pas de valeur par défaut : la publier laisserait croire qu'il est effacé.
+    assert not [name for name, field in update["properties"].items() if "default" in field]
+
+
+def test_list_parameters() -> None:
+    parameters = {item["name"] for item in SPEC["paths"]["/agents"]["get"]["parameters"]}
+
+    assert parameters == {
+        "status",
+        "department",
+        "level",
+        "supervisor_id",
+        "search",
+        "include_deleted",
+        "limit",
+        "cursor",
+    }
+
+
+@pytest.mark.parametrize("model", [AgentCreate, AgentUpdate])
+def test_examples_are_valid(model: type) -> None:
+    for example in SCHEMAS[model.__name__]["examples"]:
+        TypeAdapter(model).validate_python(example)
