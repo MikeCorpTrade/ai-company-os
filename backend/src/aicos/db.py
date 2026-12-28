@@ -9,6 +9,7 @@ from sqlalchemy import MetaData
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.pool import NullPool
 
 ASYNC_DRIVERNAME = "postgresql+asyncpg"
@@ -24,6 +25,12 @@ metadata = MetaData(
         "pk": "pk_%(table_name)s",
     }
 )
+
+
+class Base(DeclarativeBase):
+    """Base des modèles ORM : partage ``metadata`` et sa convention de nommage."""
+
+    metadata = metadata
 
 
 def async_database_url(raw_url: str) -> URL:

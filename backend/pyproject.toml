@@ -71,6 +71,9 @@ addopts = "-ra --strict-markers"
 [tool.coverage.run]
 source = ["src/aicos/domain", "src/aicos/governance"]
 branch = true
+# SQLAlchemy asynchrone exécute ses appels dans des greenlets : sans cela, des lignes exécutées
+# après un appel à la base sont comptées comme non couvertes.
+concurrency = ["thread", "greenlet"]
 
 [tool.coverage.report]
 fail_under = 80
