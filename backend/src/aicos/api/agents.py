@@ -1,7 +1,8 @@
-"""Endpoints de gestion des agents (TS-029).
+"""Endpoints de gestion des agents (TS-029) et de leur cycle de vie (TS-034).
 
-Hors de ce CRUD : suppression et désactivation (TS-034), statut runtime (TS-020), instructions
-(``instructions.py``), permissions (TS-036) et modèle LLM (TS-037).
+Ailleurs : statut runtime (TS-020), instructions
+(``instructions.py``), permissions (``permissions.py``) et modèle LLM
+(``model_config.py``).
 """
 
 from typing import Annotated
@@ -10,12 +11,21 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Response
 
 from aicos.api.errors import documented_errors
-from aicos.api.schemas import AgentCreate, AgentListQuery, AgentPage, AgentRead, AgentUpdate
+from aicos.api.schemas import (
+    AgentCreate,
+    AgentDelete,
+    AgentListQuery,
+    AgentPage,
+    AgentRead,
+    AgentStateChange,
+    AgentUpdate,
+)
 from aicos.api.services import ServicesDep
 from aicos.domain.agents import (
     AgentProfile,
     AgentRecord,
     AgentRepository,
+    AgentState,
     AgentVersionConflictError,
 )
 from aicos.governance.audit import LOCAL_ACTOR, AuditEvent, AuditTarget, field_changes
@@ -143,3 +153,76 @@ async def update_agent(agent_id: UUID, payload: AgentUpdate, services: ServicesD
     if after.version != before.version:
         services.audit.record(_event("agent.updated", after, before))
     return read_agent(after)
+
+
+def _state_event(action: str, agent: AgentRecord, before: AgentState, reason: str) -> AuditEvent:
+    return AuditEvent(
+        actor=LOCAL_ACTOR,
+        action=action,
+        target=AuditTarget(type="agent", id=agent.id),
+        version=agent.version,
+        context={"reason": reason},
+        # Un agent supprimé a pu être actif ou désactivé : ``disabled_at`` le dit encore.
+        delta=field_changes({"state": before}, {"state": agent.state}),
+    )
+
+
+@router.post(
+    "/{agent_id}/disable",
+    summary="Désactiver un agent",
+    responses=documented_errors(*BODY_ERRORS, "agent_not_found"),
+)
+async def disable_agent(
+    agent_id: UUID, payload: AgentStateChange, services: ServicesDep
+) -> AgentRead:
+    """Réversible. L'agent ne peut plus agir ni recevoir de travail ; rien n'est effacé.
+
+    Déjà désactivé : aucun changement, le motif d'origine est conservé.
+    """
+    async with services.transaction() as session:
+        agent, changed = await AgentRepository(session).disable(
+            agent_id, actor=LOCAL_ACTOR, reason=payload.reason
+        )
+    if changed:
+        services.audit.record(
+            _state_event("agent.disabled", agent, AgentState.ACTIVE, payload.reason)
+        )
+    return read_agent(agent)
+
+
+@router.post(
+    "/{agent_id}/enable",
+    summary="Réactiver un agent",
+    responses=documented_errors(*BODY_ERRORS, "agent_not_found"),
+)
+async def enable_agent(
+    agent_id: UUID, payload: AgentStateChange, services: ServicesDep
+) -> AgentRead:
+    """Ne relance aucun travail. Déjà actif : aucun changement."""
+    async with services.transaction() as session:
+        agent, changed = await AgentRepository(session).enable(agent_id)
+    if changed:
+        services.audit.record(
+            _state_event("agent.enabled", agent, AgentState.DISABLED, payload.reason)
+        )
+    return read_agent(agent)
+
+
+@router.post(
+    "/{agent_id}/delete",
+    summary="Supprimer un agent",
+    responses=documented_errors(*BODY_ERRORS, "agent_not_found", "agent_has_subordinates"),
+)
+async def delete_agent(agent_id: UUID, payload: AgentDelete, services: ServicesDep) -> AgentRead:
+    """Suppression logique et définitive : l'agent et son historique restent en base.
+
+    Refusée tant que l'agent en supervise d'autres. Déjà supprimé : aucun changement.
+    """
+    async with services.transaction() as session:
+        agent, changed = await AgentRepository(session).soft_delete(
+            agent_id, actor=LOCAL_ACTOR, reason=payload.reason
+        )
+    if changed:
+        before = AgentState.ACTIVE if agent.disabled_at is None else AgentState.DISABLED
+        services.audit.record(_state_event("agent.deleted", agent, before, payload.reason))
+    return read_agent(agent)

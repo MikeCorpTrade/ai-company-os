@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aicos.domain.agents import (
     Agent,
+    AgentHasSubordinatesError,
     AgentLevel,
     AgentNameTakenError,
     AgentNotFoundError,
@@ -23,6 +24,7 @@ from aicos.domain.agents import (
     InvalidSupervisorError,
 )
 from aicos.domain.agents.ids import uuid7
+from tests.api_client import DELETION
 from tests.postgres import LIVE_WORKER
 
 pytestmark = pytest.mark.anyio
@@ -198,7 +200,7 @@ async def test_pagination_is_sorted_and_without_duplicates(repo: AgentRepository
 async def test_pagination_ignores_changes_in_previous_pages(repo: AgentRepository) -> None:
     ids = sorted([(await repo.create(profile(f"Agent {n}"))).id for n in range(4)])
     first_page = await repo.list(limit=2)
-    await repo.soft_delete(ids[0])
+    await repo.soft_delete(ids[0], **DELETION)
 
     second_page = await repo.list(limit=2, after_id=first_page[-1].id)
 
@@ -300,7 +302,7 @@ async def test_stale_version_is_a_conflict(repo: AgentRepository) -> None:
 
 async def test_update_of_missing_or_deleted_agent_is_not_found(repo: AgentRepository) -> None:
     agent = await repo.create(profile())
-    await repo.soft_delete(agent.id)
+    await repo.soft_delete(agent.id, **DELETION)
 
     for agent_id in (agent.id, uuid7()):
         with pytest.raises(AgentNotFoundError):
@@ -337,7 +339,7 @@ async def test_invalid_supervisors_are_refused(repo: AgentRepository) -> None:
     middle = await repo.create(profile("Middle", supervisor_id=top.id))
     bottom = await repo.create(profile("Bottom", supervisor_id=middle.id))
     deleted = await repo.create(profile("Deleted"))
-    await repo.soft_delete(deleted.id)
+    await repo.soft_delete(deleted.id, **DELETION)
 
     for supervisor_id, reason in (
         (uuid7(), "n'existe pas"),
@@ -352,11 +354,24 @@ async def test_invalid_supervisors_are_refused(repo: AgentRepository) -> None:
         await repo.create(profile("New", supervisor_id=deleted.id))
 
 
-async def test_loop_through_a_deleted_agent_is_refused(repo: AgentRepository) -> None:
+async def delete_directly(session: AsyncSession, agent_id: UUID) -> None:
+    """Supprime un superviseur hors de l'application, qui le refuserait."""
+    await session.execute(
+        text(
+            "UPDATE agents SET deleted_at = clock_timestamp(), deleted_by = 'x',"
+            " deleted_reason = 'x' WHERE id = :id"
+        ),
+        {"id": agent_id},
+    )
+
+
+async def test_loop_through_a_deleted_agent_is_refused(
+    repo: AgentRepository, session: AsyncSession
+) -> None:
     top = await repo.create(profile("Top"))
     middle = await repo.create(profile("Middle", supervisor_id=top.id))
     bottom = await repo.create(profile("Bottom", supervisor_id=middle.id))
-    await repo.soft_delete(middle.id)
+    await delete_directly(session, middle.id)
 
     with pytest.raises(InvalidSupervisorError, match="boucle"):
         await repo.update(top.id, {"supervisor_id": bottom.id}, expected_version=1)
@@ -385,8 +400,11 @@ async def test_soft_delete_is_idempotent_and_keeps_the_row(
 ) -> None:
     agent = await repo.create(profile())
 
-    deleted = await repo.soft_delete(agent.id)
-    again = await repo.soft_delete(agent.id)
+    deleted, changed = await repo.soft_delete(agent.id, **DELETION)
+    again, changed_again = await repo.soft_delete(agent.id, actor="autre", reason="Autre.")
+
+    assert (changed, changed_again) == (True, False)
+    assert (deleted.deleted_by, deleted.deleted_reason) == ("ceo-local", "Plus utile.")
 
     assert deleted.deleted_at is not None
     assert deleted.deleted_at >= deleted.created_at
@@ -397,7 +415,7 @@ async def test_soft_delete_is_idempotent_and_keeps_the_row(
 
 async def test_deleted_agents_are_hidden_unless_requested(repo: AgentRepository) -> None:
     agent = await repo.create(profile())
-    deleted = await repo.soft_delete(agent.id)
+    deleted, _ = await repo.soft_delete(agent.id, **DELETION)
 
     with pytest.raises(AgentNotFoundError):
         await repo.get(agent.id)
@@ -408,20 +426,39 @@ async def test_deleted_agents_are_hidden_unless_requested(repo: AgentRepository)
 
 async def test_soft_delete_unknown_agent(repo: AgentRepository) -> None:
     with pytest.raises(AgentNotFoundError):
-        await repo.soft_delete(uuid7())
+        await repo.soft_delete(uuid7(), **DELETION)
 
 
 async def test_name_is_available_after_soft_delete(repo: AgentRepository) -> None:
     first = await repo.create(profile())
-    await repo.soft_delete(first.id)
+    await repo.soft_delete(first.id, **DELETION)
 
     assert (await repo.create(profile())).id != first.id
 
 
-async def test_soft_delete_does_not_cascade(repo: AgentRepository) -> None:
+async def test_supervisor_cannot_be_deleted_before_its_agents_are_moved(
+    repo: AgentRepository,
+) -> None:
+    boss = await repo.create(profile("Boss"))
+    moved = await repo.create(profile("Moved", supervisor_id=boss.id))
+    removed = await repo.create(profile("Removed", supervisor_id=boss.id))
+
+    with pytest.raises(AgentHasSubordinatesError):
+        await repo.soft_delete(boss.id, **DELETION)
+    await repo.update(moved.id, {"supervisor_id": None}, expected_version=1)
+    with pytest.raises(AgentHasSubordinatesError):
+        await repo.soft_delete(boss.id, **DELETION)
+    await repo.soft_delete(removed.id, **DELETION)
+
+    assert (await repo.soft_delete(boss.id, **DELETION))[1]
+
+
+async def test_already_deleted_supervisor_does_not_cascade(
+    repo: AgentRepository, session: AsyncSession
+) -> None:
     boss = await repo.create(profile("Boss"))
     agent = await repo.create(profile(supervisor_id=boss.id))
-    await repo.soft_delete(boss.id)
+    await delete_directly(session, boss.id)
 
     assert await repo.get(agent.id) == agent
     # Le reste du profil demeure modifiable malgré le superviseur supprimé.
@@ -438,7 +475,7 @@ async def test_caller_owns_the_transaction(committing_engine: AsyncEngine) -> No
     async with AsyncSession(committing_engine) as writer, AsyncSession(committing_engine) as reader:
         agent = await AgentRepository(writer).create(profile())
         await AgentRepository(writer).update(agent.id, {"name": "Bob"}, expected_version=1)
-        await AgentRepository(writer).soft_delete(agent.id)
+        await AgentRepository(writer).soft_delete(agent.id, **DELETION)
         assert await count(reader) == 0  # rien n'est validé à l'insu de l'appelant
 
         await writer.rollback()
@@ -518,7 +555,7 @@ async def test_update_concurrent_with_soft_delete_is_not_found(
                 committing_engine,
                 s1,
                 s2,
-                AgentRepository(s1).soft_delete(agent_id),
+                AgentRepository(s1).soft_delete(agent_id, **DELETION),
                 AgentRepository(s2).update(agent_id, {"name": "Bob"}, expected_version=1),
             )
 
@@ -551,6 +588,22 @@ async def test_concurrent_supervisor_changes_cannot_form_a_loop(
             )
 
 
+async def test_supervisor_assigned_concurrently_blocks_its_deletion(
+    committing_engine: AsyncEngine,
+) -> None:
+    boss, agent = await committed(committing_engine, "Boss", "Ada")
+
+    async with AsyncSession(committing_engine) as s1, AsyncSession(committing_engine) as s2:
+        with pytest.raises(AgentHasSubordinatesError):
+            await race(
+                committing_engine,
+                s1,
+                s2,
+                AgentRepository(s1).update(agent, {"supervisor_id": boss}, expected_version=1),
+                AgentRepository(s2).soft_delete(boss, **DELETION),
+            )
+
+
 async def test_supervisor_deleted_concurrently_is_refused(committing_engine: AsyncEngine) -> None:
     boss, agent = await committed(committing_engine, "Boss", "Ada")
 
@@ -560,7 +613,7 @@ async def test_supervisor_deleted_concurrently_is_refused(committing_engine: Asy
                 committing_engine,
                 s1,
                 s2,
-                AgentRepository(s1).soft_delete(boss),
+                AgentRepository(s1).soft_delete(boss, **DELETION),
                 AgentRepository(s2).update(agent, {"supervisor_id": boss}, expected_version=1),
             )
 
@@ -573,7 +626,7 @@ async def test_soft_delete_from_a_transaction_older_than_the_agent(
         await older.execute(text("SELECT now()"))
         [agent_id] = await committed(committing_engine, "Ada")
 
-        deleted = await AgentRepository(older).soft_delete(agent_id)
+        deleted, _ = await AgentRepository(older).soft_delete(agent_id, **DELETION)
 
     assert deleted.deleted_at is not None
     assert deleted.deleted_at >= deleted.created_at

@@ -65,6 +65,24 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
 - **Écrire un statut** (runtime seulement) : `aicos.domain.agents.change_status`, seule fonction
   autorisée ; elle vérifie la matrice et ajoute l'événement dans la même transaction.
 
+### Cycle de vie (TS-034)
+
+| Opération, sous `/agents/{id}` | Effet |
+|---|---|
+| `POST /disable` | Désactive, avec `reason` ; réversible |
+| `POST /enable` | Réactive, avec `reason`, sans rien relancer |
+| `POST /delete` | Suppression logique et définitive, avec `reason` et `confirm: true` |
+
+- **`state`** (`active`, `disabled`, `deleted`) est décidé par le CEO ; il est indépendant de `status`,
+  posé par le runtime. `GET /agents?state=…` filtre dessus.
+- **Désactivé** : `authorize` refuse toute action (`agent_disabled`). L'agent reste visible et modifiable.
+- **Suppression refusée** (409 `agent_has_subordinates`) tant que l'agent supervise un agent non
+  supprimé. Rien n'est effacé en base ; le nom redevient disponible.
+- **Répétée**, une opération ne change rien : premier acteur, première date et premier motif gardés.
+- **Confier un travail** (E3, E4) : appeler `AgentRepository.lock_assignable` dans la transaction de
+  l'assignation. Il refuse un agent désactivé ou supprimé et empêche qu'il le devienne entre-temps.
+- **Pas encore traité** : tâches et runs en cours lors d'une désactivation (TASK-045), faute de tables.
+
 ### Instructions versionnées (TS-035)
 
 | Opération, sous `/agents/{id}/instructions` | Effet |
@@ -83,12 +101,53 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
   l'identifiant à épingler dans un run (TS-023, TS-040). L'activer ne change pas la `version` du profil.
 - **Audit** : le hash est journalisé, jamais le contenu. 50 000 caractères au maximum.
 
+### Permissions (TS-036)
+
+| Opération | Effet |
+|---|---|
+| `GET /capabilities` | Catalogue des capacités, avec leur risque et leur périmètre |
+| `GET /agents/{id}/permissions` | Permissions effectives ; `history=true` ajoute les révoquées ; `limit` et `cursor` |
+| `POST /agents/{id}/permissions` | Accorde `capability` dans `business_unit`, avec `reason` |
+| `POST /agents/{id}/permissions/{permission_id}/revoke` | Révoque, avec `reason` ; définitif |
+| `GET /agents/{id}/permissions/check` | Résultat du contrôle et motif du refus, sans rien modifier |
+
+- **Refus par défaut** : un agent neuf n'a aucune capacité. Le catalogue est dans le code
+  (`aicos.governance.capabilities`) ; en ajouter une exige une revue de sécurité.
+- **Contrôle** : `aicos.domain.agents.permissions.authorize`, à appeler avant chaque action d'un
+  outil. Il vérifie la capacité, la Business Unit exacte et que l'agent est `thinking` ou `working`.
+- **Écriture** : `permission_admin`, importé par la seule route de l'API (un test le vérifie). Le
+  worker et les outils ne doivent jamais y avoir accès.
+- **Historique** : un trigger refuse toute suppression et toute modification autre qu'une révocation.
+- **Business Unit** : code libre jusqu'à la table `business_units` (E3). Une permission vers une unité
+  inexistante est acceptée ; elle deviendrait utilisable si une unité prenait ce code. La migration
+  d'E3 devra donc vérifier les permissions existantes.
+
+### Modèle LLM et budget (TS-037)
+
+| Opération | Effet |
+|---|---|
+| `GET /models` | Catalogue, avec l'état de chaque modèle (`available` ou motif du refus) |
+| `GET /agents/{id}/model` | Configuration active, ou `null`, et son état actuel |
+| `PUT /agents/{id}/model` | Choisit `model_id`, `temperature` (0 à 2) et `max_output_tokens` |
+| `GET /agents/{id}/model/history` | Configurations successives ; `limit` et `cursor` |
+
+- **Catalogue vide au départ** et sans route d'écriture : le fournisseur reste à choisir (TS-030), et
+  l'ajout d'un fournisseur avec sa clé relève d'US-030. Aucun secret n'est stocké ici.
+- **Payant toujours refusé** (`aicos.governance.cost_guard`), même pour un modèle déjà choisi. Aucun
+  modèle de remplacement n'est jamais pris.
+- **Avant un run** : `aicos.domain.agents.model_config.usable_model` renvoie la configuration à
+  utiliser et à épingler, ou lève `ModelRefusedError`.
+- **Immuable** : chaque changement crée une configuration ; un trigger protège les anciennes et les
+  noms du catalogue.
+- **Budget externe** : `external_budget_cents` de l'agent, 0 au départ et jamais `null`. Aucune route
+  ne le modifie.
+
 ### Audit
 
 Chaque création ou modification validée écrit une ligne JSON sur la sortie standard de l'API
 (`docker compose logs api`) : `type` (`audit`), `id`, `occurred_at`, `actor`, `action`
-(`agent.created`, `agent.updated`), `target`, `version` et `delta` (avant et après, champs modifiés
-seulement). Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
+(`agent.created`, `agent.updated`), `target`, `version`, `context` (repères inchangés,
+comme l'agent d'une permission) et `delta` (avant et après, champs modifiés seulement). Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
 
 Limite jusqu'à TS-072 (`audit_log` en base) : l'événement est écrit juste après le commit ; un arrêt
 du processus entre les deux le perd, et la conservation est celle des logs du conteneur.

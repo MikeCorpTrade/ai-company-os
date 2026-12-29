@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { LEVEL_LABELS, STATUS_TEXTS } from "@/lib/agents";
 import type { Agent } from "@/lib/api";
@@ -7,6 +7,8 @@ import type { Agent } from "@/lib/api";
 import { AgentFilters } from "./agent-filters";
 import { AgentList } from "./agent-list";
 import { AgentProfile } from "./agent-profile";
+
+vi.mock("@/app/agents/actions", () => ({ changeAgentStateAction: vi.fn() }));
 
 const ID = "01890a5d-ac96-774b-bcce-b302099a8057";
 const SUPERVISOR_ID = "01890a5d-ac96-774b-bcce-b302099a8058";
@@ -20,13 +22,22 @@ const agent: Agent = {
   responsibilities: [],
   objectives: ["Un", "Un"],
   supervisorId: null,
+  activeInstructionVersionId: null,
   status: "blocked",
   version: 3,
   createdAt: "2026-01-02T03:04:05Z",
   updatedAt: "2026-01-02T03:04:05Z",
+  state: "active",
+  disabledAt: null,
+  disabledReason: null,
   deletedAt: null,
+  deletedReason: null,
 };
-const deletedAt = "2026-01-03T00:00:00Z";
+const deleted = {
+  state: "deleted",
+  deletedAt: "2026-01-03T00:00:00Z",
+  deletedReason: "Plus utile.",
+} as const;
 
 it("chaque statut et chaque niveau a son propre libellé", () => {
   const statuses = Object.values(STATUS_TEXTS).map(({ label }) => label);
@@ -68,7 +79,7 @@ describe("AgentList", () => {
         params={{}}
         result={{
           status: "ok",
-          agents: [{ ...agent, deletedAt }],
+          agents: [{ ...agent, ...deleted }],
           nextCursor: null,
         }}
       />,
@@ -166,10 +177,10 @@ describe("AgentProfile", () => {
   it("signale un agent et un superviseur supprimés", () => {
     render(
       <AgentProfile
-        agent={{ ...agent, supervisorId: SUPERVISOR_ID, deletedAt }}
+        agent={{ ...agent, supervisorId: SUPERVISOR_ID, ...deleted }}
         supervisor={{
           status: "ok",
-          agent: { ...agent, id: SUPERVISOR_ID, name: "Chef", deletedAt },
+          agent: { ...agent, id: SUPERVISOR_ID, name: "Chef", ...deleted },
         }}
       />,
     );

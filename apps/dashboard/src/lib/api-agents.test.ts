@@ -14,12 +14,17 @@ const BODY = {
   objectives: [],
   avatar: null,
   supervisor_id: null,
+  active_instruction_version_id: null,
   model_config_id: null,
   status: "offline",
   version: 1,
   created_at: "2026-01-02T03:04:05Z",
   updated_at: "2026-01-02T03:04:05Z",
+  state: "active",
+  disabled_at: null,
+  disabled_reason: null,
   deleted_at: null,
+  deleted_reason: null,
 };
 
 const fetchMock = vi.fn<(url: string) => Promise<Response>>();

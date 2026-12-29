@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AgentProfile } from "@/components/agents/agent-profile";
 import { AgentsUnavailable } from "@/components/agents/agents-unavailable";
+import { TextLink } from "@/components/agents/text-link";
 import { LoadingBoundary } from "@/components/shell/loading-boundary";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
 import { getAgent } from "@/lib/api";
@@ -61,12 +61,7 @@ async function Profile({ id }: { id: string }) {
   const { agent } = result;
   return (
     <>
-      <Link
-        href="/agents"
-        className="w-fit text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        Tous les agents
-      </Link>
+      <TextLink href="/agents">Tous les agents</TextLink>
       <AgentProfile
         agent={agent}
         supervisor={

@@ -13,6 +13,8 @@
 | `recurring_spend` | `false` |
 | `payments` | `false` |
 
+État (TS-037) : le budget par agent est en base (`agents.external_budget_cents`, 0). `paid_providers` est une constante à `false` dans le code : la politique en base viendra avec TS-032. Les autres paramètres ne sont pas encore développés.
+
 ## Points d'application (backend uniquement)
 
 1. **Routeur LLM** : refuse tout fournisseur `cost_class=paid` tant que `paid_providers=false`. Les clés de ces fournisseurs ne sont même pas chargées.

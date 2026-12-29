@@ -1,12 +1,23 @@
 import Link from "next/link";
 
 import { FilterForm } from "@/components/agents/filter-form";
+import { NativeSelect } from "@/components/agents/native-select";
 import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-style";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { agentListHref, LEVEL_LABELS, STATUS_TEXTS } from "@/lib/agents";
-import { AGENT_LEVELS, AGENT_STATUSES, type AgentListParams } from "@/lib/api";
+import {
+  agentListHref,
+  LEVEL_LABELS,
+  STATE_LABELS,
+  STATUS_TEXTS,
+} from "@/lib/agents";
+import {
+  AGENT_LEVELS,
+  AGENT_STATES,
+  AGENT_STATUSES,
+  type AgentListParams,
+} from "@/lib/api";
 
 /**
  * Formulaire GET : les filtres vont dans l'URL et l'API les applique. Liste et case natives, car
@@ -43,7 +54,21 @@ export function AgentFilters({ params }: { params: AgentListParams }) {
           />
         )}
       </Field>
-      <Field label="Statut">
+      <Field label="État" description="Décidé par vous.">
+        {(control) => (
+          <NativeSelect
+            {...control}
+            name="state"
+            defaultValue={params.state}
+            emptyLabel="Tous les états"
+            options={AGENT_STATES.map((value) => ({
+              value,
+              label: STATE_LABELS[value],
+            }))}
+          />
+        )}
+      </Field>
+      <Field label="Statut" description="Activité en ce moment.">
         {(control) => (
           <NativeSelect
             {...control}
@@ -96,28 +121,5 @@ export function AgentFilters({ params }: { params: AgentListParams }) {
         )}
       </div>
     </FilterForm>
-  );
-}
-
-type NativeSelectProps = React.ComponentProps<"select"> & {
-  emptyLabel: string;
-  options: { value: string; label: string }[];
-};
-
-function NativeSelect({ emptyLabel, options, ...props }: NativeSelectProps) {
-  return (
-    <select
-      // React n'applique pas un nouveau `defaultValue` à une liste déjà affichée.
-      key={props.defaultValue?.toString()}
-      className="h-9 w-full min-w-0 cursor-pointer rounded-md border border-input bg-card px-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 md:text-sm"
-      {...props}
-    >
-      <option value="">{emptyLabel}</option>
-      {options.map(({ value, label }) => (
-        <option key={value} value={value}>
-          {label}
-        </option>
-      ))}
-    </select>
   );
 }
