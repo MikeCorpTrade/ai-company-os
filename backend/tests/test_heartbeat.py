@@ -8,11 +8,12 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aicos.db import create_engine
@@ -22,19 +23,19 @@ from tests.postgres import BACKEND
 UNREACHABLE = "postgresql://aicos:s3cr3t-pw@127.0.0.1:1/aicos"
 
 
-def wait_for(condition: Callable[[], bool], seconds: float = 10) -> None:
+def wait_for(condition: Callable[[], bool], seconds: float = 20) -> None:
     deadline = time.monotonic() + seconds
     while not condition():
         assert time.monotonic() < deadline, "condition jamais remplie"
         time.sleep(0.02)
 
 
-def worker_rows(url: str) -> list[tuple[object, bool]]:
-    async def read() -> list[tuple[object, bool]]:
+def worker_rows(url: str) -> list[tuple[UUID, datetime]]:
+    async def read() -> list[tuple[UUID, datetime]]:
         engine = create_engine(url, pooled=False)
         try:
             async with engine.connect() as connection:
-                query = "SELECT id, last_heartbeat_at > started_at + interval '50 ms' FROM workers"
+                query = "SELECT id, last_heartbeat_at FROM workers"
                 return [(row[0], row[1]) for row in await connection.execute(text(query))]
         finally:
             await engine.dispose()
@@ -49,16 +50,19 @@ def clean_url(committing_engine: AsyncEngine, migrated_url: str) -> str:
 
 def test_heartbeat_renews_a_single_row_and_touches_the_file(clean_url: str, tmp_path: Path) -> None:
     file = tmp_path / "heartbeat"
-    heartbeat = Heartbeat(clean_url, interval_seconds=0.1, offline_after_seconds=30, file=file)
+    heartbeat = Heartbeat(clean_url, interval_seconds=1, offline_after_seconds=30, file=file)
     heartbeat.start()
     try:
-        wait_for(lambda: worker_rows(clean_url) == [(heartbeat.worker_id, True)])
-        assert file.exists()
+        wait_for(file.exists)  # touché une fois le heartbeat enregistré
+        [(worker_id, first_beat)] = worker_rows(clean_url)
+        assert worker_id == heartbeat.worker_id
+        wait_for(lambda: worker_rows(clean_url)[0][1] > first_beat)
+        assert len(worker_rows(clean_url)) == 1
     finally:
         heartbeat.stop()
 
     file.unlink()
-    time.sleep(0.3)
+    time.sleep(1.5)
     assert not file.exists()  # le fil est bien arrêté
 
 
@@ -80,7 +84,7 @@ def test_failed_heartbeats_are_logged_without_secret_and_retried(
 
 
 def test_malformed_database_url_prevents_startup() -> None:
-    with pytest.raises(ArgumentError):
+    with pytest.raises(ValueError, match="AICOS_DATABASE_URL"):
         Heartbeat("pas une adresse", interval_seconds=1, offline_after_seconds=2)
 
 
