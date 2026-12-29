@@ -81,7 +81,7 @@ export function ItemsField({
             </Field>
             <Button
               variant="ghost"
-              className="sm:mt-6.5"
+              className="mt-6.5"
               aria-label={`Retirer : ${label}`}
               onClick={() => remove(key)}
             >

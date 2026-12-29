@@ -69,7 +69,15 @@ ne rend donc ni `main` ni nom du produit : seulement son `h1`, son contenu et so
 
 ## Agents (`src/components/agents`)
 
-Consultation seule (TASK-063) : `/agents` (liste) et `/agents/[id]` (fiche).
+| Page                                    | Rôle                                                           |
+| --------------------------------------- | -------------------------------------------------------------- |
+| `/agents`, `/agents/[id]`               | Liste, fiche                                                   |
+| `/agents/new`, `/agents/[id]/edit`      | Création, modification du profil                               |
+| `/agents/[id]/instructions`             | Versions ; `/new?from=` crée, `/compare?from=&to=` compare     |
+| `/agents/[id]/instructions/[versionId]` | Lecture, activation et restauration, chacune avec confirmation |
+
+Pas encore d'écran pour le modèle (TS-037), les permissions (TS-036) ni la suppression (TS-034) :
+leur API n'existe pas. L'avatar n'est pas modifiable ici non plus ; il n'est jamais écrasé.
 
 - **Filtres et pagination** : dans l'URL, sous les noms de l'API, qui les valide et les applique. Le
   formulaire GET marche sans JavaScript. Le curseur ne va que vers l'avant : « Page suivante » et
@@ -78,6 +86,23 @@ Consultation seule (TASK-063) : `/agents` (liste) et `/agents/[id]` (fiche).
   avertissement.
 - **Réponses de l'API** : `api.ts` vérifie leur format et rend un état (`ok`, `invalid`,
   `not-found`, `unavailable`), sans lever ni reprendre le message d'origine.
+
+### Écritures
+
+Elles passent par les Server Actions de [actions.ts](src/app/agents/actions.ts), puis par `api.ts`.
+
+- **Point d'entrée public** : une action est un POST que n'importe quel programme local peut envoyer.
+  Elle contrôle la forme de tous ses arguments ; `api.ts` contrôle les UUID avant d'en faire un
+  chemin. Next.js refuse une `Origin` différente de l'hôte, et `proxy.ts` un `Host` inconnu.
+- **Validation** : l'API seule. Ses messages sont affichés sous chaque champ (`fields`).
+- **Trois résultats** : `ok` ; `refused`, rien n'est écrit ; `uncertain` (délai dépassé, erreur 5xx),
+  l'écriture a peut-être abouti. Aucun nouvel essai automatique, et le message le dit.
+- **Conflit de version** : le formulaire envoie la version lue à son ouverture et les seuls champs
+  modifiés. Après un 409, la saisie reste affichée ; seul un rechargement permet de réécrire.
+- **JavaScript requis** : le bouton d'envoi reste inactif tant qu'il n'est pas chargé.
+- **Fins de ligne** : un `<textarea>` remplace CRLF et CR par LF. Le reste du texte est gardé au
+  caractère près, espaces et sauts de ligne de bord compris. Repartir d'une version en CRLF la
+  convertit donc en LF (le formulaire le dit) ; la restaurer la copie à l'identique, côté API.
 
 ## Primitives (`src/components/ui`)
 

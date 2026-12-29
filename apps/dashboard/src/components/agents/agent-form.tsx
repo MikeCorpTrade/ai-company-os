@@ -199,7 +199,7 @@ export function AgentForm({
         </Field>
         <Field
           label={FIELD_LABELS.department}
-          description="Code en minuscules, chiffres et tirets, par exemple « strategie »."
+          description="Code en minuscules, chiffres et tirets, par exemple «&nbsp;strategie&nbsp;»."
           error={fieldError(failure, "department")}
         >
           {(control) => (

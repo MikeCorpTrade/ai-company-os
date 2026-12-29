@@ -11,7 +11,7 @@ export function TextLink({
     <Link
       href={href}
       prefetch={false}
-      className="w-fit text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="w-fit text-sm wrap-anywhere underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       {children}
     </Link>
