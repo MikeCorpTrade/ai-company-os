@@ -4,7 +4,7 @@
 - **Date** : 2026-12-16
 - **Décideur** : CEO (sur proposition du CTO)
 - **Remplace partiellement** : ADR-0013 (branches `hotfix/…`)
-- **Modifié par** : [ADR-0016](0016-release-and-qa-set-done.md) (« Done » automatique après release + QA)
+- **Modifié par** : [ADR-0016](0016-release-and-qa-set-done.md) (clôture automatique des tâches et des bugs après release + QA ; US et TS toujours acceptées à la main)
 
 ## Contexte
 

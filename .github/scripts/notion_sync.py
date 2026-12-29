@@ -22,10 +22,11 @@ Contract (docs/NOTION_INTEGRATION.md; ADR-0016 in ai-company-os, ADR-0009 in wea
 - PR into develop: links (PR URL, branch) on the records the PR names. An open draft PR = In
   Progress (from any non-terminal status, In Review included); a PR ready for review = In Review
   (forward only); merged into develop = In Review; a Task's parents move to In Progress.
-- Done (ADR-0016 / ADR-0009): a Task is Done when the PR that names it carries the QA label
-  "qa:ok" AND is shipped by a merged release PR develop -> main (whichever comes last). A story or
-  bug with Tasks is Done/Closed only when all its Tasks are Done; one without Tasks follows the
-  Task rule itself. A Bug's done status is Closed.
+- Done: a Task is Done when the PR that names it carries the QA label "qa:ok" AND is shipped by a
+  merged release PR develop -> main (whichever comes last). US and TS are never auto-closed:
+  completing their Tasks is technical progress, not product acceptance. Their Done status is
+  assigned manually in Notion after every acceptance criterion is verified. Bugs retain the
+  automated QA + release closure rule; a Bug's done status is Closed.
 - Notion or GitHub being unreachable, rate-limited, misconfigured or answering with a non-JSON
   body never fails the job: it reports a warning and exits 0. Programming errors still fail.
 
@@ -630,22 +631,26 @@ def set_done(run: Run, kind: str, page: dict[str, Any], label: str) -> None:
     print(f"{label}: status {status!r} -> {contract.done!r}")
 
 
-def roll_up(run: Run, kind: str, parent: dict[str, Any]) -> None:
-    """A story or bug with Tasks is done only when every one of its Tasks is terminal (Done)."""
-    tasks = child_tasks(run, parent, kind)
+def roll_up_bug(run: Run, parent: dict[str, Any]) -> None:
+    """A Bug with Tasks is closed only when every Task is Done."""
+    tasks = child_tasks(run, parent, "BUG")
     if not tasks:
         return
     if not all(
         normalize_id(t["id"]) in run.done_ids or is_terminal("TASK", current_status(t)) for t in tasks
     ):
-        print(f"{label_of(kind, parent)}: {len(tasks)} task(s), not all Done; status kept.")
+        print(f"{label_of('BUG', parent)}: {len(tasks)} task(s), not all Done; status kept.")
         return
-    set_done(run, kind, parent, f"{label_of(kind, parent)} (all tasks Done)")
+    set_done(run, "BUG", parent, f"{label_of('BUG', parent)} (all tasks Done)")
 
 
 def apply_done(run: Run, pr: dict[str, Any]) -> None:
-    """Released and QA OK: the PR's Tasks are Done and their parents roll up; a story or bug named
-    by the PR rolls up from its Tasks, or is done itself when it has none."""
+    """Released and QA OK: close shipped Tasks and Bugs; US/TS still require product acceptance.
+
+    Task completion and release prove technical delivery only. They cannot prove that every
+    business acceptance criterion is satisfied, so only a human product owner may set a US/TS Done
+    status directly in Notion.
+    """
     branch = (pr.get("head") or {}).get("ref", "")
     for identifier in extract_ids(pr.get("title", ""), branch, pr.get("body") or ""):
         page = resolve(run, identifier).page
@@ -655,11 +660,23 @@ def apply_done(run: Run, pr: dict[str, Any]) -> None:
         if kind == "TASK":
             set_done(run, kind, page, identifier)
             for parent_kind, parent in task_parents(run, page):
-                roll_up(run, parent_kind, parent)
-        elif child_tasks(run, page, kind):
-            roll_up(run, kind, page)
+                if parent_kind == "BUG":
+                    roll_up_bug(run, parent)
+                else:
+                    print(
+                        f"{label_of(parent_kind, parent)}: task delivered; "
+                        "product acceptance remains pending in Notion."
+                    )
+        elif kind == "BUG":
+            if child_tasks(run, page, kind):
+                roll_up_bug(run, page)
+            else:
+                set_done(run, kind, page, identifier)
         else:
-            set_done(run, kind, page, identifier)
+            print(
+                f"{identifier}: technical delivery recorded; US/TS Done requires "
+                "explicit product acceptance in Notion."
+            )
 
 
 def released_after(run: Run, pr: dict[str, Any]) -> bool:
