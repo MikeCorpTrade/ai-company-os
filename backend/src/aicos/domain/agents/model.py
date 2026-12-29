@@ -1,4 +1,4 @@
-"""Table ``agents`` (TS-028).
+"""Tables ``agents`` (TS-028) et ``agent_status_events`` (TS-020).
 
 Les contraintes répètent en base les règles du domaine (``profile.py``) : une écriture qui
 contourne l'application est refusée aussi. Toute évolution passe par une migration Alembic.
@@ -10,10 +10,12 @@ from uuid import UUID
 
 from sqlalchemy import (
     ARRAY,
+    BigInteger,
     CheckConstraint,
     DateTime,
     Enum,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     String,
@@ -25,7 +27,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from aicos.db import Base
-from aicos.domain.agents.enums import AgentLevel, AgentStatus
+from aicos.domain.agents.enums import AgentLevel, AgentStatus, StatusSource
 from aicos.domain.agents.ids import uuid7
 
 # Code en minuscules : « strategy », « human-resources ».
@@ -75,6 +77,8 @@ class Agent(Base):
     )
     # Sans clé étrangère ni écriture possible jusqu'à agent_model_configs (TS-037).
     model_config_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # Dernier état écrit par le runtime. L'API lit l'état effectif (``repository.py``) : il devient
+    # ``offline`` sans écriture quand plus aucun worker n'est vivant.
     status: Mapped[AgentStatus] = mapped_column(
         _varchar_enum(AgentStatus, 16),
         default=AgentStatus.OFFLINE,
@@ -111,3 +115,32 @@ class Agent(Base):
 
     def __repr__(self) -> str:
         return f"<Agent {self.id}>"
+
+
+class AgentStatusEvent(Base):
+    """Historique des statuts, en ajout seul : un trigger (migration 0003) refuse le reste."""
+
+    __tablename__ = "agent_status_events"
+
+    # Compteur et non UUID : il donne l'ordre exact des événements d'un même agent.
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    agent_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="RESTRICT"))
+    from_status: Mapped[AgentStatus] = mapped_column(_varchar_enum(AgentStatus, 16))
+    to_status: Mapped[AgentStatus] = mapped_column(_varchar_enum(AgentStatus, 16))
+    source: Mapped[StatusSource] = mapped_column(_varchar_enum(StatusSource, 16))
+    # Code court et stable, jamais un message d'erreur brut.
+    reason: Mapped[str] = mapped_column(String(64))
+    correlation_id: Mapped[UUID] = mapped_column(Uuid)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+
+    __table_args__ = (
+        CheckConstraint(_in_enum("from_status", AgentStatus), name="from_status"),
+        CheckConstraint(_in_enum("to_status", AgentStatus), name="to_status"),
+        CheckConstraint("from_status <> to_status", name="status_changes"),
+        CheckConstraint(_in_enum("source", StatusSource), name="source"),
+        CheckConstraint("reason ~ '^[a-z][a-z0-9_]*$'", name="reason_code"),
+        Index("ix_agent_status_events_agent_id_id", "agent_id", "id"),
+    )

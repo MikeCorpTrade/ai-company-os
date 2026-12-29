@@ -16,7 +16,9 @@ Variables d'environnement préfixées `AICOS_` (ou fichier `.env`, jamais commit
 | `AICOS_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Noms acceptés dans l'en-tête `Host`, sans port ni joker |
 | `AICOS_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Origines acceptées dans l'en-tête `Origin`, en plus de celle de l'API |
 | `AICOS_WORKER_POLL_INTERVAL_SECONDS` | `1.0` | Intervalle de polling du worker |
-| `AICOS_WORKER_HEARTBEAT_FILE` | aucun | Fichier touché à chaque tour du worker (healthcheck Docker) |
+| `AICOS_WORKER_HEARTBEAT_INTERVAL_SECONDS` | `10` | Intervalle du heartbeat du worker en base |
+| `AICOS_WORKER_OFFLINE_AFTER_SECONDS` | `30` | Silence du worker au bout duquel les agents sont `offline` ; au moins deux intervalles |
+| `AICOS_WORKER_HEARTBEAT_FILE` | aucun | Fichier touché à chaque heartbeat enregistré (healthcheck Docker) |
 
 Aucune variable secrète n'a de valeur par défaut : si elle manque, le démarrage échoue.
 
@@ -50,6 +52,18 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
 - **Pas de login avant E1** : l'API reste locale. L'acteur audité est fixé côté serveur
   (`ceo-local`). Toute requête dont `Host` ou `Origin` n'est pas autorisé
   reçoit 403 (`host_not_allowed`, `origin_not_allowed`), contre le DNS rebinding (TS-014).
+
+### Statut runtime (TS-020)
+
+[ADR-0020](../docs/adr/0020-agent-status-and-worker-heartbeat.md) : matrice, heartbeat et seuils.
+
+- **Lecture seule** : `status` est posé par le worker. Aucun endpoint ne le modifie.
+- **`offline`** : calculé à la lecture quand plus aucun worker n'a émis de heartbeat dans le délai.
+  Un agent neuf l'est aussi, jusqu'au prochain heartbeat (10 s au plus), puis passe à `idle`.
+- **Historique** : table `agent_status_events`, en ajout seul. Une panne du worker y est inscrite à
+  son retour, à la date réelle.
+- **Écrire un statut** (runtime seulement) : `aicos.domain.agents.change_status`, seule fonction
+  autorisée ; elle vérifie la matrice et ajoute l'événement dans la même transaction.
 
 ### Audit
 

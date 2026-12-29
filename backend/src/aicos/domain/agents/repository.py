@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Table, exists, func, insert, literal, or_, select, update
+from sqlalchemy import Table, case, exists, func, insert, literal, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.dml import ReturningInsert, ReturningUpdate
@@ -29,6 +29,7 @@ from aicos.domain.agents.profile import (
     reject_foreign_fields,
     validate_profile,
 )
+from aicos.domain.workers import any_worker_alive
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 100
@@ -37,6 +38,13 @@ MAX_SEARCH_LENGTH = 200
 # Requêtes sur la table et non sur l'entité ORM : chaque lecture reflète la base, sans passer par
 # les objets déjà chargés dans la session.
 _agents = cast(Table, Agent.__table__)
+
+# Statut effectif : sans worker vivant, l'agent est ``offline`` quel que soit le dernier état écrit
+# (ADR-0020). Utilisé par toute lecture, filtre compris.
+_status = case((any_worker_alive(), _agents.c.status), else_=AgentStatus.OFFLINE)
+_record = [
+    _status.label("status") if column is _agents.c.status else column for column in _agents.c
+]
 
 # Verrou consultatif de transaction, pris par toute écriture qui dépend de la hiérarchie. Sans
 # lui, « A supervisé par B » et « B supervisé par A » en parallèle formeraient une boucle.
@@ -54,13 +62,13 @@ class AgentRepository:
             await self._lock_hierarchy()
             await self._check_supervisor_is_active(profile.supervisor_id)
         created = await self._write(
-            insert(_agents).values(**profile.model_dump()).returning(*_agents.c)
+            insert(_agents).values(**profile.model_dump()).returning(*_record)
         )
         return cast(AgentRecord, created)  # INSERT … RETURNING renvoie toujours une ligne
 
     async def get(self, agent_id: UUID, *, include_deleted: bool = False) -> AgentRecord:
         """Lit un agent ; lève ``AgentNotFoundError`` s'il est absent, ou supprimé par défaut."""
-        statement = select(*_agents.c).where(_agents.c.id == agent_id)
+        statement = select(*_record).where(_agents.c.id == agent_id)
         if not include_deleted:
             statement = statement.where(_agents.c.deleted_at.is_(None))
         row = (await self._session.execute(statement)).mappings().one_or_none()
@@ -87,13 +95,13 @@ class AgentRepository:
         """
         if not 1 <= limit <= MAX_PAGE_SIZE:
             raise InvalidAgentError({"limit": f"doit être compris entre 1 et {MAX_PAGE_SIZE}"})
-        statement = select(*_agents.c).order_by(_agents.c.id).limit(limit)
+        statement = select(*_record).order_by(_agents.c.id).limit(limit)
         if not include_deleted:
             statement = statement.where(_agents.c.deleted_at.is_(None))
         if after_id is not None:
             statement = statement.where(_agents.c.id > after_id)
         if status is not None:
-            statement = statement.where(_agents.c.status == status)
+            statement = statement.where(_status == status)
         if department is not None:
             statement = statement.where(_agents.c.department == department)
         if level is not None:
@@ -146,7 +154,7 @@ class AgentRepository:
                 _agents.c.deleted_at.is_(None),
             )
             .values(**delta, version=_agents.c.version + 1, updated_at=func.clock_timestamp())
-            .returning(*_agents.c)
+            .returning(*_record)
         )
         if updated is None:
             # Modifié ou supprimé par une autre transaction depuis la lecture ci-dessus.
@@ -170,7 +178,7 @@ class AgentRepository:
             update(_agents)
             .where(_agents.c.id == agent_id, _agents.c.deleted_at.is_(None))
             .values(deleted_at=now, updated_at=now)
-            .returning(*_agents.c)
+            .returning(*_record)
         )
         return deleted or await self.get(agent_id, include_deleted=True)
 

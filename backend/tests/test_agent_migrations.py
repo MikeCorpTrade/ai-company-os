@@ -1,5 +1,5 @@
-"""Migration ``0002`` sur PostgreSQL : aller-retour à vide et peuplée, dérive modèle/migration
-(TS-028, CA4 ; TASK-035 et TASK-037)."""
+"""Migrations ``0002`` et ``0003`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
 import os
@@ -84,6 +84,19 @@ def test_upgrade_downgrade_upgrade(empty_url: str, populated: bool) -> None:
     assert run(empty_url, "SELECT * FROM schema_info") == schema_info
 
 
+def test_downgrade_0003_leaves_no_status_without_heartbeat(empty_url: str) -> None:
+    migrate(empty_url, "upgrade", "head")
+    run(empty_url, INSERT_AGENT, {"id": uuid7(), "name": "Ada", "supervisor_id": None})
+    run(empty_url, "UPDATE agents SET status = 'idle'")
+
+    migrate(empty_url, "downgrade", "0002")
+
+    assert run(empty_url, "SELECT name, status FROM agents") == [("Ada", "offline")]
+    assert tables(empty_url) == {"alembic_version", "schema_info", "agents"}
+    assert run(empty_url, "SELECT proname FROM pg_proc WHERE proname LIKE '%append_only'") == []
+    migrate(empty_url, "upgrade", "head")
+
+
 def test_alembic_check_detects_real_drift_only(empty_url: str) -> None:
     migrate(empty_url, "upgrade", "head")
     migrate(empty_url, "check")  # schema_info, sans modèle, est la seule table ignorée
@@ -95,44 +108,50 @@ def test_alembic_check_detects_real_drift_only(empty_url: str) -> None:
     assert "rogue" in result.stderr + result.stdout
 
 
-async def _describe(connection: AsyncConnection) -> dict[str, list[tuple[Any, ...]]]:
-    """Définition complète de ``agents`` dans le schéma courant, lue dans le catalogue."""
+async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[tuple[Any, ...]]]:
+    """Définition complète de ``table`` dans le schéma courant, lue dans le catalogue."""
     queries = {
         "columns": """
             SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
-                   pg_get_expr(d.adbin, d.adrelid)
+                   pg_get_expr(d.adbin, d.adrelid), a.attidentity::text
             FROM pg_attribute a
             LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-            WHERE a.attrelid = 'agents'::regclass AND a.attnum > 0 ORDER BY 1""",
+            WHERE a.attrelid = CAST(:table AS regclass) AND a.attnum > 0 ORDER BY 1""",
         "constraints": """
             SELECT conname, contype::text, pg_get_constraintdef(oid)
-            FROM pg_constraint WHERE conrelid = 'agents'::regclass ORDER BY 1""",
+            FROM pg_constraint WHERE conrelid = CAST(:table AS regclass) ORDER BY 1""",
         "indexes": """
             SELECT indexname, replace(indexdef, ' ON ' || schemaname || '.', ' ON ')
             FROM pg_indexes
-            WHERE tablename = 'agents' AND schemaname = current_schema() ORDER BY 1""",
+            WHERE tablename = :table AND schemaname = current_schema() ORDER BY 1""",
     }
     return {
-        name: [tuple(row) for row in await connection.execute(text(query))]
+        name: [tuple(row) for row in await connection.execute(text(query), {"table": table})]
         for name, query in queries.items()
     }
 
 
 @pytest.mark.anyio
-async def test_model_and_migration_define_the_same_table(engine: AsyncEngine) -> None:
+@pytest.mark.parametrize(
+    ("table", "columns", "checks", "indexes"),
+    [("agents", 16, 10, 5), ("workers", 4, 1, 1), ("agent_status_events", 9, 5, 2)],
+)
+async def test_model_and_migration_define_the_same_table(
+    engine: AsyncEngine, table: str, columns: int, checks: int, indexes: int
+) -> None:
     """``alembic check`` ignore les CHECK et compare mal les index d'expression : on compare donc
     dans le catalogue la table migrée et celle que le modèle créerait."""
     async with engine.connect() as connection:
-        migrated = await _describe(connection)
+        migrated = await _describe(connection, table)
         await connection.execute(text("CREATE SCHEMA from_model"))
         await connection.execute(text("SET LOCAL search_path TO from_model"))
         await connection.run_sync(metadata.create_all, checkfirst=False)
-        from_model = await _describe(connection)
+        from_model = await _describe(connection, table)
         await connection.rollback()
 
-    assert len(migrated["columns"]) == 16
-    assert len([row for row in migrated["constraints"] if row[1] == "c"]) == 10
-    assert len(migrated["indexes"]) == 5
+    assert len(migrated["columns"]) == columns
+    assert len([row for row in migrated["constraints"] if row[1] == "c"]) == checks
+    assert len(migrated["indexes"]) == indexes
     assert migrated == from_model
 
 
