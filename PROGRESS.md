@@ -82,11 +82,11 @@ Aucun développement en cours. TS-014 (PR #52) est mergée dans `develop`.
 
 1. **CEO** : poser `qa:ok` sur #52 si elle est validée. Les US et TS se closent à la main dans Notion (PR #50).
 2. **CEO** : reconstruire les images (`docker compose --profile core up -d --build --wait`).
-3. **CEO** : désigner formellement le responsable technique qui validera l'ADR de TS-020 (matrice, contrat heartbeat, seuil), puis approuver cet ADR. Aucun code de TS-020 avant.
+3. **Claude (CTO)** : rédiger l'ADR de TS-020 (matrice, contrat heartbeat, seuil, intégration worker E4/E6). **CEO** : l'approuver. Aucun code de TS-020 avant.
 4. **Claude, en parallèle** : TS-079 / TASK-060 (shell et navigation limitée aux pages livrées).
 5. **PO** :
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
-   - TS-028 : citer `responsibilities` dans le CA1 et préciser l'unicité du nom ;
+   - TS-028 : citer `responsibilities` dans le CA1 ;
    - clarifier le thème, présent dans TS-062 et TS-078 ;
    - décider si un agent est rattaché à une Business Unit ;
    - traiter les autres écarts de l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
@@ -125,6 +125,8 @@ Aucun développement en cours. TS-014 (PR #52) est mergée dans `develop`.
 | 2026-12-28 | Merges de #40 à #45 par Claude sur demande du CEO | Session CEO |
 | 2026-12-29 | TS-014 lancée ; tests navigateur des primitives ajoutés à la CI | Session CEO, PR #52 |
 | 2026-12-29 | Arbitrages du PO : TS-020 avant TS-035, activation explicite des instructions, `offline` = absence de heartbeat du worker | PR #51 |
+| 2026-12-29 | Claude nommé CTO ; il rédige et valide l'ADR heartbeat de TS-020, approuvé par le CEO | Session CEO |
+| 2026-12-29 | Échec terminal : run `failed`, agent `error` ; chaque EPIC est acceptée sur ses propres livrables ; l'interface relève d'E8/E34 | Session CEO (décisions PO) |
 | 2026-12-29 | US et TS acceptées à la main dans Notion ; la sync ne clôt que les tâches et les bugs | PR #50, ADR-0016 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
