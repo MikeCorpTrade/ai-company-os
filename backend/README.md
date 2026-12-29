@@ -83,12 +83,33 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
   l'identifiant à épingler dans un run (TS-023, TS-040). L'activer ne change pas la `version` du profil.
 - **Audit** : le hash est journalisé, jamais le contenu. 50 000 caractères au maximum.
 
+### Permissions (TS-036)
+
+| Opération | Effet |
+|---|---|
+| `GET /capabilities` | Catalogue des capacités, avec leur risque et leur périmètre |
+| `GET /agents/{id}/permissions` | Permissions effectives ; `history=true` ajoute les révoquées ; `limit` et `cursor` |
+| `POST /agents/{id}/permissions` | Accorde `capability` dans `business_unit`, avec `reason` |
+| `POST /agents/{id}/permissions/{permission_id}/revoke` | Révoque, avec `reason` ; définitif |
+| `GET /agents/{id}/permissions/check` | Résultat du contrôle et motif du refus, sans rien modifier |
+
+- **Refus par défaut** : un agent neuf n'a aucune capacité. Le catalogue est dans le code
+  (`aicos.governance.capabilities`) ; en ajouter une exige une revue de sécurité.
+- **Contrôle** : `aicos.domain.agents.permissions.authorize`, à appeler avant chaque action d'un
+  outil. Il vérifie la capacité, la Business Unit exacte et que l'agent est `thinking` ou `working`.
+- **Écriture** : `permission_admin`, importé par la seule route de l'API (un test le vérifie). Le
+  worker et les outils ne doivent jamais y avoir accès.
+- **Historique** : un trigger refuse toute suppression et toute modification autre qu'une révocation.
+- **Business Unit** : code libre jusqu'à la table `business_units` (E3). Une permission vers une unité
+  inexistante est acceptée ; elle deviendrait utilisable si une unité prenait ce code. La migration
+  d'E3 devra donc vérifier les permissions existantes.
+
 ### Audit
 
 Chaque création ou modification validée écrit une ligne JSON sur la sortie standard de l'API
 (`docker compose logs api`) : `type` (`audit`), `id`, `occurred_at`, `actor`, `action`
-(`agent.created`, `agent.updated`), `target`, `version` et `delta` (avant et après, champs modifiés
-seulement). Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
+(`agent.created`, `agent.updated`), `target`, `version`, `context` (repères inchangés,
+comme l'agent d'une permission) et `delta` (avant et après, champs modifiés seulement). Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
 
 Limite jusqu'à TS-072 (`audit_log` en base) : l'événement est écrit juste après le commit ; un arrêt
 du processus entre les deux le perd, et la conservation est celle des logs du conteneur.

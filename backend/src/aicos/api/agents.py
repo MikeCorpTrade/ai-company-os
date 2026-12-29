@@ -1,7 +1,7 @@
 """Endpoints de gestion des agents (TS-029).
 
 Hors de ce CRUD : suppression et désactivation (TS-034), statut runtime (TS-020), instructions
-(``instructions.py``), permissions (TS-036) et modèle LLM (TS-037).
+(``instructions.py``), permissions (``permissions.py``) et modèle LLM (TS-037).
 """
 
 from typing import Annotated

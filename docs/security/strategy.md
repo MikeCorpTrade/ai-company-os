@@ -37,6 +37,8 @@ Livrée par l'EPIC E1 en **P1.5**, après le MVP fonctionnel et avant toute expo
 - Chaque outil déclare sa capacité requise, son scope de BU et son niveau de risque.
 - Les outils de gouvernance (permissions, sécurité, budgets) **n'existent pas côté agent**. Le seul outil disponible est la demande d'approbation.
 - Un agent ne peut donc jamais modifier ses propres permissions, ni celles d'un autre.
+- **Permissions (TS-036)** : aucune par défaut ; catalogue fermé dans le code ; chaque attribution vise une seule BU, avec acteur, date et motif. `authorize` est appelé avant chaque action, sans mémoriser le résultat.
+- **Limites** : jusqu'à E1, toute personne ou tout programme qui atteint l'API locale peut accorder une permission. L'API et le worker partagent le même rôle PostgreSQL : c'est le code, vérifié par un test, qui prive le worker de l'écriture.
 
 ### Approbations
 

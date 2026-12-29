@@ -42,6 +42,8 @@ class AuditEvent(_Frozen):
     action: str
     target: AuditTarget
     version: int
+    # Repères inchangés, utiles pour lire l'événement seul (agent concerné, capacité…).
+    context: dict[str, str] = Field(default_factory=dict)
     delta: dict[str, FieldChange]
 
 
