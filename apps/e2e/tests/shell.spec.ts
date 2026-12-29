@@ -1,7 +1,7 @@
 /**
- * Shell et navigation (TASK-060). Seules les routes livrées sont testées : aujourd'hui la vue
- * d'ensemble, plus la page 404. Next.js recharge toujours le document en quittant une 404 : la
- * persistance du shell se vérifie donc sur le lien du menu, à étendre avec la deuxième route.
+ * Shell et navigation (TASK-060). Seules les routes livrées sont testées, plus la page 404.
+ * Next.js recharge toujours le document en quittant une 404 : la persistance du shell se vérifie
+ * donc entre deux pages livrées.
  */
 import { expect, test, type Page } from "@playwright/test";
 
@@ -100,6 +100,30 @@ test("le retour depuis la 404, au clavier, garde le thème choisi", async ({
   await expect(page.locator("html")).toHaveClass("dark");
 });
 
+test("le shell reste en place entre deux pages livrées", async ({ page }) => {
+  await page.goto("/");
+  // Choisir un thème prouve aussi que le JavaScript est chargé : le lien est alors intercepté.
+  await page.getByRole("radio", { name: "Sombre" }).check();
+  await expect(page.locator("html")).toHaveClass("dark");
+  await page
+    .getByRole("banner")
+    .evaluate((header) => header.setAttribute("data-marque", "posée"));
+
+  for (const [label, path] of [
+    ["Agents", "/agents"],
+    ["Vue d'ensemble", "/"],
+  ] as const) {
+    await menu(page).getByRole("link", { name: label }).press("Enter");
+    await expect(page).toHaveURL(path);
+    await expect(pageTitle(page)).toHaveText(label);
+    await expect(activeLink(page)).toHaveText(label);
+    await expect(page.getByRole("banner")).toHaveAttribute(
+      "data-marque",
+      "posée",
+    );
+  }
+});
+
 test("un lien du menu renouvelle la page sans recharger le shell", async ({
   page,
 }) => {
@@ -134,7 +158,7 @@ for (const { name, width, height, sidebar } of [
   }) => {
     await page.setViewportSize({ width, height });
 
-    for (const path of ["/", "/absent"]) {
+    for (const path of ["/", "/agents", "/absent"]) {
       await page.goto(path);
       await expect(pageTitle(page)).toBeVisible();
       await expect(menu(page).getByRole("link").first()).toBeInViewport();

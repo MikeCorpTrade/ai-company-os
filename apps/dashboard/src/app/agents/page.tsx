@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+
+import { AgentFilters } from "@/components/agents/agent-filters";
+import { AgentList } from "@/components/agents/agent-list";
+import { LoadingBoundary } from "@/components/shell/loading-boundary";
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
+import { readListParams } from "@/lib/agents";
+import { getAgents, type AgentListParams } from "@/lib/api";
+
+export const metadata: Metadata = {
+  title: "Agents · AI Company OS",
+};
+
+export default async function AgentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = readListParams(await searchParams);
+
+  return (
+    <>
+      <h1 className="text-3xl font-semibold tracking-tight">Agents</h1>
+      <AgentFilters params={params} />
+      <LoadingBoundary
+        fallback={
+          <SkeletonGroup label="Chargement des agents…">
+            <Skeleton className="h-80 rounded-lg" />
+          </SkeletonGroup>
+        }
+      >
+        <Results params={params} />
+      </LoadingBoundary>
+    </>
+  );
+}
+
+async function Results({ params }: { params: AgentListParams }) {
+  return <AgentList params={params} result={await getAgents(params)} />;
+}
