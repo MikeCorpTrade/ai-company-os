@@ -41,9 +41,10 @@ _agents = cast(Table, Agent.__table__)
 
 # Statut effectif : sans worker vivant, l'agent est ``offline`` quel que soit le dernier état écrit
 # (ADR-0020). Utilisé par toute lecture, filtre compris.
-_status = case((any_worker_alive(), _agents.c.status), else_=AgentStatus.OFFLINE)
+effective_status = case((any_worker_alive(), _agents.c.status), else_=AgentStatus.OFFLINE)
 _record = [
-    _status.label("status") if column is _agents.c.status else column for column in _agents.c
+    effective_status.label("status") if column is _agents.c.status else column
+    for column in _agents.c
 ]
 
 # Verrou consultatif de transaction, pris par toute écriture qui dépend de la hiérarchie. Sans
@@ -101,7 +102,7 @@ class AgentRepository:
         if after_id is not None:
             statement = statement.where(_agents.c.id > after_id)
         if status is not None:
-            statement = statement.where(_status == status)
+            statement = statement.where(effective_status == status)
         if department is not None:
             statement = statement.where(_agents.c.department == department)
         if level is not None:

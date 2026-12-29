@@ -74,3 +74,26 @@ class InstructionIntegrityError(AgentError):
     def __init__(self, version_id: UUID) -> None:
         self.version_id = version_id
         super().__init__(f"Version d'instructions altérée : {version_id}")
+
+
+class PermissionAlreadyGrantedError(AgentError):
+    """L'agent a déjà cette capacité dans cette Business Unit."""
+
+    def __init__(self) -> None:
+        super().__init__("Permission déjà accordée")
+
+
+class PermissionNotFoundError(AgentError):
+    """Permission inexistante, ou appartenant à un autre agent."""
+
+    def __init__(self, permission_id: UUID) -> None:
+        self.permission_id = permission_id
+        super().__init__(f"Permission introuvable : {permission_id}")
+
+
+class PermissionAlreadyRevokedError(AgentError):
+    """Une révocation est définitive : pour rendre l'accès, il faut une nouvelle attribution."""
+
+    def __init__(self, permission_id: UUID) -> None:
+        self.permission_id = permission_id
+        super().__init__(f"Permission déjà révoquée : {permission_id}")

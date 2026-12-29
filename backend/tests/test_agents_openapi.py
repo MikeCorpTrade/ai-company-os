@@ -7,7 +7,13 @@ from pydantic import TypeAdapter
 
 from aicos.api import create_app
 from aicos.api.errors import ApiError
-from aicos.api.schemas import AgentCreate, AgentRead, AgentUpdate, InstructionCreate
+from aicos.api.schemas import (
+    AgentCreate,
+    AgentRead,
+    AgentUpdate,
+    InstructionCreate,
+    PermissionGrant,
+)
 from aicos.domain.agents import AgentProfile
 from tests.api_client import api_settings
 
@@ -76,6 +82,11 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
         ("/agents/{agent_id}/instructions/active", "put", _WRITE | {"200"}),
         ("/agents/{agent_id}/instructions/{version_id}", "get", _READ),
         ("/agents/{agent_id}/instructions/{version_id}/restore", "post", _WRITE | {"201"}),
+        ("/capabilities", "get", {"200", "403", "422", "500", "503"}),
+        ("/agents/{agent_id}/permissions", "get", _READ),
+        ("/agents/{agent_id}/permissions", "post", _WRITE | {"201", "409"}),
+        ("/agents/{agent_id}/permissions/check", "get", _READ),
+        ("/agents/{agent_id}/permissions/{permission_id}/revoke", "post", _WRITE | {"200", "409"}),
     ],
 )
 def test_documented_statuses_and_errors(path: str, method: str, statuses: set[str]) -> None:
@@ -108,6 +119,12 @@ def test_only_the_expected_operations_exist() -> None:
         ("/agents/{agent_id}/instructions/active", "put"),
         ("/agents/{agent_id}/instructions/{version_id}", "get"),
         ("/agents/{agent_id}/instructions/{version_id}/restore", "post"),
+        # Aucune modification ni suppression d'une permission : elle est révoquée.
+        ("/capabilities", "get"),
+        ("/agents/{agent_id}/permissions", "get"),
+        ("/agents/{agent_id}/permissions", "post"),
+        ("/agents/{agent_id}/permissions/check", "get"),
+        ("/agents/{agent_id}/permissions/{permission_id}/revoke", "post"),
     }
 
 
@@ -144,7 +161,7 @@ def test_list_parameters() -> None:
     }
 
 
-@pytest.mark.parametrize("model", [AgentCreate, AgentUpdate, InstructionCreate])
+@pytest.mark.parametrize("model", [AgentCreate, AgentUpdate, InstructionCreate, PermissionGrant])
 def test_examples_are_valid(model: type) -> None:
     for example in SCHEMAS[model.__name__]["examples"]:
         TypeAdapter(model).validate_python(example)

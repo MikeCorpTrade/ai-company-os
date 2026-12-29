@@ -1,5 +1,5 @@
-"""Tables ``agents`` (TS-028), ``agent_status_events`` (TS-020) et ``agent_instruction_versions``
-(TS-035).
+"""Tables ``agents`` (TS-028), ``agent_status_events`` (TS-020), ``agent_instruction_versions``
+(TS-035) et ``agent_permissions`` (TS-036).
 
 Les contraintes répètent en base les règles du domaine (``profile.py``) : une écriture qui
 contourne l'application est refusée aussi. Toute évolution passe par une migration Alembic.
@@ -42,6 +42,10 @@ UNIQUE_ACTIVE_NAME_INDEX = "uq_agents_lower_name_active"
 
 MAX_INSTRUCTIONS_LENGTH = 50_000
 MAX_COMMENT_LENGTH = 500
+
+BUSINESS_UNIT_PATTERN = DEPARTMENT_PATTERN
+MAX_BUSINESS_UNIT_LENGTH = 64
+MAX_REASON_LENGTH = 500
 
 
 def _varchar_enum(enum: type[StrEnum], length: int) -> Enum:
@@ -191,4 +195,48 @@ class AgentInstructionVersion(Base):
             name="content_length",
         ),
         CheckConstraint("content_sha256 ~ '^[0-9a-f]{64}$'", name="content_sha256_format"),
+    )
+
+
+class AgentPermission(Base):
+    """Capacité accordée dans une Business Unit. Un trigger (migration 0005) n'autorise qu'une
+    modification : la révocation, une seule fois."""
+
+    __tablename__ = "agent_permissions"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
+    agent_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="RESTRICT"))
+    capability: Mapped[str] = mapped_column(String(64))
+    # Code libre tant que la table business_units n'existe pas (E3).
+    business_unit: Mapped[str] = mapped_column(String(MAX_BUSINESS_UNIT_LENGTH))
+    granted_by: Mapped[str] = mapped_column(String(120))
+    granted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    grant_reason: Mapped[str] = mapped_column(String(MAX_REASON_LENGTH))
+    revoked_by: Mapped[str | None] = mapped_column(String(120))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoke_reason: Mapped[str | None] = mapped_column(String(MAX_REASON_LENGTH))
+
+    __table_args__ = (
+        CheckConstraint(
+            r"capability ~ '^[a-z]+(_[a-z]+)*\.[a-z]+(_[a-z]+)*$'", name="capability_format"
+        ),
+        CheckConstraint(f"business_unit ~ '{BUSINESS_UNIT_PATTERN}'", name="business_unit_format"),
+        CheckConstraint(r"grant_reason ~ '\S'", name="grant_reason_not_blank"),
+        CheckConstraint(r"revoke_reason ~ '\S'", name="revoke_reason_not_blank"),
+        CheckConstraint(
+            "num_nulls(revoked_by, revoked_at, revoke_reason) IN (0, 3)",
+            name="revocation_complete",
+        ),
+        CheckConstraint("revoked_at >= granted_at", name="revoked_after_granted"),
+        Index("ix_agent_permissions_agent_id_id", "agent_id", "id"),
+        Index(
+            "uq_agent_permissions_active",
+            "agent_id",
+            "capability",
+            "business_unit",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
     )

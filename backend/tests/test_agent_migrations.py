@@ -1,4 +1,4 @@
-"""Migrations ``0002`` à ``0004`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0005`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -121,6 +121,26 @@ def test_downgrade_0004_keeps_agents(empty_url: str) -> None:
     migrate(empty_url, "upgrade", "head")
 
 
+def test_downgrade_0005_leaves_nothing_behind(empty_url: str) -> None:
+    migrate(empty_url, "upgrade", "head")
+    agent_id = uuid7()
+    run(empty_url, INSERT_AGENT, {"id": agent_id, "name": "Ada", "supervisor_id": None})
+    run(
+        empty_url,
+        "INSERT INTO agent_permissions"
+        " (id, agent_id, capability, business_unit, granted_by, grant_reason)"
+        " VALUES (:id, :agent_id, 'tasks.read', 'sales', 'ceo-local', 'Besoin validé.')",
+        {"id": uuid7(), "agent_id": agent_id},
+    )
+
+    migrate(empty_url, "downgrade", "0004")
+
+    assert run(empty_url, "SELECT name FROM agents") == [("Ada",)]
+    assert "agent_permissions" not in tables(empty_url)
+    assert run(empty_url, "SELECT proname FROM pg_proc WHERE proname LIKE '%revoke_only'") == []
+    migrate(empty_url, "upgrade", "head")
+
+
 def test_alembic_check_detects_real_drift_only(empty_url: str) -> None:
     migrate(empty_url, "upgrade", "head")
     migrate(empty_url, "check")  # schema_info, sans modèle, est la seule table ignorée
@@ -163,6 +183,7 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
         ("workers", 4, 1, 1),
         ("agent_status_events", 9, 5, 2),
         ("agent_instruction_versions", 8, 3, 3),
+        ("agent_permissions", 10, 6, 3),
     ],
 )
 async def test_model_and_migration_define_the_same_table(

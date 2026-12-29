@@ -12,6 +12,7 @@ from aicos.api.agents import router as agents_router
 from aicos.api.errors import install_error_handlers
 from aicos.api.host_guard import HostGuardMiddleware
 from aicos.api.instructions import router as instructions_router
+from aicos.api.permissions import router as permissions_router
 from aicos.api.request_guard import RequestGuardMiddleware
 from aicos.api.services import Services
 from aicos.config import ApiSettings, get_api_settings
@@ -56,6 +57,7 @@ def create_app(settings: ApiSettings | None = None, audit: AuditSink | None = No
     install_error_handlers(app)
     app.include_router(agents_router)
     app.include_router(instructions_router)
+    app.include_router(permissions_router)
 
     @app.get("/healthz", tags=["ops"])
     def healthz() -> Health:
