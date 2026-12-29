@@ -110,7 +110,13 @@ class Agent(Base):
     version: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Désactivation en cours : effacée à la réactivation, l'audit en garde la trace (TS-034).
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    disabled_by: Mapped[str | None] = mapped_column(String(120))
+    disabled_reason: Mapped[str | None] = mapped_column(String(MAX_REASON_LENGTH))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    deleted_by: Mapped[str | None] = mapped_column(String(120))
+    deleted_reason: Mapped[str | None] = mapped_column(String(MAX_REASON_LENGTH))
 
     __table_args__ = (
         # Clés composées : la version et la configuration actives sont forcément celles de l'agent.
@@ -141,6 +147,13 @@ class Agent(Base):
         CheckConstraint(_in_enum("status", AgentStatus), name="status"),
         CheckConstraint("version >= 1", name="version_positive"),
         CheckConstraint("deleted_at >= created_at", name="deleted_after_created"),
+        CheckConstraint(
+            "num_nulls(deleted_at, deleted_by, deleted_reason) IN (0, 3)", name="deletion_complete"
+        ),
+        CheckConstraint(
+            "num_nulls(disabled_at, disabled_by, disabled_reason) IN (0, 3)",
+            name="disabling_complete",
+        ),
         # Nom unique parmi les agents non supprimés, casse ignorée.
         Index(
             UNIQUE_ACTIVE_NAME_INDEX,

@@ -106,3 +106,19 @@ class ModelRefusedError(AgentError):
     def __init__(self, state: ModelState) -> None:
         self.state = state
         super().__init__(f"Modèle refusé ({state})")
+
+
+class AgentDisabledError(AgentError):
+    """Agent désactivé : aucune tâche ni aucun run ne peut lui être confié."""
+
+    def __init__(self, agent_id: UUID) -> None:
+        self.agent_id = agent_id
+        super().__init__(f"Agent désactivé : {agent_id}")
+
+
+class AgentHasSubordinatesError(AgentError):
+    """Suppression refusée : l'agent supervise encore des agents non supprimés."""
+
+    def __init__(self, agent_id: UUID) -> None:
+        self.agent_id = agent_id
+        super().__init__(f"L'agent {agent_id} supervise encore d'autres agents")

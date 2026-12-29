@@ -1,12 +1,12 @@
 """Schémas de l'API agents (TASK-038). Les règles de champ viennent du domaine (``profile.py``)."""
 
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pydantic_core import PydanticCustomError
 
-from aicos.domain.agents import AgentLevel, AgentProfile, AgentRecord, AgentStatus
+from aicos.domain.agents import AgentLevel, AgentProfile, AgentRecord, AgentState, AgentStatus
 from aicos.domain.agents.instructions import (
     DEFAULT_INSTRUCTION_PAGE_SIZE,
     DiffBlock,
@@ -109,6 +109,9 @@ class AgentListQuery(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    state: AgentState | None = Field(
+        None, description="État métier ; `deleted` n'a pas besoin de `include_deleted`."
+    )
     status: AgentStatus | None = Field(None, description="Statut runtime.")
     department: DepartmentCode | None = Field(None, description="Code exact du département.")
     level: AgentLevel | None = Field(None, description="Niveau hiérarchique.")
@@ -219,6 +222,20 @@ class PermissionGrant(BaseModel):
         description="Code exact d'une Business Unit ; ni joker, ni « toutes »."
     )
     reason: Reason
+
+
+class AgentStateChange(BaseModel):
+    """Désactivation ou réactivation, avec son motif."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reason: Reason
+
+
+class AgentDelete(AgentStateChange):
+    """Suppression logique, définitive."""
+
+    confirm: Literal[True] = Field(description="Confirmation explicite : `true` obligatoire.")
 
 
 class PermissionRevoke(BaseModel):

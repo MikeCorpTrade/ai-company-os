@@ -32,8 +32,16 @@ COLUMNS = {
     "version",
     "created_at",
     "updated_at",
+    "disabled_at",
+    "disabled_by",
+    "disabled_reason",
     "deleted_at",
+    "deleted_by",
+    "deleted_reason",
 }
+
+
+DELETE = "UPDATE agents SET deleted_at = now(), deleted_by = 'x', deleted_reason = 'x'"
 
 
 async def insert_raw(session: AsyncSession, **overrides: Any) -> UUID:
@@ -118,6 +126,8 @@ async def test_orm_round_trip_uses_python_defaults(session: AsyncSession) -> Non
         ({"avatar": "../a.png"}, "ck_agents_avatar_internal"),
         ({"status": "disabled"}, "ck_agents_status"),
         ({"version": 0}, "ck_agents_version_positive"),
+        ({"deleted_by": "x"}, "ck_agents_deletion_complete"),
+        ({"disabled_reason": "x"}, "ck_agents_disabling_complete"),
     ],
 )
 async def test_check_constraints(
@@ -228,9 +238,9 @@ async def test_name_is_unique_ignoring_case_among_active_agents(session: AsyncSe
 
 async def test_deleted_agents_do_not_reserve_their_name(session: AsyncSession) -> None:
     await insert_raw(session)
-    await session.execute(text("UPDATE agents SET deleted_at = now()"))
+    await session.execute(text(DELETE))
     await insert_raw(session)
-    await session.execute(text("UPDATE agents SET deleted_at = now()"))
+    await session.execute(text(DELETE))
 
     await insert_raw(session)
 

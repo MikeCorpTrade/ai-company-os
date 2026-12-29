@@ -64,6 +64,7 @@ class DecisionReason(StrEnum):
     NOT_GRANTED = "not_granted"
     REVOKED = "revoked"
     OUT_OF_SCOPE = "out_of_scope"
+    AGENT_DISABLED = "agent_disabled"
     AGENT_NOT_ACTING = "agent_not_acting"
 
 
@@ -107,6 +108,7 @@ async def _decide(
     # Une seule requête : statut et attributions sont lus dans le même état de la base.
     statement = select(
         effective_status.label("status"),
+        _agents.c.disabled_at,
         granted.where(in_scope, active).label("active"),
         granted.where(in_scope).label("past"),
         granted.where(active).label("elsewhere"),
@@ -114,6 +116,8 @@ async def _decide(
     row = (await session.execute(statement)).one_or_none()
     if row is None:
         return DecisionReason.AGENT_NOT_FOUND
+    if row.disabled_at is not None:
+        return DecisionReason.AGENT_DISABLED
     if row.active:
         if row.status in ACTING_STATUSES:
             return DecisionReason.GRANTED

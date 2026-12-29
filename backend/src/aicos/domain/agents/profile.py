@@ -14,7 +14,7 @@ from pydantic import (
     ValidationError,
 )
 
-from aicos.domain.agents.enums import AgentLevel, AgentStatus
+from aicos.domain.agents.enums import AgentLevel, AgentState, AgentStatus
 from aicos.domain.agents.errors import InvalidAgentError
 from aicos.domain.agents.model import AVATAR_PATTERN, DEPARTMENT_PATTERN
 
@@ -78,11 +78,17 @@ class AgentRecord(BaseModel):
     model_config_id: UUID | None
     active_instruction_version_id: UUID | None
     external_budget_cents: int
+    state: AgentState
     status: AgentStatus
     version: int
     created_at: datetime
     updated_at: datetime
+    disabled_at: datetime | None
+    disabled_by: str | None
+    disabled_reason: str | None
     deleted_at: datetime | None
+    deleted_by: str | None
+    deleted_reason: str | None
 
 
 def reject_foreign_fields(data: Mapping[str, object]) -> None:

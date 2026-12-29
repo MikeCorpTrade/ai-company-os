@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException
 
 from aicos.api.schemas import NO_CHANGE
 from aicos.domain.agents import (
+    AgentHasSubordinatesError,
     AgentNameTakenError,
     AgentNotFoundError,
     AgentVersionConflictError,
@@ -75,6 +76,10 @@ _ERRORS: dict[str, tuple[int, str]] = {
     "method_not_allowed": (405, "Méthode non autorisée"),
     "agent_version_conflict": (409, "L'agent a été modifié depuis sa lecture"),
     "agent_name_taken": (409, "Un agent non supprimé porte déjà ce nom"),
+    "agent_has_subordinates": (
+        409,
+        "Cet agent en supervise d'autres : changez d'abord leur superviseur",
+    ),
     "permission_already_granted": (409, "Cette permission est déjà accordée"),
     "permission_already_revoked": (409, "Cette permission est déjà révoquée"),
     "payload_too_large": (413, "Corps de requête trop volumineux"),
@@ -150,6 +155,7 @@ _REASONS: dict[str, Callable[[Mapping[str, Any]], str]] = {
     "int_parsing": lambda _: "entier attendu",
     "bool_parsing": lambda _: "booléen attendu",
     "greater_than_equal": lambda ctx: f"doit être supérieur ou égal à {ctx['ge']}",
+    "literal_error": lambda ctx: f"valeur attendue : {ctx['expected'].lower()}",
     "less_than_equal": lambda ctx: f"doit être inférieur ou égal à {ctx['le']}",
     "model_attributes_type": lambda _: "objet JSON attendu",
     "json_invalid": lambda _: "JSON invalide",
@@ -193,6 +199,10 @@ async def _on_not_found(_: Request, _exc: Exception) -> JSONResponse:
 
 async def _on_instructions_not_found(_: Request, _exc: Exception) -> JSONResponse:
     return error_response("instruction_version_not_found")
+
+
+async def _on_subordinates(_: Request, _exc: Exception) -> JSONResponse:
+    return error_response("agent_has_subordinates")
 
 
 async def _on_permission_not_found(_: Request, _exc: Exception) -> JSONResponse:
@@ -256,6 +266,7 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AgentNotFoundError, _on_not_found)
     app.add_exception_handler(InstructionVersionNotFoundError, _on_instructions_not_found)
     app.add_exception_handler(InstructionIntegrityError, _on_instructions_altered)
+    app.add_exception_handler(AgentHasSubordinatesError, _on_subordinates)
     app.add_exception_handler(PermissionNotFoundError, _on_permission_not_found)
     app.add_exception_handler(PermissionAlreadyGrantedError, _on_permission_granted)
     app.add_exception_handler(PermissionAlreadyRevokedError, _on_permission_revoked)
