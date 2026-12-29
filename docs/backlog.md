@@ -164,11 +164,13 @@ Rate limit en mémoire sur le login et les endpoints sensibles, derrière une in
 
 ### US-010 — Créer un agent · M · M · ⬜
 En tant que CEO, je veux créer un agent avec son identité, sa fonction et son rôle, afin d'agrandir l'organisation de façon contrôlée.
-- **CA1** : nom obligatoire ; avatar facultatif ; fonction, département/référence, description, responsabilités, objectifs, instructions initiales, configuration modèle, superviseur facultatif et niveau.
-- **CA2** : champs requis, longueurs, enums et références validés ; payload invalide sans création partielle.
-- **CA3** : statut runtime initial `offline` jusqu'à prise en charge effective par un worker.
+- **CA1** : nom obligatoire ; avatar facultatif ; fonction, département/référence, description, responsabilités, objectifs, configuration modèle, superviseur facultatif et niveau. Les instructions initiales sont facultatives ; un agent peut être créé sans version d'instructions active.
+- **CA2** : champs requis, longueurs, enums et références validés ; payload invalide : erreur exploitable, sans création partielle.
+- **CA3** : agent créé en état métier actif, avec le statut runtime `offline` jusqu'à prise en charge effective par un worker.
 - **CA4** : budget externe initial = 0 ; permissions et outils initiaux = aucun.
-- **CA5** : création auditée (acteur, date, champs non sensibles) ; aucun secret ni capacité implicite.
+- **CA5** : nom et identifiant retournés ; création auditée (acteur, date, champs non sensibles).
+- **CA6** : aucun secret ni capacité implicite. L'exécution reste interdite tant qu'aucune version d'instructions active n'existe (TS-035).
+- *Dépend de* : TS-028, TS-029, TS-035, TS-036, TS-037.
 
 ### US-011 — Consulter la liste et le profil d'un agent · M · M · ⬜
 En tant que CEO, je veux consulter la liste et le profil détaillé des agents, afin de comprendre leurs responsabilités, leur configuration et leur activité réelle.
@@ -223,12 +225,15 @@ En tant que CEO, je veux choisir le fournisseur, le modèle et les paramètres a
 - **CA6** : aucun fallback payant implicite si un fournisseur est absent ou indisponible.
 
 ### TS-020 — Machine à états des statuts d'agent · M · M · ⬜
-Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/offline`, historique `agent_status_events` append-only et heartbeat.
-- **CA1** : transitions autorisées/interdites définies et testées.
-- **CA2** : aucun endpoint ne permet de forcer le statut à la main.
-- **CA3** : chaque transition conserve agent_id, ancien/nouveau statut, source, timestamp et correlation_id.
-- **CA4** : heartbeat périmé au-delà d'un seuil configurable calcule `offline`; retour heartbeat recalcule l'état.
-- **CA5** : indisponibilité fournisseur distinguée d'un worker arrêté.
+Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/offline`, historique `agent_status_events` append-only, heartbeat worker et calcul déterministe de `offline`.
+- **CA1** : seuls les statuts `idle`, `thinking`, `working`, `waiting`, `blocked`, `error` et `offline` sont acceptés.
+- **CA2** : transitions permises définies dans une matrice ; toute transition illégale est refusée.
+- **CA3** : aucun endpoint public ne permet de forcer le statut.
+- **CA4** : chaque transition produit un événement `agent_status_events` avec source, timestamp et correlation_id.
+- **CA5** : heartbeat du worker absent au-delà du seuil configurable : `offline` est calculé ; la reprise du heartbeat restaure l'état runtime calculé.
+- **CA6** : `offline` signifie exclusivement que le worker/runtime ne fournit plus de heartbeat. L'indisponibilité du fournisseur LLM est un signal de santé distinct, qui ne met pas à elle seule l'agent `offline` ; les diagnostics distinguent panne fournisseur et worker arrêté.
+- *DoR* : matrice des transitions et contrat heartbeat préparés par E2/PO comme proposition, puis validés techniquement avec les responsables E4/E6 avant implémentation. Le seuil, configurable, est convenu avec E4/E6. La story peut être préparée en amont.
+- *Dépend de* : TS-028 ; intégration worker E4/E6.
 
 ### TS-028 — Modèle de données et persistance des agents · M · M · 🟦 PR #41
 Définir l'entité Agent, champs, enums, contraintes, relations minimales, timestamps, soft-delete et migrations Alembic.
@@ -264,9 +269,11 @@ Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et comm
 - **CA2** : API refuse UPDATE/DELETE d'une version existante.
 - **CA3** : hash SHA-256 vérifié à la lecture.
 - **CA4** : comparaison de deux versions.
-- **CA5** : restauration crée une nouvelle version.
-- **CA6** : chaque agent possède une version active explicite.
-- *Dépend de* : TS-028, TS-029 ; consommation par E4/E6.
+- **CA5** : restauration crée une nouvelle version, non active par défaut, dont le contenu reprend une version antérieure.
+- **CA6** : un agent peut ne posséder aucune version active ; créer une version ne l'active pas automatiquement ; l'activation est une action explicite et distincte.
+- **CA7** : le contrat de données expose la version active et son identifiant immuable. Le contrôle avant exécution et l'épinglage de cette version dans chaque run sont implémentés par E4/E6, consommateurs de ce contrat ; sans version active, E4/E6 refusent le lancement avec une erreur explicite.
+- *Limites* : l'absence de version active n'empêche ni la création ni la configuration de l'agent. Cette story fournit le stockage immuable, la référence active et l'API d'activation, pas le moteur d'exécution.
+- *Dépend de* : TS-028, TS-029 ; E4/E6 pour consommer la référence active, refuser un run sans version active et épingler l'identifiant de version dans chaque run. Ordre recommandé : après TS-020, sans dépendance technique directe.
 
 ### TS-036 — Modèle de permissions et contrôle des capacités agent · M · M · ⬜
 Catalogue de capacités/scopes, attribution explicite, deny-by-default, service d'autorisation côté serveur et audit.
@@ -333,9 +340,12 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 - TASK-056 : protéger les secrets et tester l'historique de configuration modèle. CA : secrets masqués ; changement audité ; runs historiques inchangés.
 
 **Ordre de réalisation recommandé**
+
+TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020 précède TS-035 dans l'ordre de livraison, sans dépendance technique directe entre les deux.
+
 1. TS-028 / TASK-034 à TASK-037 : socle de données.
 2. TS-029 / TASK-038 et TASK-072 à TASK-075 : API et validations.
-3. TS-020 / TASK-031 à TASK-033 : statuts runtime (peut être parallélisé après le modèle).
+3. TS-020 / TASK-031 à TASK-033 : statuts runtime.
 4. TS-035 / TASK-046 à TASK-049 : instructions versionnées.
 5. TS-036 / TASK-050 à TASK-053 : permissions (revue sécurité obligatoire).
 6. TS-037 / TASK-054 à TASK-056 : configuration modèle, après accord sur le contrat E5.
@@ -363,6 +373,9 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 
 - **US-072 — Fondations visuelles et thèmes :** tokens sémantiques, thèmes clair/sombre et préférences persistées.
 - **US-073 — Navigation et shell applicatif :** structure desktop-first, navigation et états globaux cohérents.
+  - Navigation progressive vers Overview, Agents, Workflows, Tasks, Activity, Analytics et Settings : seules les destinations réellement livrées et routables sont affichées et activées. Chaque entrée est ajoutée avec la livraison de son écran (ex. Agents après TASK-063).
+  - Aucun lien mort ni placeholder trompeur : aucune entrée visible ne mène vers une page inexistante, vide ou non implémentée.
+  - Shell responsive ; route active identifiable ; navigation clavier ; gestion des erreurs et des pages inconnues ; changement de route sans rechargement global.
 - **US-074 — Cockpit Overview :** synthèse opérationnelle issue des données réelles du backend.
 - **US-075 — Expérience de gestion des agents :** liste, détail, création, édition et actions sûres.
 - **US-076 — Tâches et workflows :** vues de suivi, détail et interactions d'exécution.
@@ -401,7 +414,7 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 
 1. E2 : TS-028 puis TS-029 (socle de données et API).
 2. E34 : TASK-057, TS-078 et TS-079 (audit, système visuel, shell), en parallèle du socle E2.
-3. E2 : TS-020, TS-035, TS-036 et TS-037 selon leurs dépendances ; TS-034 après les contrats E3/E4.
+3. E2 : TS-020, puis TS-035, TS-036 et TS-037 ; enfin TS-034, après les contrats E3/E4.
 4. E34 : TS-080 à TS-083, avec branchement progressif aux contrats backend disponibles.
 5. E34 : TS-084 en transversal, avec tests d'accessibilité et mesures de performance avant acceptation.
 
