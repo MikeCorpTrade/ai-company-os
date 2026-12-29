@@ -13,6 +13,10 @@ vi.mock("@/lib/api", async (original) => ({
   updateAgent: vi.fn(),
   createInstructions: vi.fn(),
   restoreInstructions: vi.fn(),
+  changeAgentState: vi.fn(),
+  grantPermission: vi.fn(),
+  revokePermission: vi.fn(),
+  chooseModel: vi.fn(),
 }));
 
 const ID = "01890a5d-ac96-774b-bcce-b302099a8057";
@@ -74,6 +78,27 @@ it.each(MALFORMED)(
     expect(api.createInstructions).not.toHaveBeenCalled();
   },
 );
+
+it("cycle de vie, permissions et modèle : formes inattendues refusées", async () => {
+  const refusal = { status: "refused", code: "invalid_request" };
+  const bad = (value: unknown) => value as never;
+  for (const result of await Promise.all([
+    actions.changeAgentStateAction(ID, bad("../x"), "Motif"),
+    actions.changeAgentStateAction(ID, bad(["delete"]), "Motif"),
+    actions.changeAgentStateAction(ID, "delete", bad({})),
+    actions.grantPermissionAction(ID, bad({ granted_by: "x" })),
+    actions.grantPermissionAction(ID, bad({ capability: ["tasks.read"] })),
+    actions.revokePermissionAction(ID, ID, bad(null)),
+    actions.chooseModelAction(ID, bad({ temperature: Number.NaN })),
+    actions.chooseModelAction(ID, bad({ author: "x" })),
+  ])) {
+    expect(result).toMatchObject(refusal);
+  }
+  expect(api.changeAgentState).not.toHaveBeenCalled();
+  expect(api.grantPermission).not.toHaveBeenCalled();
+  expect(api.revokePermission).not.toHaveBeenCalled();
+  expect(api.chooseModel).not.toHaveBeenCalled();
+});
 
 it("refuse une version ou un commentaire d'un autre type", async () => {
   await actions.updateAgentAction(ID, "1" as never, { name: "Nom" });

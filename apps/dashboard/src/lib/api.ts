@@ -98,6 +98,10 @@ export type AgentStatus = (typeof AGENT_STATUSES)[number];
 export const AGENT_LEVELS = ["executive", "lead", "specialist"] as const;
 export type AgentLevel = (typeof AGENT_LEVELS)[number];
 
+export const AGENT_STATES = ["active", "disabled", "deleted"] as const;
+/** État décidé par le CEO, indépendant du statut runtime. */
+export type AgentState = (typeof AGENT_STATES)[number];
+
 /** Champs de `AgentRead` utilisés par le dashboard. */
 export type Agent = {
   id: string;
@@ -114,13 +118,23 @@ export type Agent = {
   version: number;
   createdAt: string;
   updatedAt: string;
+  state: AgentState;
+  disabledAt: string | null;
+  disabledReason: string | null;
   deletedAt: string | null;
+  deletedReason: string | null;
 };
 
 /** Filtres de `GET /agents`, transmis tels quels : c'est l'API qui les valide. */
 export type AgentListParams = Partial<
   Record<
-    "search" | "status" | "department" | "level" | "include_deleted" | "cursor",
+    | "search"
+    | "state"
+    | "status"
+    | "department"
+    | "level"
+    | "include_deleted"
+    | "cursor",
     string
   >
 >;
@@ -161,6 +175,57 @@ export type InstructionResult<T> =
   /** Le hash du contenu ne correspond plus : l'API refuse de le rendre. */
   | { status: "altered" }
   | Unavailable;
+
+const RISKS = ["low", "medium", "high"] as const;
+export type Capability = {
+  id: string;
+  description: string;
+  risk: (typeof RISKS)[number];
+};
+
+export type Permission = {
+  id: string;
+  capability: string;
+  businessUnit: string;
+  grantedBy: string;
+  grantedAt: string;
+  grantReason: string;
+  revokedAt: string | null;
+  revokeReason: string | null;
+};
+
+export const MODEL_STATES = [
+  "available",
+  "not_configured",
+  "unknown_model",
+  "paid_refused",
+  "provider_disabled",
+  "model_disabled",
+] as const;
+/** Utilisable maintenant, ou motif du refus : calculé par l'API à chaque lecture. */
+export type ModelState = (typeof MODEL_STATES)[number];
+
+export type CatalogModel = {
+  id: string;
+  provider: string;
+  code: string;
+  maxOutputTokens: number;
+  state: ModelState;
+};
+
+export type ModelConfig = {
+  modelId: string;
+  provider: string;
+  model: string;
+  temperature: number | null;
+  maxOutputTokens: number | null;
+  author: string;
+  createdAt: string;
+};
+export type AgentModel = { config: ModelConfig | null; state: ModelState };
+
+export type ReadResult<T> =
+  { status: "ok"; value: T } | { status: "not-found" } | Unavailable;
 
 export type WriteFailure =
   /** Rien n'a été écrit. `field` et `message` viennent de l'API, sans valeur reçue. */
@@ -330,6 +395,90 @@ async function getInstructions<T>(
   }
 }
 
+/** Permissions, la plus récente d'abord ; `history` : révoquées comprises. */
+export async function getPermissions(
+  agentId: string,
+  { history, cursor }: { history: boolean; cursor?: string },
+): Promise<
+  ReadResult<{ permissions: Permission[]; nextCursor: string | null }>
+> {
+  if (!isUuid(agentId)) {
+    return { status: "not-found" };
+  }
+  const query = new URLSearchParams({
+    history: String(history),
+    // Repère illisible : la liste repart du début.
+    ...(isUuid(cursor) && { cursor }),
+  });
+  return readData(`/agents/${agentId}/permissions?${query}`, (value) => {
+    const page = readRecord(value);
+    return {
+      permissions: readArray(page.items).map(readPermission),
+      nextCursor: readNullable(page.next_cursor, readUuid),
+    };
+  });
+}
+
+export function getCapabilities(): Promise<ReadResult<Capability[]>> {
+  return readData("/capabilities", (value) =>
+    readArray(value).map((item) => {
+      const capability = readRecord(item);
+      return {
+        id: readText(capability.id),
+        description: readText(capability.description),
+        risk: readOneOf(capability.risk, RISKS),
+      };
+    }),
+  );
+}
+
+/** Catalogue complet, modèles refusés compris. */
+export function getModels(): Promise<ReadResult<CatalogModel[]>> {
+  return readData("/models", (value) =>
+    readArray(value).map((item) => {
+      const model = readRecord(item);
+      return {
+        id: readUuid(model.id),
+        provider: readText(model.provider),
+        code: readText(model.code),
+        maxOutputTokens: readInteger(model.max_output_tokens),
+        state: readOneOf(model.state, MODEL_STATES),
+      };
+    }),
+  );
+}
+
+export async function getAgentModel(
+  agentId: string,
+): Promise<ReadResult<AgentModel>> {
+  return isUuid(agentId)
+    ? readData(`/agents/${agentId}/model`, (value) => {
+        const model = readRecord(value);
+        return {
+          config: readNullable(model.config, readModelConfig),
+          state: readOneOf(model.state, MODEL_STATES),
+        };
+      })
+    : { status: "not-found" };
+}
+
+async function readData<T>(
+  path: string,
+  read: (value: unknown) => T,
+): Promise<ReadResult<T>> {
+  try {
+    const response = await getData(path);
+    if (response.ok) {
+      return { status: "ok", value: read(await response.json()) };
+    }
+    return response.status === 404
+      ? { status: "not-found" }
+      : unavailable(response);
+  } catch (error) {
+    return { status: "unavailable", reason: failureReason(error) };
+  }
+}
+
 // Écritures : appelées par les Server Actions. Les identifiants y sont contrôlés, car ils deviennent
 // des segments de chemin ; le reste du corps est validé par l'API.
 
@@ -403,6 +552,62 @@ export async function activateInstructions(
   }
   const path = `/agents/${agentId}/instructions/active`;
   return sendData("PUT", path, { version_id: versionId }, readCreatedId);
+}
+
+export const STATE_CHANGES = ["disable", "enable", "delete"] as const;
+export type StateChange = (typeof STATE_CHANGES)[number];
+
+/** Désactive, réactive ou supprime : la répéter ne change rien. */
+export async function changeAgentState(
+  id: unknown,
+  change: StateChange,
+  reason: string,
+): Promise<WriteResult<string>> {
+  if (!isUuid(id)) {
+    return AGENT_NOT_FOUND;
+  }
+  // `confirm` : le CEO a confirmé dans le dialogue, seul appelant de cette suppression.
+  const body = change === "delete" ? { reason, confirm: true } : { reason };
+  return sendData("POST", `/agents/${id}/${change}`, body, readCreatedId);
+}
+
+export async function grantPermission(
+  agentId: unknown,
+  fields: Record<string, unknown>,
+): Promise<WriteResult<string>> {
+  if (!isUuid(agentId)) {
+    return AGENT_NOT_FOUND;
+  }
+  const path = `/agents/${agentId}/permissions`;
+  return sendData("POST", path, fields, readCreatedId);
+}
+
+export async function revokePermission(
+  agentId: unknown,
+  permissionId: unknown,
+  reason: string,
+): Promise<WriteResult<string>> {
+  if (!isUuid(agentId)) {
+    return AGENT_NOT_FOUND;
+  }
+  if (!isUuid(permissionId)) {
+    return refused("permission_not_found");
+  }
+  const path = `/agents/${agentId}/permissions/${permissionId}/revoke`;
+  return sendData("POST", path, { reason }, readCreatedId);
+}
+
+/** Rend l'identifiant de la configuration active. */
+export async function chooseModel(
+  agentId: unknown,
+  fields: Record<string, unknown>,
+): Promise<WriteResult<string>> {
+  if (!isUuid(agentId)) {
+    return AGENT_NOT_FOUND;
+  }
+  return sendData("PUT", `/agents/${agentId}/model`, fields, (value) =>
+    readCreatedId(readRecord(value).config),
+  );
 }
 
 /** Ne lève jamais et ne réessaie jamais : une écriture sans réponse a pu aboutir. */
@@ -495,6 +700,13 @@ function readInteger(value: unknown): number {
   return value;
 }
 
+function readNumber(value: unknown): number {
+  if (typeof value !== "number") {
+    throw new ApiFormatError();
+  }
+  return value;
+}
+
 function readOneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
   const found = allowed.find((item) => item === value);
   if (found === undefined) {
@@ -530,7 +742,38 @@ function readAgent(value: unknown): Agent {
     version: readInteger(agent.version),
     createdAt: readDate(agent.created_at),
     updatedAt: readDate(agent.updated_at),
+    state: readOneOf(agent.state, AGENT_STATES),
+    disabledAt: readNullable(agent.disabled_at, readDate),
+    disabledReason: readNullable(agent.disabled_reason, readText),
     deletedAt: readNullable(agent.deleted_at, readDate),
+    deletedReason: readNullable(agent.deleted_reason, readText),
+  };
+}
+
+function readPermission(value: unknown): Permission {
+  const permission = readRecord(value);
+  return {
+    id: readUuid(permission.id),
+    capability: readText(permission.capability),
+    businessUnit: readText(permission.business_unit),
+    grantedBy: readText(permission.granted_by),
+    grantedAt: readDate(permission.granted_at),
+    grantReason: readText(permission.grant_reason),
+    revokedAt: readNullable(permission.revoked_at, readDate),
+    revokeReason: readNullable(permission.revoke_reason, readText),
+  };
+}
+
+function readModelConfig(value: unknown): ModelConfig {
+  const config = readRecord(value);
+  return {
+    modelId: readUuid(config.model_id),
+    provider: readText(config.provider),
+    model: readText(config.model),
+    temperature: readNullable(config.temperature, readNumber),
+    maxOutputTokens: readNullable(config.max_output_tokens, readInteger),
+    author: readText(config.author),
+    createdAt: readDate(config.created_at),
   };
 }
 

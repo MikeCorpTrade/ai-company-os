@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
-import { Suspense } from "react";
+
+import { KeptSuspense } from "@/components/shell/kept-suspense";
 
 type LoadingBoundaryProps = {
   fallback: React.ReactNode;
@@ -18,9 +19,9 @@ export async function LoadingBoundary({
   children,
 }: LoadingBoundaryProps) {
   const destination = (await headers()).get("sec-fetch-dest");
-  return destination === "empty" ? (
-    <Suspense fallback={fallback}>{children}</Suspense>
-  ) : (
-    children
+  return (
+    <KeptSuspense enabled={destination === "empty"} fallback={fallback}>
+      {children}
+    </KeptSuspense>
   );
 }

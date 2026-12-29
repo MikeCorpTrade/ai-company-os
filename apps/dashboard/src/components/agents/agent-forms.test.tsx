@@ -37,7 +37,11 @@ const agent: Agent = {
   version: 3,
   createdAt: "2026-01-02T03:04:05Z",
   updatedAt: "2026-01-02T03:04:05Z",
+  state: "active",
+  disabledAt: null,
+  disabledReason: null,
   deletedAt: null,
+  deletedReason: null,
 };
 
 const refusal = (code: string, field?: string, message = "motif") =>

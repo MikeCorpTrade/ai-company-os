@@ -41,7 +41,7 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 - **Phase actuelle** : **Phase 1 (MVP)**. EPIC E0 livrée sur `main`. **E2** (agents) et **E34** (UX premium) avancent en parallèle depuis le feu vert du CEO du 2026-12-28.
 - **Vague 1 livrée sur `main`** : TASK-057, TS-028 (modèle Agent), TS-029 (API agents), TASK-058 et TASK-059 (thèmes et primitives, TS-078).
 - **Vague 2 livrée sur `main`** (PR #60) : TS-014, TS-020, TS-035, TASK-060 et TASK-063 (sans l'historique, voir TASK-077).
-- **Vague 3**, dans `develop` : TS-036 (permissions, PR #62), TS-037 (modèle LLM par agent, PR #64) et la première partie de TASK-064 (formulaires, PR #63). Suite : TS-034, puis les écrans modèle et permissions.
+- **Vague 3**, dans `develop` : TS-036 (permissions, PR #62), TS-037 (modèle LLM par agent, PR #64), TS-034 (désactivation et suppression, PR #65) et les formulaires de TASK-064 (PR #63). En cours : fin de TASK-064 (modèle, permissions, cycle de vie).
 - **Pas encore développée** : E1 (reportée en P1.5). Aucun accès distant ou multi-utilisateur avant elle et TS-014.
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
 - **Détail et prochaines actions** : [PROGRESS.md](PROGRESS.md).

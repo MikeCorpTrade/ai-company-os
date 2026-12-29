@@ -8,19 +8,32 @@ import { revalidatePath } from "next/cache";
 
 import {
   activateInstructions,
+  changeAgentState,
+  chooseModel,
   createAgent,
   createInstructions,
+  grantPermission,
   refused,
   restoreInstructions,
+  revokePermission,
+  STATE_CHANGES,
   updateAgent,
+  type StateChange,
   type WriteResult,
 } from "@/lib/api";
-import type { AgentFields, InstructionFields } from "@/lib/agents";
+import type {
+  AgentFields,
+  InstructionFields,
+  ModelFields,
+  PermissionFields,
+} from "@/lib/agents";
 
 type Check = (value: unknown) => boolean;
 
 const isText: Check = (value) => typeof value === "string";
 const isTextOrNull: Check = (value) => value === null || isText(value);
+const isNumberOrText: Check = (value) =>
+  isTextOrNull(value) || Number.isFinite(value);
 const isTextList: Check = (value) =>
   Array.isArray(value) && value.every(isText);
 
@@ -37,6 +50,17 @@ const AGENT_FIELDS: Record<keyof AgentFields, Check> = {
 const INSTRUCTION_FIELDS: Record<keyof InstructionFields, Check> = {
   content: isText,
   comment: isTextOrNull,
+};
+
+const PERMISSION_FIELDS: Record<keyof PermissionFields, Check> = {
+  capability: isText,
+  business_unit: isText,
+  reason: isText,
+};
+const MODEL_FIELDS: Record<keyof ModelFields, Check> = {
+  model_id: isText,
+  temperature: isNumberOrText,
+  max_output_tokens: isNumberOrText,
 };
 
 /** Copie des champs reçus ; `null` si l'un d'eux n'est pas attendu ou n'a pas le bon type. */
@@ -108,4 +132,44 @@ export async function activateInstructionsAction(
   versionId: string,
 ): Promise<WriteResult<string>> {
   return refreshed(await activateInstructions(agentId, versionId));
+}
+
+export async function changeAgentStateAction(
+  id: string,
+  change: StateChange,
+  reason: string,
+): Promise<WriteResult<string>> {
+  return STATE_CHANGES.includes(change) && isText(reason)
+    ? refreshed(await changeAgentState(id, change, reason))
+    : refused("invalid_request");
+}
+
+export async function grantPermissionAction(
+  agentId: string,
+  input: PermissionFields,
+): Promise<WriteResult<string>> {
+  const fields = readFields(input, PERMISSION_FIELDS);
+  return fields
+    ? refreshed(await grantPermission(agentId, fields))
+    : refused("invalid_request");
+}
+
+export async function revokePermissionAction(
+  agentId: string,
+  permissionId: string,
+  reason: string,
+): Promise<WriteResult<string>> {
+  return isText(reason)
+    ? refreshed(await revokePermission(agentId, permissionId, reason))
+    : refused("invalid_request");
+}
+
+export async function chooseModelAction(
+  agentId: string,
+  input: ModelFields,
+): Promise<WriteResult<string>> {
+  const fields = readFields(input, MODEL_FIELDS);
+  return fields
+    ? refreshed(await chooseModel(agentId, fields))
+    : refused("invalid_request");
 }

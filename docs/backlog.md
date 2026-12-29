@@ -271,7 +271,7 @@ Endpoints REST CRUD, schémas Pydantic, pagination, filtres, erreurs documentée
 - **CA6** : contrat OpenAPI à jour.
 - *Dépend de* : TS-028.
 
-### TS-034 — Cycle de vie et suppression contrôlée des agents · M · M · 🟦 en cours
+### TS-034 — Cycle de vie et suppression contrôlée des agents · M · M · 🟦 PR #65
 États métier active/disabled/deleted, règles de transition, soft-delete et intégration des tâches/runs actifs.
 - **CA1** : désactivation réversible et blocage de nouvelles assignations.
 - **CA2** : suppression logique confirmée et auditée.

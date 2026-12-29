@@ -7,13 +7,13 @@ import {
   activateInstructionsAction,
   restoreInstructionsAction,
 } from "@/app/agents/actions";
+import { Confirmation } from "@/components/agents/confirmation";
 import { useReady, useWrite } from "@/components/agents/use-write";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { describeFailure, fieldError, FIELD_LABELS } from "@/lib/agents";
-import type { WriteFailure } from "@/lib/api";
+import { failureText, fieldError, FIELD_LABELS } from "@/lib/agents";
 
 type VersionActionsProps = {
   agentId: string;
@@ -22,14 +22,6 @@ type VersionActionsProps = {
   /** Une autre version est active et serait remplacée. */
   replaces: boolean;
 };
-
-function failureText(failure: WriteFailure | null): string | undefined {
-  if (!failure) {
-    return undefined;
-  }
-  const { title, text } = describeFailure(failure);
-  return `${title}. ${text}`;
-}
 
 export function VersionActions({
   agentId,
@@ -72,13 +64,9 @@ export function VersionActions({
   return (
     <>
       {activated && active && (
-        <p
-          ref={confirmation}
-          tabIndex={-1}
-          className="w-fit text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <Confirmation ref={confirmation}>
           La version {version.number} est maintenant active.
-        </p>
+        </Confirmation>
       )}
       <div className="flex flex-wrap gap-2">
         {!active && (
