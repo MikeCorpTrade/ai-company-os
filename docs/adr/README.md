@@ -23,3 +23,4 @@ Format MADR court. Un ADR n'est jamais modifié après son acceptation : on le r
 | [0017](0017-claude-merges-on-ceo-call.md) | Claude merge seulement sur demande explicite du CEO, PR par PR | Accepté, méthode de release précisée par 0019 |
 | [0018](0018-canonical-id-and-per-database-statuses.md) | Sync Notion : identité par `Canonical ID`, statuts terminaux propres à chaque base | Accepté |
 | [0019](0019-merge-commit-releases.md) | Releases `develop → main` par commit de merge ; squash uniquement vers `develop` | Accepté |
+| [0020](0020-agent-status-and-worker-heartbeat.md) | Statuts des agents, heartbeat du worker et reprise des runs | Proposé |
