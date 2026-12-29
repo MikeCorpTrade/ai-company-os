@@ -65,9 +65,10 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-- **TASK-064 — Formulaires des agents** (PR #63, TS-081) : création, édition et instructions livrées. **Reste** : choix du modèle et permissions, dont l'API existe depuis TS-036 et TS-037 ; la suppression attend TS-034.
+- **TS-034 — Cycle de vie des agents** (TASK-076, TASK-044) : désactiver, réactiver, supprimer. Codé et testé ; revue et merge à faire. TASK-045 (travail en cours) attend les tâches et les runs (E3, E4).
+- **TASK-064** (TS-081) : formulaires livrés (PR #63). **Reste** : écrans du modèle, des permissions, de la désactivation et de la suppression.
 
-Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62), TS-037 — modèle LLM par agent, catalogue vide, budget à 0 (PR #64).
+Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62), TS-037 — modèle LLM par agent, catalogue vide, budget à 0 (PR #64), formulaires des agents (PR #63).
 
 ## Bugs connus
 
@@ -86,7 +87,7 @@ Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les image
 ## Prochaine tâche à réaliser
 
 1. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
-2. **Claude** : TS-034 (désactivation et suppression), puis la fin de TASK-064 (modèle et permissions).
+2. **Claude** : finir TS-034, puis TASK-064 (modèle, permissions, désactivation et suppression).
 3. **CEO** : accepter à la main les US et TS validées dans Notion.
 4. **PO** : dire si TASK-063 peut être close sans l'historique (TASK-077).
 5. **PO** :
@@ -136,5 +137,6 @@ Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les image
 | 2026-12-29 | US et TS acceptées à la main dans Notion ; la sync ne clôt que les tâches et les bugs | PR #50, ADR-0016 |
 | 2026-12-29 | Permissions : quatre capacités au départ, une Business Unit par attribution, écriture par le CEO seul | Session CEO, TS-036 |
 | 2026-12-29 | Catalogue LLM minimal et vide créé dès TS-037, avant E5 ; modèles payants refusés par une constante du code | Session CEO, TS-037 |
+| 2026-12-29 | La suppression d'un agent est refusée tant qu'il en supervise d'autres | Session CEO, TS-034 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).

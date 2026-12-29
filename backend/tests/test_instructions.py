@@ -22,7 +22,7 @@ from aicos.domain.agents.instructions import (
     compare_contents,
 )
 from aicos.domain.agents.model import MAX_INSTRUCTIONS_LENGTH
-from tests.api_client import Api, payload, running_api
+from tests.api_client import DELETION, Api, payload, running_api
 
 pytestmark = pytest.mark.anyio
 
@@ -167,7 +167,7 @@ async def test_deleted_agent_refuses_every_operation(
     instructions: InstructionRepository, repo: AgentRepository, agent_id: UUID
 ) -> None:
     version = await add(instructions, agent_id, "Coordonne.")
-    await repo.soft_delete(agent_id)
+    await repo.soft_delete(agent_id, **DELETION)
 
     for operation in (
         add(instructions, agent_id, "Suite."),

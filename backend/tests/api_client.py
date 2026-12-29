@@ -12,6 +12,7 @@ from aicos.api import create_app
 from aicos.config import ApiSettings, NetworkMode
 from aicos.governance.audit import AuditEvent
 
+DELETION = {"actor": "ceo-local", "reason": "Plus utile."}
 ALL_INTERFACES = "0.0.0.0"  # noqa: S104 : valeur que les tests font refuser ou accepter
 
 

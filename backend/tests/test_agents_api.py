@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aicos.api.app import MAX_BODY_BYTES
 from aicos.domain.agents import AgentRepository
-from tests.api_client import Api, payload, running_api
+from tests.api_client import DELETION, Api, payload, running_api
 from tests.postgres import LIVE_WORKER
 
 pytestmark = pytest.mark.anyio
@@ -50,7 +50,7 @@ async def count(engine: AsyncEngine) -> int:
 
 async def soft_delete(engine: AsyncEngine, agent_id: str) -> None:
     async with AsyncSession(engine) as session, session.begin():
-        await AgentRepository(session).soft_delete(UUID(agent_id))
+        await AgentRepository(session).soft_delete(UUID(agent_id), **DELETION)
 
 
 async def set_status(engine: AsyncEngine, agent_id: str, status: str) -> None:

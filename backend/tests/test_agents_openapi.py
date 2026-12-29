@@ -63,6 +63,12 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
         "created_at",
         "updated_at",
         "deleted_at",
+        "state",
+        "disabled_at",
+        "disabled_by",
+        "disabled_reason",
+        "deleted_by",
+        "deleted_reason",
     }
 
 
@@ -83,6 +89,9 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
         ("/agents/{agent_id}/instructions/active", "put", _WRITE | {"200"}),
         ("/agents/{agent_id}/instructions/{version_id}", "get", _READ),
         ("/agents/{agent_id}/instructions/{version_id}/restore", "post", _WRITE | {"201"}),
+        ("/agents/{agent_id}/disable", "post", _WRITE | {"200"}),
+        ("/agents/{agent_id}/enable", "post", _WRITE | {"200"}),
+        ("/agents/{agent_id}/delete", "post", _WRITE | {"200", "409"}),
         ("/capabilities", "get", {"200", "403", "422", "500", "503"}),
         ("/models", "get", {"200", "403", "422", "500", "503"}),
         ("/agents/{agent_id}/model", "get", _READ),
@@ -117,6 +126,10 @@ def test_only_the_expected_operations_exist() -> None:
         ("/agents", "post"),
         ("/agents/{agent_id}", "get"),
         ("/agents/{agent_id}", "patch"),
+        # Pas de DELETE : la suppression est logique, avec motif et confirmation dans le corps.
+        ("/agents/{agent_id}/disable", "post"),
+        ("/agents/{agent_id}/enable", "post"),
+        ("/agents/{agent_id}/delete", "post"),
         # Aucune modification ni suppression d'une version : elle est immuable.
         ("/agents/{agent_id}/instructions", "get"),
         ("/agents/{agent_id}/instructions", "post"),
@@ -160,6 +173,7 @@ def test_list_parameters() -> None:
     parameters = {item["name"] for item in SPEC["paths"]["/agents"]["get"]["parameters"]}
 
     assert parameters == {
+        "state",
         "status",
         "department",
         "level",

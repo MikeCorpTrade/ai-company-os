@@ -11,6 +11,14 @@ class AgentLevel(StrEnum):
     SPECIALIST = "specialist"
 
 
+class AgentState(StrEnum):
+    """État métier, décidé par le CEO (TS-034). Indépendant du statut runtime."""
+
+    ACTIVE = "active"
+    DISABLED = "disabled"
+    DELETED = "deleted"
+
+
 class AgentStatus(StrEnum):
     """Statut runtime, posé uniquement par le runtime (transitions : TS-020)."""
 

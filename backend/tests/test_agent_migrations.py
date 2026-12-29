@@ -1,4 +1,4 @@
-"""Migrations ``0002`` à ``0006`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0007`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -70,10 +70,10 @@ def test_upgrade_downgrade_upgrade(empty_url: str, populated: bool) -> None:
         agents = run(empty_url, "SELECT * FROM agents ORDER BY id")
         migrate(empty_url, "upgrade", "head")
         assert len(agents) == 2
-        # Lignes intactes ; s'ajoutent la référence d'instructions, vide (0004), et le budget à 0
-        # (0006).
+        # Lignes intactes ; s'ajoutent la référence d'instructions, vide (0004), le budget à 0
+        # (0006), la désactivation et la suppression, vides (0007).
         assert run(empty_url, "SELECT * FROM agents ORDER BY id") == [
-            (*row, None, 0) for row in agents
+            (*row, None, 0, *[None] * 5) for row in agents
         ]
 
     migrate(empty_url, "downgrade", "0001")
@@ -165,6 +165,26 @@ def test_downgrade_0006_keeps_agents_and_can_be_replayed(empty_url: str) -> None
     assert run(empty_url, "SELECT external_budget_cents FROM agents") == [(0,)]
 
 
+def test_downgrade_0007_never_reactivates_an_agent(empty_url: str) -> None:
+    migrate(empty_url, "upgrade", "0006")
+    run(empty_url, INSERT_AGENT, {"id": uuid7(), "name": "Ada", "supervisor_id": None})
+    run(empty_url, "UPDATE agents SET deleted_at = now()")
+    migrate(empty_url, "upgrade", "head")
+    assert run(empty_url, "SELECT deleted_by FROM agents") == [("inconnu",)]
+    run(empty_url, INSERT_AGENT, {"id": uuid7(), "name": "Bob", "supervisor_id": None})
+    disable = "UPDATE agents SET disabled_at = {}, disabled_by = {}, disabled_reason = {}"
+    run(empty_url, disable.format("now()", "'x'", "'x'") + " WHERE name = 'Bob'")
+
+    refused = alembic(empty_url, "downgrade", "0006")
+    assert refused.returncode != 0
+    assert "désactivés" in refused.stderr
+    assert revision(empty_url) == "0007"
+
+    run(empty_url, disable.format("NULL", "NULL", "NULL"))
+    migrate(empty_url, "downgrade", "0006")
+    migrate(empty_url, "upgrade", "head")
+
+
 def test_alembic_check_detects_real_drift_only(empty_url: str) -> None:
     migrate(empty_url, "upgrade", "head")
     migrate(empty_url, "check")  # schema_info, sans modèle, est la seule table ignorée
@@ -203,7 +223,7 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
 @pytest.mark.parametrize(
     ("table", "columns", "checks", "indexes"),
     [
-        ("agents", 18, 11, 5),
+        ("agents", 23, 13, 5),
         ("workers", 4, 1, 1),
         ("agent_status_events", 9, 5, 2),
         ("agent_instruction_versions", 8, 3, 3),

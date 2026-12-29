@@ -27,7 +27,7 @@ from aicos.domain.agents.model_config import (
 from aicos.domain.llm_catalog import ModelState, list_models
 from aicos.governance import cost_guard
 from aicos.governance.cost_guard import CostClass, cost_allowed
-from tests.api_client import Api, payload, running_api
+from tests.api_client import DELETION, Api, payload, running_api
 
 pytestmark = pytest.mark.anyio
 
@@ -190,7 +190,7 @@ async def test_unknown_model_agent_or_limit(
         await choose(session, agent_id, model_id, max_output_tokens=4097)
     assert set(invalid.value.errors) == {"max_output_tokens"}
 
-    await repo.soft_delete(agent_id)
+    await repo.soft_delete(agent_id, **DELETION)
     for unknown in (agent_id, uuid7()):
         with pytest.raises(AgentNotFoundError):
             await choose(session, unknown, model_id)

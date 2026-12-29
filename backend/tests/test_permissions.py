@@ -32,7 +32,7 @@ from aicos.domain.agents.permissions import (
     list_permissions,
 )
 from aicos.governance.capabilities import CATALOG, Capability
-from tests.api_client import Api, payload, running_api
+from tests.api_client import DELETION, Api, payload, running_api
 from tests.postgres import BACKEND, LIVE_WORKER
 
 pytestmark = pytest.mark.anyio
@@ -183,7 +183,7 @@ async def test_deleted_or_unknown_agent(
     session: AsyncSession, repo: AgentRepository, agent_id: UUID
 ) -> None:
     permission = await grant(session, agent_id)
-    await repo.soft_delete(agent_id)
+    await repo.soft_delete(agent_id, **DELETION)
 
     for unknown in (agent_id, uuid7()):
         assert await decide(session, unknown) is DecisionReason.AGENT_NOT_FOUND

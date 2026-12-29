@@ -23,7 +23,7 @@ from aicos.domain.agents import (
 )
 from aicos.domain.agents.ids import uuid7
 from aicos.domain.workers import WorkerProcess
-from tests.api_client import payload, running_api
+from tests.api_client import DELETION, payload, running_api
 
 pytestmark = pytest.mark.anyio
 
@@ -149,7 +149,7 @@ async def test_same_status_is_not_a_transition(session: AsyncSession) -> None:
 
 async def test_unknown_or_deleted_agent_is_refused(session: AsyncSession) -> None:
     deleted = await new_agent(session)
-    await AgentRepository(session).soft_delete(deleted)
+    await AgentRepository(session).soft_delete(deleted, **DELETION)
 
     for agent_id in (deleted, uuid7()):
         with pytest.raises(AgentNotFoundError):
@@ -276,7 +276,7 @@ async def test_regular_heartbeats_change_no_status(
 
 async def test_deleted_agent_is_not_taken_over(session: AsyncSession) -> None:
     agent_id = await new_agent(session)
-    await AgentRepository(session).soft_delete(agent_id)
+    await AgentRepository(session).soft_delete(agent_id, **DELETION)
 
     await beat(session, uuid7())
 

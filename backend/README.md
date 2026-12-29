@@ -65,6 +65,24 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
 - **Écrire un statut** (runtime seulement) : `aicos.domain.agents.change_status`, seule fonction
   autorisée ; elle vérifie la matrice et ajoute l'événement dans la même transaction.
 
+### Cycle de vie (TS-034)
+
+| Opération, sous `/agents/{id}` | Effet |
+|---|---|
+| `POST /disable` | Désactive, avec `reason` ; réversible |
+| `POST /enable` | Réactive, avec `reason`, sans rien relancer |
+| `POST /delete` | Suppression logique et définitive, avec `reason` et `confirm: true` |
+
+- **`state`** (`active`, `disabled`, `deleted`) est décidé par le CEO ; il est indépendant de `status`,
+  posé par le runtime. `GET /agents?state=…` filtre dessus.
+- **Désactivé** : `authorize` refuse toute action (`agent_disabled`). L'agent reste visible et modifiable.
+- **Suppression refusée** (409 `agent_has_subordinates`) tant que l'agent supervise un agent non
+  supprimé. Rien n'est effacé en base ; le nom redevient disponible.
+- **Répétée**, une opération ne change rien : premier acteur, première date et premier motif gardés.
+- **Confier un travail** (E3, E4) : appeler `AgentRepository.lock_assignable` dans la transaction de
+  l'assignation. Il refuse un agent désactivé ou supprimé et empêche qu'il le devienne entre-temps.
+- **Pas encore traité** : tâches et runs en cours lors d'une désactivation (TASK-045), faute de tables.
+
 ### Instructions versionnées (TS-035)
 
 | Opération, sous `/agents/{id}/instructions` | Effet |

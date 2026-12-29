@@ -3,9 +3,11 @@
 Les instructions versionnées (TS-035) sont dans ``instructions``, le contrôle
 des permissions (TS-036) dans ``permissions``, le modèle LLM (TS-037) dans ``model_config``."""
 
-from aicos.domain.agents.enums import AgentLevel, AgentStatus, StatusSource
+from aicos.domain.agents.enums import AgentLevel, AgentState, AgentStatus, StatusSource
 from aicos.domain.agents.errors import (
+    AgentDisabledError,
     AgentError,
+    AgentHasSubordinatesError,
     AgentNameTakenError,
     AgentNotFoundError,
     AgentVersionConflictError,
@@ -33,7 +35,9 @@ from aicos.domain.agents.status import change_status
 
 __all__ = [
     "Agent",
+    "AgentDisabledError",
     "AgentError",
+    "AgentHasSubordinatesError",
     "AgentInstructionVersion",
     "AgentLevel",
     "AgentModelConfig",
@@ -43,6 +47,7 @@ __all__ = [
     "AgentProfile",
     "AgentRecord",
     "AgentRepository",
+    "AgentState",
     "AgentStatus",
     "AgentStatusEvent",
     "AgentVersionConflictError",
