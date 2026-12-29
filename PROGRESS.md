@@ -63,10 +63,10 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-- **TS-020 — Statuts runtime** (TASK-031 à 033) : matrice, historique en ajout seul, heartbeat du worker, `offline` calculé à la lecture ([ADR-0020](docs/adr/0020-agent-status-and-worker-heartbeat.md), accepté le 2026-12-29). Codé et testé ; revue et merge à faire.
-- **TASK-063 — Liste et détail des agents** (TS-081) : démarrée.
+- **TS-035 — Instructions versionnées** (TASK-046 à 049) : versions immuables, comparaison, restauration, activation explicite. Codé et testé ; revue et merge à faire.
+- **TASK-063 — Liste et détail des agents** (TS-081) : en cours, sans l'historique : le PO l'a confié à TASK-077 (E9), dont l'API reste à livrer.
 
-Mergées dans `develop`, pas encore sur `main` : TS-014 (PR #52), TASK-060 — shell et navigation (PR #56), ADR-0020 (PR #55).
+Mergées dans `develop`, pas encore sur `main` : TS-014 (PR #52), TASK-060 — shell et navigation (PR #56), ADR-0020 (PR #55), TS-020 — statuts runtime (PR #57).
 
 ## Bugs connus
 
@@ -85,7 +85,7 @@ Mergées dans `develop`, pas encore sur `main` : TS-014 (PR #52), TASK-060 — s
 
 1. **CEO** : poser `qa:ok` sur #52 si elle est validée. Les US et TS se closent à la main dans Notion (PR #50).
 2. **CEO** : reconstruire les images (`docker compose --profile core up -d --build --wait`).
-3. **Claude** : finir TS-020 et TASK-063, puis TS-035 (instructions versionnées).
+3. **Claude** : finir TS-035 et TASK-063, puis TS-036 (permissions).
 4. **CEO, si souhaité** : release `develop → main`.
 5. **PO** :
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;

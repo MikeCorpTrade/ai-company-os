@@ -26,6 +26,7 @@ COLUMNS = {
     "avatar",
     "supervisor_id",
     "model_config_id",
+    "active_instruction_version_id",
     "status",
     "version",
     "created_at",
@@ -69,7 +70,14 @@ async def test_defaults_come_from_the_database(session: AsyncSession) -> None:
     assert (row["responsibilities"], row["objectives"]) == ([], [])
     assert row["created_at"] == row["updated_at"]
     assert row["created_at"].tzinfo is not None
-    for column in ("department", "avatar", "supervisor_id", "model_config_id", "deleted_at"):
+    for column in (
+        "department",
+        "avatar",
+        "supervisor_id",
+        "model_config_id",
+        "active_instruction_version_id",
+        "deleted_at",
+    ):
         assert row[column] is None
 
 
@@ -154,7 +162,15 @@ async def test_varchar_lengths(session: AsyncSession, column: str, length: int) 
 @pytest.mark.parametrize(
     "column",
     sorted(
-        COLUMNS - {"department", "avatar", "supervisor_id", "model_config_id", "deleted_at"},
+        COLUMNS
+        - {
+            "department",
+            "avatar",
+            "supervisor_id",
+            "model_config_id",
+            "active_instruction_version_id",
+            "deleted_at",
+        },
     ),
 )
 async def test_required_columns_refuse_null(session: AsyncSession, column: str) -> None:
