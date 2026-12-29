@@ -219,6 +219,8 @@ test("instructions : créer, activer, comparer, restaurer", async ({
   );
   expect(await activeId()).toBeNull();
 
+  // Page ouverte directement : l'écriture ne doit pas la remonter, sinon le focus se perd.
+  await page.reload();
   // Annuler ne fait rien ; confirmer active, et le focus suit le résultat.
   const activate = page.getByRole("button", { name: "Activer cette version" });
   await activate.click();

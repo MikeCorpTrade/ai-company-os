@@ -2,11 +2,12 @@ import Link from "next/link";
 
 import { AgentStatus } from "@/components/agents/agent-status";
 import { DateTime } from "@/components/agents/date-time";
+import { LifecycleActions } from "@/components/agents/lifecycle-actions";
 import { TextLink } from "@/components/agents/text-link";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button-style";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { LEVEL_LABELS, STATUS_TEXTS } from "@/lib/agents";
+import { LEVEL_LABELS, STATE_LABELS, STATUS_TEXTS } from "@/lib/agents";
 import type { Agent, AgentResult } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +27,14 @@ export function AgentProfile({ agent, supervisor }: AgentProfileProps) {
 
       {agent.deletedAt && (
         <Alert tone="warning" title="Cet agent est supprimé">
-          Supprimé le <DateTime value={agent.deletedAt} />.
+          Supprimé le <DateTime value={agent.deletedAt} />. Motif :{" "}
+          {agent.deletedReason}
+        </Alert>
+      )}
+      {agent.state === "disabled" && agent.disabledAt && (
+        <Alert tone="warning" title="Cet agent est désactivé">
+          Désactivé le <DateTime value={agent.disabledAt} />. Motif :{" "}
+          {agent.disabledReason}
         </Alert>
       )}
       {!agent.deletedAt && (
@@ -37,6 +45,7 @@ export function AgentProfile({ agent, supervisor }: AgentProfileProps) {
           Modifier le profil
         </Link>
       )}
+      <LifecycleActions agentId={agent.id} state={agent.state} />
 
       <Section id="identite" title="Identité">
         <dl className="grid gap-4 sm:grid-cols-2">
@@ -46,6 +55,7 @@ export function AgentProfile({ agent, supervisor }: AgentProfileProps) {
               {STATUS_TEXTS[agent.status].description}
             </p>
           </Detail>
+          <Detail term="État">{STATE_LABELS[agent.state]}</Detail>
           <Detail term="Niveau">{LEVEL_LABELS[agent.level]}</Detail>
           <Detail term="Département">
             {agent.department ?? "Non renseigné"}
@@ -79,7 +89,7 @@ export function AgentProfile({ agent, supervisor }: AgentProfileProps) {
       <Section id="objectifs" title="Objectifs">
         <TextList items={agent.objectives} empty="Aucun objectif renseigné." />
       </Section>
-      {/* L'API ne rend plus les instructions d'un agent supprimé. */}
+      {/* L'API ne rend plus ces éléments pour un agent supprimé. */}
       {!agent.deletedAt && (
         <Section id="instructions" title="Instructions">
           <p>
@@ -97,6 +107,18 @@ export function AgentProfile({ agent, supervisor }: AgentProfileProps) {
             )}
             <TextLink href={`/agents/${agent.id}/instructions`}>
               Gérer les instructions
+            </TextLink>
+          </p>
+        </Section>
+      )}
+      {!agent.deletedAt && (
+        <Section id="reglages" title="Modèle et permissions">
+          <p className="flex flex-wrap gap-4">
+            <TextLink href={`/agents/${agent.id}/model`}>
+              Choisir le modèle
+            </TextLink>
+            <TextLink href={`/agents/${agent.id}/permissions`}>
+              Gérer les permissions
             </TextLink>
           </p>
         </Section>

@@ -63,6 +63,7 @@ ne rend donc ni `main` ni nom du produit : seulement son `h1`, son contenu et so
 - **Chargement** : pas de `loading.tsx` à la racine. Il figerait le statut HTTP à 200 (plus de vraie
   404 pour un agent inconnu) et la page resterait un squelette sans JavaScript. Une page utilise
   plutôt `LoadingBoundary` : squelette pendant une navigation, page complète au premier chargement.
+  Ce choix ne change plus ensuite (`KeptSuspense`) : une écriture ne remonte donc pas la page.
   Seule la vue d'ensemble garde son `loading.tsx`, dans le groupe `(overview)`.
 - **404** : Next.js recharge le document quand on quitte une adresse inconnue. Entre deux pages
   livrées, le shell reste en place.
@@ -75,9 +76,16 @@ ne rend donc ni `main` ni nom du produit : seulement son `h1`, son contenu et so
 | `/agents/new`, `/agents/[id]/edit`      | Création, modification du profil                               |
 | `/agents/[id]/instructions`             | Versions ; `/new?from=` crée, `/compare?from=&to=` compare     |
 | `/agents/[id]/instructions/[versionId]` | Lecture, activation et restauration, chacune avec confirmation |
+| `/agents/[id]/permissions`              | Accorder, révoquer ; `?history=true` montre les révoquées      |
+| `/agents/[id]/model`                    | Modèle actuel et choix parmi les modèles utilisables           |
 
-Pas encore d'écran pour le modèle (TS-037), les permissions (TS-036) ni la suppression (TS-034) :
-leur API n'existe pas. L'avatar n'est pas modifiable ici non plus ; il n'est jamais écrasé.
+La fiche porte aussi la désactivation, la réactivation et la suppression, chacune avec motif et
+confirmation. L'avatar n'est pas modifiable ici ; il n'est jamais écrasé.
+
+- **État et statut** : l'état (actif, désactivé, supprimé) est décidé par le CEO ; le statut dit ce que
+  l'agent fait en ce moment. Un filtre d'état l'emporte sur « Inclure les agents supprimés ».
+- **Modèle** : seuls les modèles utilisables sont proposés, les autres sont listés avec le motif du
+  refus. Le catalogue est vide tant qu'aucun fournisseur n'est choisi (TS-030) ; la page le dit.
 
 - **Filtres et pagination** : dans l'URL, sous les noms de l'API, qui les valide et les applique. Le
   formulaire GET marche sans JavaScript. Le curseur ne va que vers l'avant : « Page suivante » et
@@ -116,7 +124,7 @@ n'ont aucune bibliothèque.
 | `Input`, `Textarea`      | Nom, recherche ; instructions, description                        |
 | `Select` ◆               | Niveau, superviseur, filtres des listes                           |
 | `Checkbox` ◆             | Filtre « agents supprimés », permissions                          |
-| `Switch` ◆               | Activer ou désactiver un agent                                    |
+| `Switch` ◆               | Réglages (TASK-071)                                               |
 | `StatusBadge`            | Statut d'un agent ou d'une tâche, état de l'API                   |
 | `Table`                  | Listes d'agents, de tâches et journal d'audit                     |
 | `Tabs` ◆                 | Profil d'un agent, détail d'une tâche                             |

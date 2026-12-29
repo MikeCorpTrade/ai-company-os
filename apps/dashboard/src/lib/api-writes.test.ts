@@ -2,13 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   activateInstructions,
+  changeAgentState,
+  chooseModel,
   compareInstructions,
   createAgent,
   createInstructions,
   getAgentChoices,
+  getAgentModel,
+  getCapabilities,
   getInstructionVersion,
   getInstructionVersions,
+  getModels,
+  getPermissions,
+  grantPermission,
   restoreInstructions,
+  revokePermission,
   updateAgent,
 } from "./api";
 
@@ -84,6 +92,34 @@ it.each([
       body: { version_id: VERSION_ID },
     },
   ],
+  [
+    () => changeAgentState(ID, "disable", "Pause"),
+    { method: "POST", url: `${agentUrl}/disable`, body: { reason: "Pause" } },
+  ],
+  [
+    () => changeAgentState(ID, "delete", "Fini"),
+    {
+      method: "POST",
+      url: `${agentUrl}/delete`,
+      body: { reason: "Fini", confirm: true },
+    },
+  ],
+  [
+    () => grantPermission(ID, { capability: "tasks.read" }),
+    {
+      method: "POST",
+      url: `${agentUrl}/permissions`,
+      body: { capability: "tasks.read" },
+    },
+  ],
+  [
+    () => revokePermission(ID, VERSION_ID, "Fini"),
+    {
+      method: "POST",
+      url: `${agentUrl}/permissions/${VERSION_ID}/revoke`,
+      body: { reason: "Fini" },
+    },
+  ],
 ])("envoie une seule requête JSON (cas %#)", async (send, expected) => {
   reply({ id: ID });
 
@@ -105,6 +141,11 @@ it.each(["..", `${ID}/instructions`, "", null, [ID], { id: ID }])(
       restoreInstructions(ID, id, null),
       activateInstructions(id, VERSION_ID),
       activateInstructions(ID, id),
+      changeAgentState(id, "delete", "x"),
+      grantPermission(id, {}),
+      revokePermission(id, VERSION_ID, "x"),
+      revokePermission(ID, id, "x"),
+      chooseModel(id, {}),
     ])) {
       expect(result).toMatchObject({ status: "refused" });
     }
@@ -255,5 +296,101 @@ describe("choix des superviseurs", () => {
 
     reply({}, 503);
     expect(await getAgentChoices()).toMatchObject({ complete: false });
+  });
+});
+
+describe("modèle et permissions", () => {
+  const config = {
+    id: VERSION_ID,
+    agent_id: ID,
+    model_id: ID,
+    number: 1,
+    provider: "local",
+    model: "essai",
+    temperature: 0.5,
+    max_output_tokens: null,
+    author: "ceo-local",
+    created_at: VERSION.created_at,
+  };
+
+  it("choisit un modèle et lit la configuration rendue", async () => {
+    reply({ config, state: "available" });
+
+    expect(await chooseModel(ID, { model_id: ID })).toEqual({
+      status: "ok",
+      value: VERSION_ID,
+    });
+    expect(lastCall()).toEqual({
+      method: "PUT",
+      url: `${agentUrl}/model`,
+      body: { model_id: ID },
+    });
+    expect(await getAgentModel(ID)).toMatchObject({
+      status: "ok",
+      value: { config: { modelId: ID, temperature: 0.5 }, state: "available" },
+    });
+  });
+
+  it("un état de modèle inconnu n'est jamais pris pour utilisable", async () => {
+    reply({ config, state: "nouveau" });
+    expect(await getAgentModel(ID)).toMatchObject({ status: "unavailable" });
+    reply([{ ...config, code: "x", max_output_tokens: 1, state: "nouveau" }]);
+    expect(await getModels()).toMatchObject({ status: "unavailable" });
+  });
+
+  it("lit une page de permissions ; un repère illisible repart du début", async () => {
+    reply({
+      items: [
+        {
+          id: VERSION_ID,
+          agent_id: ID,
+          capability: "tasks.read",
+          business_unit: "ventes",
+          granted_by: "ceo-local",
+          granted_at: VERSION.created_at,
+          grant_reason: "Besoin",
+          revoked_by: null,
+          revoked_at: null,
+          revoke_reason: null,
+        },
+      ],
+      next_cursor: VERSION_ID,
+    });
+
+    expect(
+      await getPermissions(ID, { history: true, cursor: VERSION_ID }),
+    ).toMatchObject({
+      status: "ok",
+      value: {
+        permissions: [{ businessUnit: "ventes", revokedAt: null }],
+        nextCursor: VERSION_ID,
+      },
+    });
+    expect(fetchMock.mock.lastCall?.[0]).toBe(
+      `${agentUrl}/permissions?history=true&cursor=${VERSION_ID}`,
+    );
+    await getPermissions(ID, { history: false, cursor: "x&limit=1" });
+    expect(fetchMock.mock.lastCall?.[0]).toBe(
+      `${agentUrl}/permissions?history=false`,
+    );
+  });
+
+  it("catalogue des capacités, agent absent et identifiant invalide", async () => {
+    reply([{ id: "a.b", description: "A.", risk: "low", scope: "x" }]);
+    expect(await getCapabilities()).toEqual({
+      status: "ok",
+      value: [{ id: "a.b", description: "A.", risk: "low" }],
+    });
+    reply({ code: "agent_not_found" }, 404);
+    expect(await getAgentModel(ID)).toEqual({ status: "not-found" });
+
+    fetchMock.mockClear();
+    for (const id of ["..", ""]) {
+      expect(await getAgentModel(id)).toEqual({ status: "not-found" });
+      expect(await getPermissions(id, { history: false })).toEqual({
+        status: "not-found",
+      });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -65,10 +65,9 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-- **TS-034 — Cycle de vie des agents** (TASK-076, TASK-044) : désactiver, réactiver, supprimer. Codé et testé ; revue et merge à faire. TASK-045 (travail en cours) attend les tâches et les runs (E3, E4).
-- **TASK-064** (TS-081) : formulaires livrés (PR #63). **Reste** : écrans du modèle, des permissions, de la désactivation et de la suppression.
+- **TASK-064** (TS-081) : formulaires livrés (PR #63) ; écrans du modèle, des permissions, de la désactivation et de la suppression codés et testés. Revue et merge à faire.
 
-Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62), TS-037 — modèle LLM par agent, catalogue vide, budget à 0 (PR #64), formulaires des agents (PR #63).
+Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62), TS-037 — modèle LLM par agent, catalogue vide, budget à 0 (PR #64), formulaires des agents (PR #63), TS-034 — désactivation et suppression (PR #65). TASK-045 (travail en cours) attend les tâches et les runs (E3, E4).
 
 ## Bugs connus
 
@@ -87,7 +86,7 @@ Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les image
 ## Prochaine tâche à réaliser
 
 1. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
-2. **Claude** : finir TS-034, puis TASK-064 (modèle, permissions, désactivation et suppression).
+2. **Claude** : finir TASK-064, puis proposer la suite : E3 (tâches) et E4 (runs) débloquent le reste d'E2.
 3. **CEO** : accepter à la main les US et TS validées dans Notion.
 4. **PO** : dire si TASK-063 peut être close sans l'historique (TASK-077).
 5. **PO** :

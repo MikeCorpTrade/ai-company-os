@@ -13,12 +13,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { agentListHref, LEVEL_LABELS } from "@/lib/agents";
+import { agentListHref, LEVEL_LABELS, STATE_LABELS } from "@/lib/agents";
 import type { AgentListParams, AgentListResult } from "@/lib/api";
 
 /** Une phrase par paramètre que l'API peut refuser. */
 const INVALID_PARAMS: Record<string, string> = {
   search: "Recherche : texte trop long ou caractère non accepté.",
+  state: "État : cette valeur n'existe pas.",
   status: "Statut : cette valeur n'existe pas.",
   department:
     "Département : le code ne contient que des minuscules, des chiffres et des tirets.",
@@ -130,10 +131,10 @@ export function AgentList({ params, result }: AgentListProps) {
                 >
                   {agent.name}
                 </Link>
-                {agent.deletedAt && (
+                {agent.state !== "active" && (
                   <span className="font-normal text-muted-foreground">
                     {" "}
-                    (supprimé)
+                    ({STATE_LABELS[agent.state].toLowerCase()})
                   </span>
                 )}
               </TableHead>
