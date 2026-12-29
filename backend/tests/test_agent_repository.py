@@ -253,6 +253,7 @@ async def test_update_refuses_null_on_required_field(repo: AgentRepository) -> N
                 "status",
                 "version",
                 "model_config_id",
+                "active_instruction_version_id",
                 "created_at",
                 "updated_at",
                 "deleted_at",

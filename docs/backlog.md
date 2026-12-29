@@ -239,7 +239,7 @@ En tant que CEO, je veux choisir le fournisseur, le modèle et les paramètres a
 - **CA5** : changement audité ; runs passés conservent leur configuration effective.
 - **CA6** : aucun fallback payant implicite si un fournisseur est absent ou indisponible.
 
-### TS-020 — Machine à états des statuts d'agent · M · M · 🟦 en cours
+### TS-020 — Machine à états des statuts d'agent · M · M · 🟦 PR #57
 Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/offline`, historique `agent_status_events` append-only, heartbeat worker et calcul déterministe de `offline`.
 - **CA1** : seuls les statuts `idle`, `thinking`, `working`, `waiting`, `blocked`, `error` et `offline` sont acceptés.
 - **CA2** : transitions permises définies dans une matrice ; toute transition illégale est refusée.
@@ -280,7 +280,7 @@ Endpoints REST CRUD, schémas Pydantic, pagination, filtres, erreurs documentée
 - **CA5** : opération idempotente.
 - *Dépend de* : TS-028, TS-029, TS-020.
 
-### TS-035 — Stockage et versionnement immuable des instructions · M · M · ⬜
+### TS-035 — Stockage et versionnement immuable des instructions · M · M · 🟦 en cours
 Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et commentaire ; comparaison et restauration.
 - **CA1** : toute modification crée une version monotone immuable.
 - **CA2** : API refuse UPDATE/DELETE d'une version existante.

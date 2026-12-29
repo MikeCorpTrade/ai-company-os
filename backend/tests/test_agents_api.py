@@ -420,6 +420,7 @@ async def test_null_is_refused_for_a_required_value(api: Api, field: str) -> Non
         "updated_at",
         "deleted_at",
         "model_config_id",
+        "active_instruction_version_id",
         "permissions",
         "budget",
         "instructions",

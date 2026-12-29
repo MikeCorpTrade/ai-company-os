@@ -65,6 +65,24 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
 - **Écrire un statut** (runtime seulement) : `aicos.domain.agents.change_status`, seule fonction
   autorisée ; elle vérifie la matrice et ajoute l'événement dans la même transaction.
 
+### Instructions versionnées (TS-035)
+
+| Opération, sous `/agents/{id}/instructions` | Effet |
+|---|---|
+| `POST` | Crée la version suivante (`content`, `comment` facultatif), **non active** |
+| `GET` | Liste sans les contenus, la plus récente d'abord ; `limit` et `cursor` |
+| `GET /{version_id}` | Version complète |
+| `GET /compare?from=…&to=…` | Différences ligne à ligne entre deux versions |
+| `POST /{version_id}/restore` | Nouvelle version non active, avec le même contenu |
+| `PUT /active` | Active `version_id`, seule façon de changer la version active |
+
+- **Immuable** : aucune route ne modifie ni ne supprime une version ; un trigger le refuse en base.
+- **Intégrité** : le SHA-256 est vérifié à chaque lecture d'un contenu. Version altérée : 500
+  `instruction_integrity_error`, et elle ne peut être ni restaurée ni activée.
+- **Version active** : `active_instruction_version_id` de l'agent, `null` s'il n'y en a pas. C'est
+  l'identifiant à épingler dans un run (TS-023, TS-040). L'activer ne change pas la `version` du profil.
+- **Audit** : le hash est journalisé, jamais le contenu. 50 000 caractères au maximum.
+
 ### Audit
 
 Chaque création ou modification validée écrit une ligne JSON sur la sortie standard de l'API

@@ -7,6 +7,14 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from pydantic_core import PydanticCustomError
 
 from aicos.domain.agents import AgentLevel, AgentProfile, AgentRecord, AgentStatus
+from aicos.domain.agents.instructions import (
+    DEFAULT_INSTRUCTION_PAGE_SIZE,
+    DiffBlock,
+    InstructionComment,
+    InstructionDraft,
+    InstructionSummary,
+    InstructionVersion,
+)
 from aicos.domain.agents.profile import (
     AvatarReference,
     DepartmentCode,
@@ -105,3 +113,64 @@ class AgentListQuery(BaseModel):
     include_deleted: bool = Field(False, description="Inclure les agents supprimés.")
     limit: int = Field(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Taille de page.")
     cursor: UUID | None = Field(None, description="Valeur `next_cursor` de la page précédente.")
+
+
+class InstructionCreate(InstructionDraft):
+    """Nouvelle version d'instructions, conservée au caractère près."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"content": "Exemple d'instructions.", "comment": "Première version"}]
+        }
+    )
+
+
+class InstructionRestore(BaseModel):
+    """Restauration. Sans commentaire, la nouvelle version indique le numéro repris."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    comment: InstructionComment | None = None
+
+
+class InstructionActivate(BaseModel):
+    """Choix de la version active."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version_id: UUID = Field(description="Version de cet agent à activer.")
+
+
+class InstructionRead(InstructionVersion):
+    """Version d'instructions complète, immuable."""
+
+
+class InstructionPage(BaseModel):
+    """Page de versions sans leur contenu, la plus récente d'abord."""
+
+    items: list[InstructionSummary]
+    next_cursor: int | None = Field(
+        description="À renvoyer dans `cursor` pour la page suivante ; `null` sur la dernière page."
+    )
+
+
+class InstructionListQuery(BaseModel):
+    """Pagination de la liste des versions ; tout autre paramètre est refusé."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    limit: int = Field(
+        DEFAULT_INSTRUCTION_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Taille de page."
+    )
+    cursor: int | None = Field(
+        None, ge=1, le=2**31 - 1, description="Valeur `next_cursor` de la page précédente."
+    )
+
+
+class InstructionComparison(BaseModel):
+    """Différences ligne à ligne pour passer de `from_version` à `to_version`."""
+
+    from_version: InstructionSummary
+    to_version: InstructionSummary
+    identical: bool
+    blocks: list[DiffBlock]

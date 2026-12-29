@@ -4,6 +4,7 @@ Aucune réponse ne recopie une valeur reçue (le 422 par défaut de FastAPI renv
 URL, du SQL ou une trace.
 """
 
+import logging
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, cast
 
@@ -18,9 +19,13 @@ from aicos.domain.agents import (
     AgentNameTakenError,
     AgentNotFoundError,
     AgentVersionConflictError,
+    InstructionIntegrityError,
+    InstructionVersionNotFoundError,
     InvalidAgentError,
     InvalidSupervisorError,
 )
+
+logger = logging.getLogger(__name__)
 
 MAX_FIELD_NAME_LENGTH = 100
 
@@ -60,6 +65,7 @@ _ERRORS: dict[str, tuple[int, str]] = {
     "origin_not_allowed": (403, "Origine non autorisée"),
     "not_found": (404, "Ressource introuvable"),
     "agent_not_found": (404, "Agent introuvable"),
+    "instruction_version_not_found": (404, "Version d'instructions introuvable"),
     "method_not_allowed": (405, "Méthode non autorisée"),
     "agent_version_conflict": (409, "L'agent a été modifié depuis sa lecture"),
     "agent_name_taken": (409, "Un agent non supprimé porte déjà ce nom"),
@@ -68,6 +74,7 @@ _ERRORS: dict[str, tuple[int, str]] = {
     "validation_error": (422, "Requête invalide"),
     "invalid_supervisor": (422, "Superviseur invalide"),
     "internal_error": (500, "Erreur interne"),
+    "instruction_integrity_error": (500, "Version d'instructions altérée"),
     "service_unavailable": (503, "Base de données indisponible"),
 }
 _HTTP_CODES = {
@@ -173,6 +180,15 @@ async def _on_not_found(_: Request, _exc: Exception) -> JSONResponse:
     return error_response("agent_not_found")
 
 
+async def _on_instructions_not_found(_: Request, _exc: Exception) -> JSONResponse:
+    return error_response("instruction_version_not_found")
+
+
+async def _on_instructions_altered(_: Request, exc: Exception) -> JSONResponse:
+    logger.error("%s", exc)
+    return error_response("instruction_integrity_error")
+
+
 async def _on_name_taken(_: Request, _exc: Exception) -> JSONResponse:
     return error_response(
         "agent_name_taken", fields=[FieldError(field="name", message="nom déjà utilisé")]
@@ -204,6 +220,8 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(InvalidAgentError, _on_invalid_agent)
     app.add_exception_handler(InvalidSupervisorError, _on_invalid_supervisor)
     app.add_exception_handler(AgentNotFoundError, _on_not_found)
+    app.add_exception_handler(InstructionVersionNotFoundError, _on_instructions_not_found)
+    app.add_exception_handler(InstructionIntegrityError, _on_instructions_altered)
     app.add_exception_handler(AgentNameTakenError, _on_name_taken)
     app.add_exception_handler(AgentVersionConflictError, _on_version_conflict)
     app.add_exception_handler(HTTPException, _on_http_exception)

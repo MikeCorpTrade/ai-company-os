@@ -1,4 +1,4 @@
-"""Migrations ``0002`` et ``0003`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0004`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -68,9 +68,12 @@ def test_upgrade_downgrade_upgrade(empty_url: str, populated: bool) -> None:
         run(empty_url, INSERT_AGENT, boss)
         run(empty_url, INSERT_AGENT, {"id": uuid7(), "name": "Ada", "supervisor_id": boss["id"]})
         agents = run(empty_url, "SELECT * FROM agents ORDER BY id")
-        migrate(empty_url, "upgrade", "head")  # répété : sans effet
+        migrate(empty_url, "upgrade", "head")
         assert len(agents) == 2
-        assert run(empty_url, "SELECT * FROM agents ORDER BY id") == agents
+        # Lignes intactes ; seule s'ajoute la référence d'instructions active, vide (0004).
+        assert run(empty_url, "SELECT * FROM agents ORDER BY id") == [
+            (*row, None) for row in agents
+        ]
 
     migrate(empty_url, "downgrade", "0001")
     assert revision(empty_url) == "0001"
@@ -94,6 +97,27 @@ def test_downgrade_0003_leaves_no_status_without_heartbeat(empty_url: str) -> No
     assert run(empty_url, "SELECT name, status FROM agents") == [("Ada", "offline")]
     assert tables(empty_url) == {"alembic_version", "schema_info", "agents"}
     assert run(empty_url, "SELECT proname FROM pg_proc WHERE proname LIKE '%append_only'") == []
+    migrate(empty_url, "upgrade", "head")
+
+
+def test_downgrade_0004_keeps_agents(empty_url: str) -> None:
+    migrate(empty_url, "upgrade", "head")
+    agent_id, version_id = uuid7(), uuid7()
+    run(empty_url, INSERT_AGENT, {"id": agent_id, "name": "Ada", "supervisor_id": None})
+    run(
+        empty_url,
+        "INSERT INTO agent_instruction_versions"
+        " (id, agent_id, number, content, content_sha256, author)"
+        " VALUES (:id, :agent_id, 1, 'Coordonne.', repeat('0', 64), 'ceo-local')",
+        {"id": version_id, "agent_id": agent_id},
+    )
+    run(empty_url, "UPDATE agents SET active_instruction_version_id = :id", {"id": version_id})
+
+    migrate(empty_url, "downgrade", "0003")
+
+    assert run(empty_url, "SELECT name FROM agents") == [("Ada",)]
+    assert "agent_instruction_versions" not in tables(empty_url)
+    assert run(empty_url, "SELECT proname FROM pg_proc WHERE proname LIKE '%immutable'") == []
     migrate(empty_url, "upgrade", "head")
 
 
@@ -134,7 +158,12 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     ("table", "columns", "checks", "indexes"),
-    [("agents", 16, 10, 5), ("workers", 4, 1, 1), ("agent_status_events", 9, 5, 2)],
+    [
+        ("agents", 17, 10, 5),
+        ("workers", 4, 1, 1),
+        ("agent_status_events", 9, 5, 2),
+        ("agent_instruction_versions", 8, 3, 3),
+    ],
 )
 async def test_model_and_migration_define_the_same_table(
     engine: AsyncEngine, table: str, columns: int, checks: int, indexes: int
