@@ -49,7 +49,7 @@ make format     # ruff format + check --fix, prettier --write
 make typecheck  # mypy strict, tsc
 make test       # pytest --cov (backend), vitest (dashboard)
 make ci         # pre-commit, lint, typecheck, test, build : comme la CI
-make up / down  # stack Compose, profil core (nécessite compose.yaml, TS-004) ; down garde les volumes
+make up / down  # stack Compose, profil core ; up reconstruit les images (à relancer après un git pull), down garde les volumes
 ```
 
 **Hooks Git** : tous versionnés dans `.githooks/`, activés par `core.hooksPath` (`make hooks`).
