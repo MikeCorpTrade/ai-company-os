@@ -32,7 +32,7 @@ L'adaptateur OpenAI-compatible est configuré avec :
 - **(a)** un fournisseur free tier distant, pour la qualité ;
 - **(b)** en option locale, Ollama avec un modèle de 3-4 B sous Apache 2.0 (profil Compose `llm-local`). Le téléchargement est manuel, jamais automatique.
 
-Si aucun fournisseur ne répond, le routeur échoue proprement et la panne est signalée dans les diagnostics. Elle ne rend pas à elle seule les agents `offline` : ce statut signifie exclusivement l'absence de heartbeat du worker. Pendant un retry, le run et l'agent sont `waiting` ; après un échec terminal, ils passent `error`, puis l'agent revient à `idle` si le worker reste sain (TS-020, CA7).
+Si aucun fournisseur ne répond, le routeur échoue proprement et la panne est signalée dans les diagnostics. Elle ne rend pas à elle seule les agents `offline` : ce statut signifie exclusivement l'absence de heartbeat du worker. Pendant un retry, le run et l'agent sont `waiting` ; après un échec terminal, le run passe `failed` et l'agent `error`, puis l'agent revient à `idle` si le worker reste sain (TS-020, CA7).
 
 **Décision ouverte** : le choix du fournisseur free tier distant est à faire au début de la Phase 1 (story TS-030).
 
