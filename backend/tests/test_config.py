@@ -9,6 +9,7 @@ from aicos.config import (
     LLMProvider,
     NetworkMode,
     Settings,
+    WorkerSettings,
     get_api_settings,
     get_settings,
 )
@@ -186,3 +187,22 @@ def test_validation_errors_do_not_reveal_the_database_url(api_env: pytest.Monkey
         get_api_settings()
 
     assert FAKE_URL not in str(exc_info.value)
+
+
+def test_worker_settings_have_the_adr_0020_defaults() -> None:
+    settings = WorkerSettings(database_url=SecretStr(FAKE_URL))
+
+    assert settings.worker_heartbeat_interval_seconds == 10
+    assert settings.worker_offline_after_seconds == 30
+
+
+@pytest.mark.parametrize(("interval", "offline_after"), [(10, 19.9), (0, 30), (-1, 30), (20, 30)])
+def test_worker_refuses_a_threshold_under_two_heartbeats(
+    interval: float, offline_after: float
+) -> None:
+    with pytest.raises(ValidationError):
+        WorkerSettings(
+            database_url=SecretStr(FAKE_URL),
+            worker_heartbeat_interval_seconds=interval,
+            worker_offline_after_seconds=offline_after,
+        )

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from aicos.api.app import MAX_BODY_BYTES
 from aicos.domain.agents import AgentRepository
 from tests.api_client import Api, payload, running_api
+from tests.postgres import LIVE_WORKER
 
 pytestmark = pytest.mark.anyio
 
@@ -54,6 +55,7 @@ async def soft_delete(engine: AsyncEngine, agent_id: str) -> None:
 
 async def set_status(engine: AsyncEngine, agent_id: str, status: str) -> None:
     async with engine.begin() as connection:
+        await connection.execute(LIVE_WORKER)
         await connection.execute(
             text("UPDATE agents SET status = :status WHERE id = :id"),
             {"status": status, "id": UUID(agent_id)},

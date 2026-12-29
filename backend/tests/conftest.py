@@ -45,7 +45,7 @@ def repo(session: AsyncSession) -> AgentRepository:
 
 @pytest.fixture
 async def committing_engine(engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """Pour les tests qui valident vraiment leurs transactions : vide la table ensuite."""
+    """Pour les tests qui valident vraiment leurs transactions : vide les tables ensuite."""
     yield engine
     async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE agents"))
+        await connection.execute(text("TRUNCATE agents, agent_status_events, workers"))

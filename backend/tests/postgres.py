@@ -23,6 +23,12 @@ from aicos.db import create_engine
 
 BACKEND = Path(__file__).resolve().parents[1]
 CONNECT_TIMEOUT_SECONDS = 10
+# Sans worker vivant, l'API et le repository renvoient toujours ``offline`` (ADR-0020).
+LIVE_WORKER = text(
+    "INSERT INTO workers (id, last_heartbeat_at, offline_after)"
+    " VALUES (gen_random_uuid(), now(), '1 hour')"
+)
+
 HELP = "Ces tests exigent un vrai PostgreSQL : voir « Tests » dans backend/README.md."
 
 
