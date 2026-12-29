@@ -50,6 +50,19 @@ Voir [.env.example](.env.example). Les variables `NEXT_PUBLIC_*` sont figées au
   pose la classe sur `<html>` : pas de script en ligne, pas de flash. Sans choix, le CSS suit
   `prefers-color-scheme`. La variante Tailwind `dark:` suit la même règle.
 
+## Shell et navigation (`src/components/shell`)
+
+`AppShell`, posé par le layout racine, entoure toutes les pages : lien d'évitement, menu, sélecteur de
+thème et repère `main` unique. Le menu est à gauche à partir de 1024 px, en haut en dessous. Une page
+ne rend donc ni `main` ni nom du produit : seulement son `h1`, son contenu et son titre d'onglet.
+
+- **Ajouter une destination** : livrer sa page, puis l'ajouter à [routes.ts](src/lib/routes.ts), seule
+  liste des liens du menu. Un test refuse une entrée sans `page.tsx`.
+- **États communs** : `loading.tsx`, `error.tsx` et `not-found.tsx` s'affichent dans le shell.
+  `global-error.tsx` le remplace si le layout lui-même échoue ; le thème suit alors le système.
+- **404** : Next.js recharge le document quand on quitte une adresse inconnue. Entre deux pages
+  livrées, le shell reste en place.
+
 ## Primitives (`src/components/ui`)
 
 Un fichier par primitive. Celles marquées ◆ reposent sur [Base UI](https://base-ui.com) ; les autres

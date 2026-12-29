@@ -21,7 +21,7 @@ test("l'overview est servie et voit l'API", async ({ page }) => {
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle(/AI Company OS/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "AI Company OS" }),
+    page.getByRole("heading", { level: 1, name: "Vue d'ensemble" }),
   ).toBeVisible();
   // Filtré par texte : reste valide si d'autres régions `status` apparaissent sur la page.
   await expect(

@@ -10,7 +10,7 @@ describe("Overview", () => {
     render(<Overview health={{ status: "up", checkedAt: CHECKED_AT }} />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "AI Company OS" }),
+      screen.getByRole("heading", { level: 1, name: "Vue d'ensemble" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("API joignable");
     expect(screen.queryByText(/localhost|http:/)).not.toBeInTheDocument();
