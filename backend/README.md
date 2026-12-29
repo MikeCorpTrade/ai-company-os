@@ -11,11 +11,22 @@ Variables d'environnement préfixées `AICOS_` (ou fichier `.env`, jamais commit
 |---|---|---|
 | `AICOS_DATABASE_URL` | **aucun (obligatoire, secret)** | URL PostgreSQL |
 | `AICOS_ENV` | `dev` | `dev`, `test` ou `prod` |
+| `AICOS_NETWORK_MODE` | **aucun (obligatoire pour l'API)** | `local` : écoute sur la boucle locale seulement. `container` : fixé par l'image Docker, écoute sur le réseau interne |
 | `AICOS_API_HOST` / `AICOS_API_PORT` | `127.0.0.1` / `8000` | Écoute de l'API |
+| `AICOS_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Noms acceptés dans l'en-tête `Host`, sans port ni joker |
+| `AICOS_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Origines acceptées dans l'en-tête `Origin`, en plus de celle de l'API |
 | `AICOS_WORKER_POLL_INTERVAL_SECONDS` | `1.0` | Intervalle de polling du worker |
-| `AICOS_WORKER_HEARTBEAT_FILE` | aucun | Fichier touché à chaque tour du worker (healthcheck Docker) |
+| `AICOS_WORKER_HEARTBEAT_INTERVAL_SECONDS` | `10` | Intervalle du heartbeat du worker en base |
+| `AICOS_WORKER_OFFLINE_AFTER_SECONDS` | `30` | Silence du worker au bout duquel les agents sont `offline` ; au moins deux intervalles |
+| `AICOS_WORKER_HEARTBEAT_FILE` | aucun | Fichier touché à chaque heartbeat enregistré (healthcheck Docker) |
 
 Aucune variable secrète n'a de valeur par défaut : si elle manque, le démarrage échoue.
+
+**Garde du mode local (TS-014)** : l'API refuse de démarrer sans `AICOS_NETWORK_MODE` valide, ou si
+elle écoute hors de la boucle locale en mode `local`. Le worker et Alembic, qui n'écoutent sur aucun
+port, ne l'exigent pas. Toujours lancer l'API par `aicos-api` : `uvicorn --host …` choisirait
+l'adresse d'écoute sans passer par ce contrôle. De même, ne lancer l'image Docker que par Compose :
+`docker run -p 8000:8000` publierait l'API sur toutes les interfaces.
 
 `AICOS_DATABASE_URL` est une URL PostgreSQL standard (`postgresql://user:motdepasse@hôte:5432/base`).
 Le driver est [asyncpg](https://github.com/MagicStack/asyncpg) (Apache-2.0), choisi dans
@@ -39,7 +50,38 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
   Le `code` est stable ; aucune valeur reçue n'est renvoyée.
 - **Écritures** : `application/json` seulement (415 sinon), 1 Mio au maximum (413). Aucun CORS.
 - **Pas de login avant E1** : l'API reste locale. L'acteur audité est fixé côté serveur
-  (`ceo-local`). Le contrôle de `Host` et `Origin` (DNS rebinding) relève de TS-014.
+  (`ceo-local`). Toute requête dont `Host` ou `Origin` n'est pas autorisé
+  reçoit 403 (`host_not_allowed`, `origin_not_allowed`), contre le DNS rebinding (TS-014).
+
+### Statut runtime (TS-020)
+
+[ADR-0020](../docs/adr/0020-agent-status-and-worker-heartbeat.md) : matrice, heartbeat et seuils.
+
+- **Lecture seule** : `status` est posé par le worker. Aucun endpoint ne le modifie.
+- **`offline`** : calculé à la lecture quand plus aucun worker n'a émis de heartbeat dans le délai.
+  Un agent neuf l'est aussi, jusqu'au prochain heartbeat (10 s au plus), puis passe à `idle`.
+- **Historique** : table `agent_status_events`, en ajout seul. Une panne du worker y est inscrite à
+  son retour, à la date réelle.
+- **Écrire un statut** (runtime seulement) : `aicos.domain.agents.change_status`, seule fonction
+  autorisée ; elle vérifie la matrice et ajoute l'événement dans la même transaction.
+
+### Instructions versionnées (TS-035)
+
+| Opération, sous `/agents/{id}/instructions` | Effet |
+|---|---|
+| `POST` | Crée la version suivante (`content`, `comment` facultatif), **non active** |
+| `GET` | Liste sans les contenus, la plus récente d'abord ; `limit` et `cursor` |
+| `GET /{version_id}` | Version complète |
+| `GET /compare?from=…&to=…` | Différences ligne à ligne entre deux versions ; un passage modifié de plus de 1 000 lignes est rendu d'un bloc |
+| `POST /{version_id}/restore` | Nouvelle version non active, avec le même contenu |
+| `PUT /active` | Active `version_id`, seule façon de changer la version active |
+
+- **Immuable** : aucune route ne modifie ni ne supprime une version ; un trigger le refuse en base.
+- **Intégrité** : le SHA-256 est vérifié à chaque lecture d'un contenu. Version altérée : 500
+  `instruction_integrity_error`, et elle ne peut être ni restaurée ni activée.
+- **Version active** : `active_instruction_version_id` de l'agent, `null` s'il n'y en a pas. C'est
+  l'identifiant à épingler dans un run (TS-023, TS-040). L'activer ne change pas la `version` du profil.
+- **Audit** : le hash est journalisé, jamais le contenu. 50 000 caractères au maximum.
 
 ### Audit
 
@@ -99,6 +141,6 @@ uv run ruff format --check .     # format
 uv run mypy src tests            # typage strict
 uv run pytest --cov              # tests + couverture ≥ 80 % de domain/ et governance/ (comme la CI)
 
-AICOS_DATABASE_URL=... uv run aicos-api      # API sur http://127.0.0.1:8000/healthz
+AICOS_NETWORK_MODE=local AICOS_DATABASE_URL=... uv run aicos-api   # API sur http://127.0.0.1:8000/healthz
 AICOS_DATABASE_URL=... uv run aicos-worker   # worker (Ctrl+C ou SIGTERM pour l'arrêter)
 ```

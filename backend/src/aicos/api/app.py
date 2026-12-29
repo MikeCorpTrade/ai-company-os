@@ -10,9 +10,11 @@ from pydantic import BaseModel
 from aicos import __version__
 from aicos.api.agents import router as agents_router
 from aicos.api.errors import install_error_handlers
+from aicos.api.host_guard import HostGuardMiddleware
+from aicos.api.instructions import router as instructions_router
 from aicos.api.request_guard import RequestGuardMiddleware
 from aicos.api.services import Services
-from aicos.config import Settings, get_settings
+from aicos.config import ApiSettings, get_api_settings
 from aicos.db import create_engine
 from aicos.governance.audit import AuditSink, JsonLogAuditSink
 
@@ -25,13 +27,14 @@ class Health(BaseModel):
     status: Literal["ok"]
 
 
-def create_app(settings: Settings | None = None, audit: AuditSink | None = None) -> FastAPI:
-    """Crée l'application. Configuration et moteur ne sont chargés qu'au démarrage (lifespan)."""
+def create_app(settings: ApiSettings | None = None, audit: AuditSink | None = None) -> FastAPI:
+    """Crée l'application ; lève ``ValidationError`` si la configuration est invalide."""
+    config = settings or get_api_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Aucune connexion ici : l'API démarre et répond à /healthz même si la base est arrêtée.
-        engine = create_engine((settings or get_settings()).database_url.get_secret_value())
+        engine = create_engine(config.database_url.get_secret_value())
         app.state.services = Services(engine=engine, audit=audit or JsonLogAuditSink())
         try:
             yield
@@ -44,8 +47,15 @@ def create_app(settings: Settings | None = None, audit: AuditSink | None = None)
         lifespan=lifespan,
     )
     app.add_middleware(RequestGuardMiddleware, max_body_bytes=MAX_BODY_BYTES)
+    # Ajouté en dernier, donc exécuté en premier.
+    app.add_middleware(
+        HostGuardMiddleware,
+        allowed_hosts=config.allowed_hosts,
+        allowed_origins=config.allowed_origins,
+    )
     install_error_handlers(app)
     app.include_router(agents_router)
+    app.include_router(instructions_router)
 
     @app.get("/healthz", tags=["ops"])
     def healthz() -> Health:

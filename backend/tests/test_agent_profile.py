@@ -106,6 +106,7 @@ def test_invalid_list_items_are_located(item: str) -> None:
     ("field", "reason"),
     [
         ("model_config_id", "champ protégé"),
+        ("active_instruction_version_id", "champ protégé"),
         ("status", "champ protégé"),
         ("version", "champ protégé"),
         ("id", "champ protégé"),

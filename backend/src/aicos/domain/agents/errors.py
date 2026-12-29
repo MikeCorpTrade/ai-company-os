@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 from uuid import UUID
 
+from aicos.domain.agents.enums import AgentStatus
+
 
 class AgentError(Exception):
     """Base des erreurs de domaine des agents."""
@@ -46,3 +48,29 @@ class AgentNameTakenError(AgentError):
 
 class InvalidSupervisorError(AgentError):
     """Superviseur inexistant, supprimé, identique à l'agent ou créant une boucle."""
+
+
+class InvalidStatusTransitionError(AgentError):
+    """Transition de statut absente de la matrice (ADR-0020)."""
+
+    def __init__(self, agent_id: UUID, *, current: AgentStatus, to: AgentStatus) -> None:
+        self.agent_id = agent_id
+        self.current = current
+        self.to = to
+        super().__init__(f"Transition interdite pour l'agent {agent_id} : {current} → {to}")
+
+
+class InstructionVersionNotFoundError(AgentError):
+    """Version d'instructions inexistante, ou appartenant à un autre agent."""
+
+    def __init__(self, version_id: UUID) -> None:
+        self.version_id = version_id
+        super().__init__(f"Version d'instructions introuvable : {version_id}")
+
+
+class InstructionIntegrityError(AgentError):
+    """Le contenu lu ne correspond plus à son hash : il ne doit être ni servi, ni activé."""
+
+    def __init__(self, version_id: UUID) -> None:
+        self.version_id = version_id
+        super().__init__(f"Version d'instructions altérée : {version_id}")

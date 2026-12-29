@@ -47,6 +47,8 @@ docker compose --profile core down                   # arrêt (-v efface aussi l
 - Seuls l'API et le dashboard sont publiés, sur `127.0.0.1` uniquement ; PostgreSQL ne l'est pas.
   En développement, `docker compose -f compose.yaml -f compose.dev.yaml --profile core up -d`
   le publie sur `127.0.0.1:5432` (pour `psql` ou `uv run alembic …` depuis l'hôte).
+- L'API et le dashboard n'acceptent que les noms `localhost` et `127.0.0.1` (TS-014) : toute autre
+  adresse reçoit une erreur 403. Après une mise à jour du code, garder `--build`.
 - Profils `llm-local` (Ollama) et `proxy` (Caddy, VPS) : réservés, encore sans service
   ([ADR-0010](docs/adr/0010-deployment-local-first.md)).
 

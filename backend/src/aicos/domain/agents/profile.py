@@ -22,23 +22,25 @@ MAX_LIST_ITEMS = 50
 MAX_ITEM_LENGTH = 500
 
 
-def _reject_nul(value: str) -> str:
+def reject_nul(value: str) -> str:
     if "\x00" in value:  # refusé par PostgreSQL dans tout texte
         raise ValueError("caractère NUL interdit")
     return value
 
 
-def _text(max_length: int) -> tuple[StringConstraints, AfterValidator]:
+def bounded_text(max_length: int) -> tuple[StringConstraints, AfterValidator]:
     """Espaces de bord retirés avant le contrôle de longueur : « non vide » exclut les blancs."""
     constraints = StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
-    return constraints, AfterValidator(_reject_nul)
+    return constraints, AfterValidator(reject_nul)
 
 
 # Types des champs du profil, partagés avec les schémas de l'API : une règle, un seul endroit.
-ShortText = Annotated[str, *_text(120)]
+ShortText = Annotated[str, *bounded_text(120)]
 DepartmentCode = Annotated[str, Field(max_length=64, pattern=DEPARTMENT_PATTERN)]
-Description = Annotated[str, *_text(2000)]
-Items = Annotated[list[Annotated[str, *_text(MAX_ITEM_LENGTH)]], Field(max_length=MAX_LIST_ITEMS)]
+Description = Annotated[str, *bounded_text(2000)]
+Items = Annotated[
+    list[Annotated[str, *bounded_text(MAX_ITEM_LENGTH)]], Field(max_length=MAX_LIST_ITEMS)
+]
 AvatarReference = Annotated[str, Field(max_length=255, pattern=AVATAR_PATTERN)]
 
 
@@ -74,6 +76,7 @@ class AgentRecord(BaseModel):
     avatar: str | None
     supervisor_id: UUID | None
     model_config_id: UUID | None
+    active_instruction_version_id: UUID | None
     status: AgentStatus
     version: int
     created_at: datetime

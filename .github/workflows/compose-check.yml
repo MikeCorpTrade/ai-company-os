@@ -3,6 +3,8 @@ name: compose-check
 # Vérification de la stack Docker Compose (TS-004) : configuration valide, build des images
 # backend et dashboard (sans push), démarrage du profil `core` jusqu'aux healthchecks verts
 # (CA1), migrations Alembic dans le conteneur (CA2), PostgreSQL publié sur aucun port (CA3).
+# Garde du mode local (TS-014) : ports publiés sur la boucle locale seulement, API et dashboard
+# injoignables par l'adresse externe du runner, `Host` inconnu refusé.
 #
 # Check à rendre requis (facultatif) : « compose-check » (job de synthèse ci-dessous).
 # Même schéma que ci-backend.yml : pas de filtre `paths` sur le déclencheur (un check requis non
@@ -55,7 +57,7 @@ jobs:
             echo "Comparaison impossible : vérification complète par prudence."
             echo "stack=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if printf '%s\n' "$changed" | grep -qE '^(compose(\.[a-z]+)?\.yaml$|backend/|apps/dashboard/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/compose-check\.yml$)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(compose(\.[a-z]+)?\.yaml$|backend/|apps/dashboard/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/compose-check\.yml$|\.github/scripts/check_compose_exposure\.py$)'; then
             echo "Stack modifiée : vérification complète."; echo "stack=true" >> "$GITHUB_OUTPUT"
           else
             echo "Stack non modifiée : vérification inutile."; echo "stack=false" >> "$GITHUB_OUTPUT"
@@ -83,6 +85,8 @@ jobs:
           docker compose version
           docker compose --profile core config -q
           docker compose --profile core -f compose.yaml -f compose.dev.yaml config -q
+      - name: Ports publiés sur la boucle locale seulement, toutes combinaisons (TS-014, CA3)
+        run: python3 -I .github/scripts/check_compose_exposure.py
       - name: PostgreSQL publié sur aucun port hors mode dev (CA3)
         run: |
           set -euo pipefail
@@ -108,6 +112,27 @@ jobs:
           curl -fsS http://127.0.0.1:8000/healthz
           echo
           curl -fsS -o /dev/null -w 'dashboard : HTTP %{http_code}\n' http://127.0.0.1:3000/
+      - name: Aucun accès distant ni Host inconnu (TS-014, CA2 et CA4)
+        run: |
+          set -euo pipefail
+          address="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
+          case "$address" in ""|127.*) echo "::error::Adresse externe du runner introuvable."; exit 1 ;; esac
+          for target in 8000/healthz 3000/; do
+            # Host approuvé : seul le port publié peut faire échouer cette requête (code curl 7).
+            code=0
+            curl -sS --max-time 5 -o /dev/null -H 'Host: localhost' "http://${address}:${target}" || code=$?
+            [ "$code" = "7" ] || { echo "::error::Port ${target%%/*} : connexion refusée attendue sur l'adresse externe (curl : $code)."; exit 1; }
+            status="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H 'Host: evil.example' "http://127.0.0.1:${target}")"
+            [ "$status" = "403" ] || { echo "::error::Port ${target%%/*} : Host inconnu accepté (HTTP $status)."; exit 1; }
+          done
+          # L'image refuse de démarrer sans mode réseau, et en mode local sur 0.0.0.0.
+          for mode in "" local; do
+            if docker compose --profile core run --rm --no-deps -e AICOS_NETWORK_MODE="$mode" api timeout 20 aicos-api >start.log 2>&1; then
+              echo "::error::L'API a démarré avec AICOS_NETWORK_MODE='$mode'."; exit 1
+            fi
+            grep -q 'validation error' start.log || { cat start.log; echo "::error::Échec inattendu."; exit 1; }
+          done
+          echo "✅ API et dashboard joignables depuis la machine seulement."
       - name: Migrations dans le conteneur, CA2 (downgrade base puis upgrade head)
         run: |
           set -euo pipefail

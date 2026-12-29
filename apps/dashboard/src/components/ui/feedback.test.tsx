@@ -1,5 +1,6 @@
 /** Primitives d'affichage sans interaction : badge, squelette, alerte et état vide. */
 import { render, screen } from "@testing-library/react";
+import Link from "next/link";
 import { describe, expect, it } from "vitest";
 
 import { Alert } from "./alert";
@@ -62,7 +63,7 @@ describe("EmptyState", () => {
         level={2}
         title="Aucun agent"
         description="Créez un premier agent."
-        action={<a href="/agents/nouveau">Créer un agent</a>}
+        action={<Link href="/agents/nouveau">Créer un agent</Link>}
       />,
     );
 

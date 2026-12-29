@@ -7,10 +7,11 @@ from pydantic import TypeAdapter
 
 from aicos.api import create_app
 from aicos.api.errors import ApiError
-from aicos.api.schemas import AgentCreate, AgentRead, AgentUpdate
+from aicos.api.schemas import AgentCreate, AgentRead, AgentUpdate, InstructionCreate
 from aicos.domain.agents import AgentProfile
+from tests.api_client import api_settings
 
-SPEC: dict[str, Any] = create_app().openapi()
+SPEC: dict[str, Any] = create_app(api_settings()).openapi()
 SCHEMAS: dict[str, Any] = SPEC["components"]["schemas"]
 
 PROFILE_FIELDS = {
@@ -24,6 +25,10 @@ PROFILE_FIELDS = {
     "avatar",
     "supervisor_id",
 }
+
+
+_READ = {"200", "403", "404", "422", "500", "503"}
+_WRITE = {"400", "403", "404", "413", "415", "422", "500", "503"}
 
 
 def test_writable_fields_are_exactly_the_profile() -> None:
@@ -45,6 +50,7 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
     assert set(AgentRead.model_fields) == PROFILE_FIELDS | {
         "id",
         "model_config_id",
+        "active_instruction_version_id",
         "status",
         "version",
         "created_at",
@@ -56,14 +62,20 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
 @pytest.mark.parametrize(
     ("path", "method", "statuses"),
     [
-        ("/agents", "post", {"201", "400", "409", "413", "415", "422", "500", "503"}),
-        ("/agents", "get", {"200", "422", "500", "503"}),
-        ("/agents/{agent_id}", "get", {"200", "404", "422", "500", "503"}),
+        ("/agents", "post", {"201", "400", "403", "409", "413", "415", "422", "500", "503"}),
+        ("/agents", "get", {"200", "403", "422", "500", "503"}),
+        ("/agents/{agent_id}", "get", {"200", "403", "404", "422", "500", "503"}),
         (
             "/agents/{agent_id}",
             "patch",
-            {"200", "400", "404", "409", "413", "415", "422", "500", "503"},
+            {"200", "400", "403", "404", "409", "413", "415", "422", "500", "503"},
         ),
+        ("/agents/{agent_id}/instructions", "post", _WRITE | {"201"}),
+        ("/agents/{agent_id}/instructions", "get", _READ),
+        ("/agents/{agent_id}/instructions/compare", "get", _READ),
+        ("/agents/{agent_id}/instructions/active", "put", _WRITE | {"200"}),
+        ("/agents/{agent_id}/instructions/{version_id}", "get", _READ),
+        ("/agents/{agent_id}/instructions/{version_id}/restore", "post", _WRITE | {"201"}),
     ],
 )
 def test_documented_statuses_and_errors(path: str, method: str, statuses: set[str]) -> None:
@@ -89,6 +101,13 @@ def test_only_the_expected_operations_exist() -> None:
         ("/agents", "post"),
         ("/agents/{agent_id}", "get"),
         ("/agents/{agent_id}", "patch"),
+        # Aucune modification ni suppression d'une version : elle est immuable.
+        ("/agents/{agent_id}/instructions", "get"),
+        ("/agents/{agent_id}/instructions", "post"),
+        ("/agents/{agent_id}/instructions/compare", "get"),
+        ("/agents/{agent_id}/instructions/active", "put"),
+        ("/agents/{agent_id}/instructions/{version_id}", "get"),
+        ("/agents/{agent_id}/instructions/{version_id}/restore", "post"),
     }
 
 
@@ -125,7 +144,7 @@ def test_list_parameters() -> None:
     }
 
 
-@pytest.mark.parametrize("model", [AgentCreate, AgentUpdate])
+@pytest.mark.parametrize("model", [AgentCreate, AgentUpdate, InstructionCreate])
 def test_examples_are_valid(model: type) -> None:
     for example in SCHEMAS[model.__name__]["examples"]:
         TypeAdapter(model).validate_python(example)

@@ -43,7 +43,7 @@ df -h /
 
 État au 2026-12-24 : Docker 29.10.2, Compose v5.8.1, zram 4 Go zstd, `make` installé, **5,2 Go libres**.
 
-> **Écart à signaler au PO** : le CA1 demande « ≥ 25 Go libres », ce qui est impossible sur un disque de 25 Go. Cible proposée : **≥ 5 Go libres en régime de travail**, garantis par l'hygiène ci-dessous. Tant que le PO n'a pas tranché, TS-011 est livrée côté code mais son CA1 reste ouvert.
+> **CA1 (référence Notion)** : au moins **5 Go libres en régime de travail** sur le disque de 25 Go, avec 4 Go de swap. L'hygiène ci-dessous doit le garantir.
 >
 > Les deux seuils s'articulent ainsi : **≥ 5 Go** est l'état normal visé ; entre 5 et 3 Go, nettoyer à la fin de la tâche en cours ; **sous 3 Go**, arrêter tout build et nettoyer aussitôt (section 4).
 

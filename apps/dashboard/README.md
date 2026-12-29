@@ -29,9 +29,12 @@ pnpm -C apps/dashboard dev   # http://localhost:3000
 | ------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | `API_INTERNAL_URL`        | URL de l'API vue par le serveur Next.js, lue au runtime (ex. `http://api:8000` en Compose) | repli sur `NEXT_PUBLIC_API_URL`                    |
 | `NEXT_PUBLIC_API_URL`     | URL de l'API backend                                                                       | `http://localhost:8000` (dev uniquement)           |
+| `DASHBOARD_ALLOWED_HOSTS` | Noms acceptés dans l'en-tête `Host`, sans port, séparés par des virgules, lus au runtime   | `localhost,127.0.0.1`                              |
 | `NEXT_TELEMETRY_DISABLED` | Télémétrie Next.js                                                                         | `1`, forcé par les scripts `dev`, `build`, `start` |
 
 Voir [.env.example](.env.example). Les variables `NEXT_PUBLIC_*` sont figées au moment du build ; `API_INTERNAL_URL` est lue au runtime. En production, une URL absente ou invalide n'a pas de repli : la carte affiche « API injoignable ». En-têtes de sécurité (CSP, `frame-ancestors 'none'`, `nosniff`, `no-referrer`) : voir `next.config.ts`.
+
+**Accès local seulement (TS-014)** : `dev` et `start` n'écoutent que sur `127.0.0.1`, et [src/proxy.ts](src/proxy.ts) répond 403 à toute requête dont l'en-tête `Host` n'est pas autorisé.
 
 ## Tokens et thèmes
 
@@ -46,6 +49,35 @@ Voir [.env.example](.env.example). Les variables `NEXT_PUBLIC_*` sont figées au
   `aicos-theme` (`light`, `dark` ou `system` ; toute autre valeur vaut `system`). Le serveur le lit et
   pose la classe sur `<html>` : pas de script en ligne, pas de flash. Sans choix, le CSS suit
   `prefers-color-scheme`. La variante Tailwind `dark:` suit la même règle.
+
+## Shell et navigation (`src/components/shell`)
+
+`AppShell`, posé par le layout racine, entoure toutes les pages : lien d'évitement, menu, sélecteur de
+thème et repère `main` unique. Le menu est à gauche à partir de 1024 px, en haut en dessous. Une page
+ne rend donc ni `main` ni nom du produit : seulement son `h1`, son contenu et son titre d'onglet.
+
+- **Ajouter une destination** : livrer sa page, puis l'ajouter à [routes.ts](src/lib/routes.ts), seule
+  liste des liens du menu. Un test refuse une entrée sans `page.tsx`.
+- **États communs** : `error.tsx` et `not-found.tsx` s'affichent dans le shell.
+  `global-error.tsx` le remplace si le layout lui-même échoue ; le thème suit alors le système.
+- **Chargement** : pas de `loading.tsx` à la racine. Il figerait le statut HTTP à 200 (plus de vraie
+  404 pour un agent inconnu) et la page resterait un squelette sans JavaScript. Une page utilise
+  plutôt `LoadingBoundary` : squelette pendant une navigation, page complète au premier chargement.
+  Seule la vue d'ensemble garde son `loading.tsx`, dans le groupe `(overview)`.
+- **404** : Next.js recharge le document quand on quitte une adresse inconnue. Entre deux pages
+  livrées, le shell reste en place.
+
+## Agents (`src/components/agents`)
+
+Consultation seule (TASK-063) : `/agents` (liste) et `/agents/[id]` (fiche).
+
+- **Filtres et pagination** : dans l'URL, sous les noms de l'API, qui les valide et les applique. Le
+  formulaire GET marche sans JavaScript. Le curseur ne va que vers l'avant : « Page suivante » et
+  « Revenir au début ».
+- **Agents supprimés** : absents de la liste sauf demande ; leur fiche reste lisible, avec un
+  avertissement.
+- **Réponses de l'API** : `api.ts` vérifie leur format et rend un état (`ok`, `invalid`,
+  `not-found`, `unavailable`), sans lever ni reprendre le message d'origine.
 
 ## Primitives (`src/components/ui`)
 
@@ -83,8 +115,8 @@ n'ont aucune bibliothèque.
   rejoignent la feuille de style unique, partagée par toutes les pages.
 
 Tests dans un vrai navigateur (focus, clavier, 320 px, thèmes, CSP stricte) : le banc d'essai
-[bench/](bench/) n'est servi que pendant les tests et n'est jamais livré. Ces tests ne tournent pas
-encore en CI :
+[bench/](bench/) n'est servi que pendant les tests et n'est jamais livré. La CI les lance dans le
+job `e2e` ; en local :
 
 ```bash
 pnpm -C apps/e2e exec playwright install chromium   # une seule fois

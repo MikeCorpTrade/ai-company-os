@@ -79,7 +79,11 @@ Actions qui exigent une approbation : paiements, dépenses, abonnements, publica
 
 ### Réseau
 
-- En local, rien n'est exposé.
+- En local, rien n'est exposé. Garde du mode local (TS-014), qui ne remplace pas E1 :
+  - l'API ne démarre pas sans `AICOS_NETWORK_MODE` (`local` ou `container`) ; en `local`, elle n'écoute que sur la boucle locale ;
+  - l'API contrôle `Host` et `Origin`, le dashboard contrôle `Host` : listes exactes, sans joker (contre le DNS rebinding) ;
+  - la CI refuse toute configuration Compose qui publie un port hors de `127.0.0.1` ou `::1`, ou qui utilise `network_mode: host`, et vérifie que l'adresse externe du runner ne répond pas ;
+  - exceptions explicites : écoute sur `0.0.0.0` dans l'image Docker (réseau interne) et nom d'hôte `api` pour le serveur du dashboard (`compose.yaml`).
 - Sur VPS : seul le port 443 (Caddy) est ouvert, Postgres n'est pas exposé, SSH par clé uniquement, administration via WireGuard.
 
 ### Dépôt et CI

@@ -9,8 +9,10 @@ import httpx
 from pydantic import SecretStr
 
 from aicos.api import create_app
-from aicos.config import Settings
+from aicos.config import ApiSettings, NetworkMode
 from aicos.governance.audit import AuditEvent
+
+ALL_INTERFACES = "0.0.0.0"  # noqa: S104 : valeur que les tests font refuser ou accepter
 
 
 @dataclass
@@ -50,14 +52,18 @@ def payload(name: str = "Ada", **overrides: object) -> dict[str, object]:
     }
 
 
+def api_settings(database_url: str = "postgresql://user:pw@localhost:5432/aicos") -> ApiSettings:
+    return ApiSettings(network_mode=NetworkMode.LOCAL, database_url=SecretStr(database_url))
+
+
 @asynccontextmanager
 async def running_api(database_url: str) -> AsyncIterator[Api]:
     """Démarre l'application (lifespan compris) ; une erreur 500 est rendue, pas levée."""
     audit = RecordingAudit()
-    app = create_app(Settings(database_url=SecretStr(database_url)), audit)
+    app = create_app(api_settings(database_url), audit)
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(transport=transport, base_url="http://test") as client,
+        httpx.AsyncClient(transport=transport, base_url="http://localhost") as client,
     ):
         yield Api(client, audit)

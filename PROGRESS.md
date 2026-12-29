@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-28. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-29. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -45,7 +45,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - Alembic (asyncpg, Apache-2.0), migration 0001 réversible ;
   - nouveau check **`compose-check`** : build, `up --wait` du profil core (CA1), downgrade/upgrade Alembic (CA2), aucun port db publié (CA3).
 - **TS-010 — Outillage dev** (PR #25, mergée le 2026-12-24) : `.pre-commit-config.yaml` (ruff, prettier, gitleaks, épinglés par SHA), `.githooks/` via `core.hooksPath`, version de pre-commit unique (`.githooks/pre-commit-version`), `Makefile`.
-- **TS-011 — Machine de dev** (PR #22, mergée le 2026-12-24) : Docker 29.10.2, Compose v5.8.1, zram 4 Go zstd, `make` ; `infrastructure/dev/setup-machine.sh`, `docs/dev-setup.md`. CA1 (≥ 25 Go libres) à trancher par le PO.
+- **TS-011 — Machine de dev** (PR #22, mergée le 2026-12-24) : Docker 29.10.2, Compose v5.8.1, zram 4 Go zstd, `make` ; `infrastructure/dev/setup-machine.sh`, `docs/dev-setup.md`. CA1 fixé par le PO : au moins 5 Go libres en régime de travail sur le disque de 25 Go, avec 4 Go de swap.
 - **TS-007 — Smoke E2E** (PR #26, mergée le 2026-12-24, `Notion: TS-007, TASK-011`) : `apps/e2e` Playwright 1.66.1 (Chromium), check **`e2e`** sur la stack Compose réelle (`/healthz`, overview « API joignable ») ; `AICOS_LLM_PROVIDER=fake` refusé hors `AICOS_ENV=test`. Le CA1 a été réécrit par le PO le 2026-12-24 (dashboard local sans authentification qui voit l'API) : couvert par ce smoke.
 - **TS-009 — Release multi-arch** (PR #27, mergée le 2026-12-24) : `release.yml` sur tag `v*` (tag sur la pointe de `main`, release immuable, `latest` monotone, jobs d'écriture dans l'environnement `release`), images `ghcr.io/mikecorptrade/aicos-backend|dashboard` amd64 (natif) + arm64 (runner `ubuntu-24.04-arm`), SBOM SPDX, provenance ; dry-run **`release-check`** sur les PR. Chemin de publication jamais exécuté (premier tag).
 - **TS-077 — convention story + tâches** (PR #23, mergée le 2026-12-24, sans suivi Notion sur décision CEO) : une PR de story liste ses `TASK-NNN` dans `Notion:`, qui avancent avec elle. Vérifié en production sur la PR #24 (TS-004, TASK-007 et TASK-008 passés à In Progress, « 3 matched, 0 unmatched »).
@@ -54,7 +54,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - PR #31 : authentification (E1) reportée en P1.5, après le MVP ;
   - PR #33 : backlog E2 enrichi, EPIC E34 (UX premium) ajoutée en parallèle ;
   - PR #36 et #38 : TS-014 (garde du mode local, `AICOS_NETWORK_MODE`) **spécifiée, pas développée**.
-- **Vague 1 d'E2 et E34** (2026-12-28), mergée dans `develop`. TASK-057 et TS-028 sont aussi sur `main` (release PR #43) ; le reste attend la prochaine release :
+- **Vague 1 d'E2 et E34** (2026-12-28), livrée sur `main` (releases PR #43 et #47) :
   - **TASK-057 — Audit de l'interface** (PR #40) : [docs/architecture/ui-audit.md](docs/architecture/ui-audit.md).
   - **TS-028 — Modèle Agent** (PR #41, TASK-034 à 037) : domaine `aicos.domain.agents`, migration 0002, version et suppression logique. `model_config_id` reste sans clé étrangère ni écriture possible jusqu'à TS-037. Les tests backend demandent un PostgreSQL local (`backend/README.md`).
   - **TASK-058 — Tokens et thèmes** clair, sombre et système (PR #42, TS-078).
@@ -63,35 +63,36 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-Aucun développement en cours, aucune PR de code ouverte.
+- **TS-035 — Instructions versionnées** (TASK-046 à 049) : versions immuables, comparaison, restauration, activation explicite. Codé et testé ; revue et merge à faire.
+- **TASK-063 — Liste et détail des agents** (TS-081) : en cours, sans l'historique : le PO l'a confié à TASK-077 (E9), dont l'API reste à livrer.
 
-En attente de l'accord du CEO : TS-014 (recommandée en premier), tests navigateur des primitives en CI, TS-020, TS-079 à TS-083.
+Mergées dans `develop`, pas encore sur `main` : TS-014 (PR #52), TASK-060 — shell et navigation (PR #56), ADR-0020 (PR #55), TS-020 — statuts runtime (PR #57).
 
 ## Bugs connus
 
 - Aucun bug applicatif bloquant.
-- **Risque de sécurité, API sans login** : une page web hostile peut lire et modifier les agents quand l'API tourne (DNS rebinding : `Host` et `Origin` ne sont pas contrôlés). Correction : TS-014. En attendant, `make down` quand l'API ne sert pas.
+- **Disque de la VM** : 2,8 Go libres le 2026-12-29, sous la cible de 5 Go (TS-011) et sous le seuil d'alerte de 3 Go. Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
+- **API sans login** : la garde TS-014 protège du DNS rebinding une fois les images reconstruites ; d'ici là, `make down` quand l'API ne sert pas.
 - **Audit (TS-029)** : un événement est perdu si l'API s'arrête entre le commit et le log, jusqu'à TS-072. Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
 - **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. À vérifier avec le premier écran qui l'utilise.
-- **Tests navigateur des primitives** (30) : en local seulement (`pnpm -C apps/e2e e2e:primitives`), le job CI `e2e` n'installe pas le dashboard. Lecteur d'écran, Firefox, Safari et tactile non testés.
+- **Primitives** : 30 tests Chromium, lancés en CI avec la PR #52. Lecteur d'écran, Firefox, Safari et tactile non testés.
 - **CSP (TS-012)** : prévoir `style-src-attr 'unsafe-inline'` pour les champs cachés de `Select`, `Checkbox` et `Switch`.
 - **Connecteur MCP Notion** : sa requête SQL a renvoyé des `Canonical ID` vides (TS-004, 007, 009, 010) alors que les pages les contiennent depuis le 2026-12-18 (index en retard). La sync de production, qui passe par l'API Notion, n'est pas affectée (vérifié). Claude lit désormais les pages une par une (`notion-fetch`).
-- Écart à signaler au PO : le CA1 de TS-011 (« ≥ 25 Go libres ») est irréaliste avec un disque de 25 Go. Cible proposée : ≥ 5 Go libres en régime de travail (5,6 Go libres le 2026-12-23).
 - Risques connus (TS-009) : le chemin de publication de `release.yml` (push GHCR, index multi-arch, SBOM, release) n'a jamais tourné, il sera validé au premier tag ; l'image dashboard fige `NEXT_PUBLIC_API_URL=http://localhost:8000` (build dédié à prévoir pour un déploiement, P6).
 - Petite dette : `TestClient` signale que `httpx` est déprécié (au profit de `httpx2`) ; ESLint reste en 9 et TypeScript en 6.0, en attendant l'écosystème Next ; la ligne d'état du `README.md` racine est obsolète.
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : autoriser ou non TS-014 (backend, `compose.yaml`, CI) et l'ajout des tests navigateur des primitives à la CI.
-2. **Claude, après accord** : développer TS-014, recommandée avant la prochaine release.
-3. **CEO** : poser `qa:ok` sur les PR #44 et #45 si elles sont validées (déjà posé sur #40, #41 et #42), puis demander la release `develop → main`.
-4. **Ensuite, après accord** : TS-020 (statuts runtime) et TS-079 / TASK-060 (shell et navigation) en parallèle.
+1. **CEO** : poser `qa:ok` sur #52 si elle est validée. Les US et TS se closent à la main dans Notion (PR #50).
+2. **CEO** : reconstruire les images (`docker compose --profile core up -d --build --wait`).
+3. **Claude** : finir TS-035 et TASK-063, puis TS-036 (permissions).
+4. **CEO, si souhaité** : release `develop → main`.
 5. **PO** :
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
-   - TS-028 : citer `responsibilities` dans le CA1 et préciser l'unicité du nom ;
-   - clarifier le thème, présent dans TS-062 et TS-078, et les critères E2 de Notion, qui oublient TASK-072 à 076 ;
+   - TS-028 : citer `responsibilities` dans le CA1 ;
+   - clarifier le thème, présent dans TS-062 et TS-078 ;
    - décider si un agent est rattaché à une Business Unit ;
-   - trancher le CA1 de TS-011 (≥ 5 Go proposé), traiter les autres écarts de l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
+   - traiter les autres écarts de l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
 6. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010).
 7. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
 
@@ -125,5 +126,11 @@ En attente de l'accord du CEO : TS-014 (recommandée en premier), tests navigate
 | 2026-12-28 | Modèle Agent validé : UUID v7, version, suppression logique | Session CEO, PR #41 |
 | 2026-12-28 | Audit des mutations dans les logs structurés, en attendant `audit_log` (TS-072) | Session CEO, PR #44 |
 | 2026-12-28 | Merges de #40 à #45 par Claude sur demande du CEO | Session CEO |
+| 2026-12-29 | TS-014 lancée ; tests navigateur des primitives ajoutés à la CI | Session CEO, PR #52 |
+| 2026-12-29 | Arbitrages du PO : TS-020 avant TS-035, activation explicite des instructions, `offline` = absence de heartbeat du worker | PR #51 |
+| 2026-12-29 | Claude nommé CTO ; il rédige et valide l'ADR heartbeat de TS-020, approuvé par le CEO | Session CEO |
+| 2026-12-29 | Échec terminal : run `failed`, agent `error` ; chaque EPIC est acceptée sur ses propres livrables ; l'interface relève d'E8/E34 | Session CEO (décisions PO) |
+| 2026-12-29 | ADR-0020 approuvé : un seul run actif par agent, `offline` après 30 s, 3 tentatives | Session CEO, PR #55 |
+| 2026-12-29 | US et TS acceptées à la main dans Notion ; la sync ne clôt que les tâches et les bugs | PR #50, ADR-0016 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).

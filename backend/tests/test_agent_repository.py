@@ -23,6 +23,7 @@ from aicos.domain.agents import (
     InvalidSupervisorError,
 )
 from aicos.domain.agents.ids import uuid7
+from tests.postgres import LIVE_WORKER
 
 pytestmark = pytest.mark.anyio
 
@@ -43,6 +44,7 @@ async def count(session: AsyncSession) -> int:
 
 async def set_status(session: AsyncSession, agent_id: UUID, status: AgentStatus) -> None:
     """Simule le runtime (TS-020), seul à écrire le statut."""
+    await session.execute(LIVE_WORKER)
     await session.execute(
         text("UPDATE agents SET status = :status WHERE id = :id"),
         {"status": status.value, "id": agent_id},
@@ -251,6 +253,7 @@ async def test_update_refuses_null_on_required_field(repo: AgentRepository) -> N
                 "status",
                 "version",
                 "model_config_id",
+                "active_instruction_version_id",
                 "created_at",
                 "updated_at",
                 "deleted_at",

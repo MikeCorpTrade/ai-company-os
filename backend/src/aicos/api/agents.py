@@ -1,7 +1,7 @@
 """Endpoints de gestion des agents (TS-029).
 
 Hors de ce CRUD : suppression et désactivation (TS-034), statut runtime (TS-020), instructions
-(TS-035), permissions (TS-036) et modèle LLM (TS-037).
+(``instructions.py``), permissions (TS-036) et modèle LLM (TS-037).
 """
 
 from typing import Annotated
@@ -20,20 +20,23 @@ from aicos.domain.agents import (
 )
 from aicos.governance.audit import LOCAL_ACTOR, AuditEvent, AuditTarget, field_changes
 
-router = APIRouter(
-    prefix="/agents",
-    tags=["agents"],
-    responses=documented_errors("validation_error", "internal_error", "service_unavailable"),
+COMMON_ERRORS = documented_errors(
+    "host_not_allowed",
+    "origin_not_allowed",
+    "validation_error",
+    "internal_error",
+    "service_unavailable",
 )
+router = APIRouter(prefix="/agents", tags=["agents"], responses=COMMON_ERRORS)
 
-_BODY_ERRORS = ("bad_request", "payload_too_large", "unsupported_media_type")
+BODY_ERRORS = ("bad_request", "payload_too_large", "unsupported_media_type")
 
 
 def _profile(agent: AgentRecord) -> dict[str, object]:
     return agent.model_dump(include=set(AgentProfile.model_fields))
 
 
-def _read(agent: AgentRecord) -> AgentRead:
+def read_agent(agent: AgentRecord) -> AgentRead:
     return AgentRead.model_validate(agent.model_dump())
 
 
@@ -59,7 +62,7 @@ def _event(action: str, agent: AgentRecord, before: AgentRecord | None) -> Audit
             },
         },
         **documented_errors(
-            *_BODY_ERRORS, "agent_name_taken", "validation_error", "invalid_supervisor"
+            *BODY_ERRORS, "agent_name_taken", "validation_error", "invalid_supervisor"
         ),
     },
 )
@@ -70,7 +73,7 @@ async def create_agent(
         agent = await AgentRepository(session).create(payload.model_dump())
     services.audit.record(_event("agent.created", agent, None))
     response.headers["Location"] = f"/agents/{agent.id}"
-    return _read(agent)
+    return read_agent(agent)
 
 
 @router.get("", summary="Lister les agents")
@@ -87,7 +90,7 @@ async def list_agents(
             await repository.list(**filters, limit=1, after_id=agents[-1].id)
         )
     return AgentPage(
-        items=[_read(agent) for agent in agents],
+        items=[read_agent(agent) for agent in agents],
         next_cursor=agents[-1].id if has_next else None,
     )
 
@@ -104,14 +107,14 @@ async def get_agent(
 ) -> AgentRead:
     async with services.transaction() as session:
         agent = await AgentRepository(session).get(agent_id, include_deleted=include_deleted)
-    return _read(agent)
+    return read_agent(agent)
 
 
 @router.patch(
     "/{agent_id}",
     summary="Modifier partiellement un agent",
     responses=documented_errors(
-        *_BODY_ERRORS,
+        *BODY_ERRORS,
         "agent_not_found",
         "agent_version_conflict",
         "agent_name_taken",
@@ -139,4 +142,4 @@ async def update_agent(agent_id: UUID, payload: AgentUpdate, services: ServicesD
         )
     if after.version != before.version:
         services.audit.record(_event("agent.updated", after, before))
-    return _read(after)
+    return read_agent(after)

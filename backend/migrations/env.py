@@ -12,7 +12,8 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.schema import SchemaItem
 
 # Chaque module de modèles est importé ici pour que ``metadata`` soit complet.
-import aicos.domain.agents.model  # noqa: F401
+import aicos.domain.agents.model
+import aicos.domain.workers  # noqa: F401
 from aicos.config import get_settings
 from aicos.db import async_database_url, create_engine, metadata
 

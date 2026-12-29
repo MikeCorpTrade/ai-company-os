@@ -2,7 +2,7 @@
 
 ## Rôle et méthode
 
-- Le propriétaire du repo est le **CEO** ; Claude agit comme **CTO** : il challenge, anticipe et privilégie la simplicité.
+- Le propriétaire du repo est le **CEO** ; Claude est **CTO**, nommé par le CEO le 2026-12-29 (architecture, décisions techniques, qualité, sécurité, tests, livraison ; rôles : [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md#qui-possède-quoi)) : il challenge, anticipe et privilégie la simplicité.
 - Le projet avance **par phases**. Chaque phase démarre seulement sur feu vert explicite du CEO. Rien n'est codé hors du périmètre validé.
 - À chaque étape : proposer, justifier, identifier les risques, lister les fichiers touchés, développer, tester, vérifier, documenter.
 - Les décisions financières ou de sécurité importantes ne se prennent jamais sans validation. Budget 0 € : aucun service payant par défaut.
@@ -14,7 +14,7 @@
   `feature/US-NNN_titre`, `feature/TS-NNN_titre`, `bugfix/BUG-NNN_titre`.
 - **Convention de PR brouillon** (règle de référence : [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md#convention-de-pr-brouillon-démarrage-dune-tâche)) : au démarrage d'une tâche Notion, branche depuis `develop` à jour avec l'ID, push et **PR brouillon** aussitôt (→ In Progress) ; **prête pour revue** quand le travail est fini et les checks verts (→ In Review, revues IA). Commits et pushs sur la branche d'une tâche démarrée à la demande du CEO : sans accord à chaque fois.
 - PR en squash vers `develop`, titre au format Conventional Commits ; release `develop → main` en **commit de merge**, jamais en squash (ADR-0019). **Claude ne merge que sur demande explicite du CEO dans la session, pour une PR nommée** (ADR-0017) ; sinon le CEO merge.
-- **Notion est le backlog produit** (ChatGPT = PO), `docs/backlog.md` en est le miroir : le lire au lieu de Notion, ne jamais en modifier les champs produit ni marquer une story ✅ (« Done » est posé dans Notion par la sync de release après le verdict QA `qa:ok`, ADR-0016) ; signaler tout écart. Voir [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md) (ADR-0014).
+- **Notion est le backlog produit** (ChatGPT = PO), `docs/backlog.md` en est le miroir : le lire au lieu de Notion, ne jamais en modifier les champs produit ni marquer une story ✅ (« Done » d'une US/TS est posé à la main dans Notion après acceptation ; la sync ne clôt que les tâches et les bugs, ADR-0016) ; signaler tout écart. Voir [docs/NOTION_INTEGRATION.md](docs/NOTION_INTEGRATION.md) (ADR-0014).
 - L'ID Notion figure dans la branche, le titre de PR et la ligne `Notion:` du modèle de PR : la tâche (`TASK-NNN`), ou la story (`US/TS/BUG-NNN`) si elle n'a pas de tâche.
 - **PR d'une story qui a des tâches** : la ligne `Notion:` liste la story **et** les `TASK-NNN` travaillées (ex. `Notion: TS-004, TASK-007, TASK-008`) ; la sync les fait avancer ensemble (In Progress, In Review), les tâches non listées ne bougent pas.
 - Seul `develop` ouvre une PR vers `main` (pas de hotfix).
@@ -39,8 +39,8 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 *À mettre à jour à chaque PR.*
 
 - **Phase actuelle** : **Phase 1 (MVP)**. EPIC E0 livrée sur `main`. **E2** (agents) et **E34** (UX premium) avancent en parallèle depuis le feu vert du CEO du 2026-12-28.
-- **Vague 1 mergée dans `develop`** : TASK-057, TS-028 (modèle Agent), TS-029 (API agents), TASK-058 et TASK-059 (thèmes et primitives, TS-078). TS-029 et TS-078 ne sont pas encore sur `main`.
-- **Attendent l'accord du CEO** : TS-014 (recommandée avant la prochaine release : l'API accepte des écritures sans login), TS-020, TS-079 à TS-083.
-- **Pas encore développées** : E1 (reportée en P1.5) et TS-014 (spécifiée). Aucun accès distant ou multi-utilisateur avant elles.
+- **Vague 1 livrée sur `main`** : TASK-057, TS-028 (modèle Agent), TS-029 (API agents), TASK-058 et TASK-059 (thèmes et primitives, TS-078).
+- **Vague 2, plan validé par le CEO le 2026-12-29** : TS-014 (PR #52), TASK-060 (navigation, PR #56) et TS-020 (statuts runtime, PR #57) mergées dans `develop`. TS-035 (instructions versionnées) et TASK-063 (écrans Agents) en cours ; TS-036 ensuite.
+- **Pas encore développée** : E1 (reportée en P1.5). Aucun accès distant ou multi-utilisateur avant elle et TS-014.
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
 - **Détail et prochaines actions** : [PROGRESS.md](PROGRESS.md).

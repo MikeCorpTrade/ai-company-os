@@ -11,9 +11,9 @@ de projet Notion du workflow diffère).
 |---|---|---|
 | **Notion** | Backlog produit : US, TS, BUG (`NNN`), priorité, périmètre MVP, critères d'acceptation, **statut produit** (« Done » = accepté par le CEO) | Code, branches, résultats de CI |
 | **GitHub** | Code, branches, PR, CI/CD, releases, déploiements, docs d'ingénierie, ADR | Priorités, périmètre, acceptation |
-| **Claude Code** (CTO) | Implémentation, tests, docs techniques, PR (ne merge jamais) | Décisions produit ; écriture dans Notion |
-| **ChatGPT** (PO) | Roadmap, priorisation, critères d'acceptation, pilotage de la livraison ; écrit dans Notion | Code |
-| **CEO** | Merge, releases, réglages du repo, secrets, acceptation finale dans Notion | — |
+| **Claude Code** (CTO, nommé par le CEO le 2026-12-29) | Architecture, décisions techniques, qualité, sécurité, tests, docs techniques, livraison par PR ; peut proposer des changements de backlog ; merge seulement sur demande explicite du CEO (ADR-0017) | Décisions produit ; toute écriture dans Notion ; autoriser seul une exposition distante ou multi-utilisateur |
+| **ChatGPT** (PO) | Roadmap, priorisation, critères d'acceptation, pilotage de la livraison ; seul à créer ou modifier le backlog Notion | Code |
+| **CEO** | Autorité stratégique et arbitrages, merge, releases, réglages du repo, secrets, acceptation finale des US/TS | — |
 
 **Règle de conflit :** Notion gagne pour les champs produit (priorité, périmètre, critères,
 Done). GitHub gagne pour les faits d'ingénierie (URL de PR, branche, mergé ou non, CI).
@@ -26,7 +26,7 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 - Les champs produit du miroir viennent de Notion ; Claude ne les modifie pas. En cas d'écart
   avec une demande, il le signale au CEO.
 - Claude peut noter l'avancement technique (🟦 En cours, PR #N) mais ne marque jamais une story
-  ✅ : « Done » est posé dans Notion par la sync de release après le verdict QA (ADR-0016).
+  ✅ : « Done » d'une US ou TS est posé à la main dans Notion, après acceptation (ADR-0016).
 - Qui change une priorité ou des critères dans Notion (CEO / ChatGPT) met le miroir à jour
   dans une PR `docs/`.
 
@@ -44,7 +44,7 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 | 8 | Revue | Agents IA (indicatifs), CEO | Manuel |
 | 9 | QA | Verdict `qa:ok` / `qa:ko` sur la PR mergée dans `develop` (agent QA quand l'application existera ; CEO à la main d'ici là) | Manuel pour l'instant |
 | 10 | Release | PR `develop → main` mergée en **commit de merge** par le CEO (ADR-0019 ; CD en P6) | Manuel |
-| 11 | Done | La sync passe à Done les tâches des PR livrées avec `qa:ok`, puis les stories dont toutes les tâches sont terminées (ADR-0016) | Automatisé |
+| 11 | Done | La sync passe à Done les tâches livrées avec `qa:ok` ; les US/TS restent à valider manuellement dans Notion, même si toutes leurs tâches sont terminées. Les bugs conservent leur clôture automatique QA + release. | Automatisé pour tâches/bugs ; acceptation US/TS manuelle |
 
 Pas de synchronisation avec les GitHub Issues (inutile pour un MVP mono-développeur).
 
@@ -160,15 +160,18 @@ Seuls les enregistrements **nommés** par la PR et résolus sont écrits.
 | Release `develop → main` mergée | La sync lit les PR livrées par cette release (celles qui n'étaient pas encore sur `main`). Pour chaque PR livrée avec `qa:ok` : voir « Done » ci-dessous. Sans `qa:ok` : rien ne change, avertissement | — |
 | `qa:ok` posé après la release | Mêmes passages que la release, pour cette PR | — |
 
-### Done : tâches et stories parentes
+### Done : tâches et bugs automatiques, stories manuelles
 
 - Une **tâche** passe à Done quand **son propre** `TASK-NNN` est nommé par une PR livrée avec
   `qa:ok`.
-- Une **story ou un bug avec des tâches** passe à Done (bug : Closed) seulement quand **toutes**
-  ses tâches du projet sont Done. Une tâche Blocked, In Review, Backlog… le garde ouvert.
-- Une PR qui nomme **seulement** la story (sans lister ses `TASK-NNN` dans `Notion:`) ne termine **pas** ses tâches et ne les modifie pas :
-  la story n'est évaluée que par ses tâches.
-- Une **story ou un bug sans tâche** passe directement à Done (bug : Closed).
+- Une **US ou une TS** ne passe **jamais** automatiquement à Done, avec ou sans tâches. La
+  livraison ne prouve pas que ses critères sont remplis : le PO ou le CEO les vérifie, puis pose
+  Done dans Notion.
+- Un **bug avec des tâches** passe à Closed seulement quand **toutes** ses tâches du projet sont
+  Done. Une tâche Blocked, In Review, Backlog… le garde ouvert. Un **bug sans tâche** passe
+  directement à Closed.
+- Une PR qui nomme **seulement** la story ou le bug (sans lister ses `TASK-NNN` dans `Notion:`) ne
+  termine **pas** ses tâches et ne les modifie pas.
 - Les tâches enfants ne reçoivent plus les liens de la PR de leur story : chacune garde ses
   propres liens.
 - Rejouer un événement ou une release ne modifie rien de plus (idempotent).

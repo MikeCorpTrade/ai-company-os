@@ -184,7 +184,9 @@ test.describe("sous une CSP sans 'unsafe-inline'", () => {
     await expect(actions(page)).toBeFocused();
 
     await page.keyboard.press("Enter");
+    await expect(item("Voir le profil")).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(item("Modifier")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Dernière action : modifier")).toBeVisible();
     await expect(menu).toBeHidden();
@@ -289,7 +291,10 @@ test.describe("sous une CSP sans 'unsafe-inline'", () => {
     await page.keyboard.press("Home");
     await expect(tab("Profil")).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("tabpanel")).toBeFocused();
+    // Nommé : le panneau quitté, inerte, reste dans la page jusqu'à la fin de sa transition.
+    await expect(
+      page.getByRole("tabpanel", { name: "Instructions" }),
+    ).toBeFocused();
     await expectVisibleFocus(page);
   });
 
