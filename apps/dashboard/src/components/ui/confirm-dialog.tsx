@@ -22,6 +22,8 @@ type ConfirmDialogProps = {
   loading?: boolean;
   /** Échec de l'action, annoncé dans le dialogue. */
   error?: string;
+  /** Élément à cibler à la fermeture quand le bouton d'origine a disparu ; `null` : ce bouton. */
+  finalFocus?: () => HTMLElement | null;
   /** Lance l'action. L'appelant ferme le dialogue quand elle a réussi. */
   onConfirm: () => void;
 };
@@ -38,6 +40,7 @@ function ConfirmDialog({
   destructive = false,
   loading = false,
   error,
+  finalFocus,
   onConfirm,
 }: ConfirmDialogProps) {
   const cancelRef = React.useRef<HTMLButtonElement>(null);
@@ -58,6 +61,7 @@ function ConfirmDialog({
             data-slot="confirm-dialog"
             // Le choix sans risque d'abord, sauf si un champ est à remplir.
             initialFocus={children ? undefined : cancelRef}
+            finalFocus={finalFocus}
             className="flex max-h-full w-full max-w-md flex-col gap-5 overflow-y-auto rounded-xl border bg-card p-6 text-card-foreground shadow-lg transition-[scale,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0"
           >
             <div className="flex flex-col gap-1.5">

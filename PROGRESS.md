@@ -65,10 +65,9 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-- **TS-037 — Modèle LLM par agent** (TASK-054 à 056) : catalogue minimal vide, configurations immuables, payant refusé, budget externe à 0. Codé et testé ; revue et merge à faire.
-- **TASK-064 — Formulaires des agents** (TS-081) : création, édition et instructions, en parallèle. Modèle (TS-037) et permissions viendront ensuite.
+- **TASK-064 — Formulaires des agents** (PR #63, TS-081) : création, édition et instructions livrées. **Reste** : choix du modèle et permissions, dont l'API existe depuis TS-036 et TS-037 ; la suppression attend TS-034.
 
-Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62).
+Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62), TS-037 — modèle LLM par agent, catalogue vide, budget à 0 (PR #64).
 
 ## Bugs connus
 
@@ -87,7 +86,7 @@ Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les image
 ## Prochaine tâche à réaliser
 
 1. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
-2. **Claude** : finir TS-037 et TASK-064, puis TS-034.
+2. **Claude** : TS-034 (désactivation et suppression), puis la fin de TASK-064 (modèle et permissions).
 3. **CEO** : accepter à la main les US et TS validées dans Notion.
 4. **PO** : dire si TASK-063 peut être close sans l'historique (TASK-077).
 5. **PO** :

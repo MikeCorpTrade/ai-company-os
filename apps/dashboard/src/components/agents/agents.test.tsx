@@ -20,6 +20,7 @@ const agent: Agent = {
   responsibilities: [],
   objectives: ["Un", "Un"],
   supervisorId: null,
+  activeInstructionVersionId: null,
   status: "blocked",
   version: 3,
   createdAt: "2026-01-02T03:04:05Z",

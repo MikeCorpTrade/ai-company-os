@@ -5,33 +5,13 @@
  */
 import { randomUUID } from "node:crypto";
 
+import { expect, test, type Page } from "@playwright/test";
+
 import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
-
-const apiUrl = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
-
-type CreatedAgent = { id: string; name: string };
-
-async function createAgent(
-  request: APIRequestContext,
-  fields: Record<string, unknown> = {},
-): Promise<CreatedAgent> {
-  const response = await request.post(`${apiUrl}/agents`, {
-    data: {
-      name: `Agent E2E ${randomUUID()}`,
-      job_title: "Fonction de test",
-      level: "specialist",
-      description: "Agent créé par un test E2E.",
-      ...fields,
-    },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as CreatedAgent;
-}
+  collectProblems,
+  createAgent,
+  expectNoOverflow,
+} from "../support/agents";
 
 const pageTitle = (page: Page) => page.getByRole("heading", { level: 1 });
 const agentLinks = (page: Page) =>
@@ -44,13 +24,7 @@ const activeLink = (page: Page) =>
 // Ni refus CSP ni erreur JavaScript, divergence d'hydratation comprise.
 let problems: string[];
 test.beforeEach(({ page }) => {
-  problems = [];
-  page.on("pageerror", (error) => problems.push(error.message));
-  page.on("console", (message) => {
-    if (/content security policy|hydrat/i.test(message.text())) {
-      problems.push(message.text());
-    }
-  });
+  problems = collectProblems(page);
 });
 test.afterEach(() => {
   expect(problems).toEqual([]);
@@ -235,12 +209,7 @@ for (const width of [1280, 768, 320]) {
     ]) {
       await page.goto(path);
       await expect(page.getByText(agent.name)).toBeVisible();
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      );
-      expect(overflow, path).toBeLessThanOrEqual(0);
+      await expectNoOverflow(page);
     }
   });
 }

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { AgentFilters } from "@/components/agents/agent-filters";
 import { AgentList } from "@/components/agents/agent-list";
 import { LoadingBoundary } from "@/components/shell/loading-boundary";
+import { buttonClassName } from "@/components/ui/button-style";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
 import { agentListHref, readListParams } from "@/lib/agents";
 import { getAgents, type AgentListParams } from "@/lib/api";
@@ -20,7 +22,12 @@ export default async function AgentsPage({
 
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Agents</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight">Agents</h1>
+        <Link href="/agents/new" className={buttonClassName()}>
+          Créer un agent
+        </Link>
+      </div>
       <AgentFilters params={params} />
       <LoadingBoundary
         // Nouvelle clé, nouveau squelette : l'ancienne liste ne passe pas pour le nouveau résultat.
