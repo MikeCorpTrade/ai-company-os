@@ -15,14 +15,23 @@ from aicos.domain.agents.instructions import (
     InstructionSummary,
     InstructionVersion,
 )
+from aicos.domain.agents.model import MAX_REASON_LENGTH
+from aicos.domain.agents.model_config import DEFAULT_CONFIG_PAGE_SIZE, ModelConfigRecord
+from aicos.domain.agents.permissions import (
+    DEFAULT_PERMISSION_PAGE_SIZE,
+    BusinessUnitCode,
+    PermissionRecord,
+)
 from aicos.domain.agents.profile import (
     AvatarReference,
     DepartmentCode,
     Description,
     Items,
     ShortText,
+    bounded_text,
 )
 from aicos.domain.agents.repository import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_SEARCH_LENGTH
+from aicos.governance.capabilities import Capability, RiskLevel, ScopeType
 
 NO_CHANGE = "no_change"
 
@@ -174,3 +183,99 @@ class InstructionComparison(BaseModel):
     to_version: InstructionSummary
     identical: bool
     blocks: list[DiffBlock]
+
+
+Reason = Annotated[str, *bounded_text(MAX_REASON_LENGTH)]
+
+
+class CapabilityRead(BaseModel):
+    """Capacité du catalogue."""
+
+    id: Capability
+    description: str
+    risk: RiskLevel
+    scope: ScopeType = Field(description="Périmètre exigé à l'attribution.")
+
+
+class PermissionGrant(BaseModel):
+    """Attribution. L'acteur et la date sont posés par le backend."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "capability": "tasks.read",
+                    "business_unit": "exemple",
+                    "reason": "Exemple de motif.",
+                }
+            ]
+        },
+    )
+
+    capability: Capability
+    business_unit: BusinessUnitCode = Field(
+        description="Code exact d'une Business Unit ; ni joker, ni « toutes »."
+    )
+    reason: Reason
+
+
+class PermissionRevoke(BaseModel):
+    """Révocation, définitive pour cette attribution."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reason: Reason
+
+
+class PermissionPage(BaseModel):
+    """Page de permissions, la plus récente d'abord."""
+
+    items: list[PermissionRecord]
+    next_cursor: UUID | None = Field(
+        description="À renvoyer dans `cursor` pour la page suivante ; `null` sur la dernière page."
+    )
+
+
+class PermissionListQuery(BaseModel):
+    """Pagination des permissions ; tout autre paramètre est refusé."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    history: bool = Field(False, description="Inclure les permissions révoquées.")
+    limit: int = Field(
+        DEFAULT_PERMISSION_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Taille de page."
+    )
+    cursor: UUID | None = Field(None, description="Valeur `next_cursor` de la page précédente.")
+
+
+class PermissionCheckQuery(BaseModel):
+    """Action à vérifier. Une capacité inconnue donne un refus, pas une erreur."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    capability: Annotated[str, Field(max_length=64)]
+    business_unit: BusinessUnitCode
+
+
+class ModelConfigPage(BaseModel):
+    """Page de configurations de modèle, la plus récente d'abord."""
+
+    items: list[ModelConfigRecord]
+    next_cursor: int | None = Field(
+        description="À renvoyer dans `cursor` pour la page suivante ; `null` sur la dernière page."
+    )
+
+
+class ModelConfigListQuery(BaseModel):
+    """Pagination des configurations ; tout autre paramètre est refusé."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    limit: int = Field(
+        DEFAULT_CONFIG_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Taille de page."
+    )
+    cursor: int | None = Field(
+        None, ge=1, le=2**31 - 1, description="Valeur `next_cursor` de la page précédente."
+    )

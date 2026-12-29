@@ -280,7 +280,7 @@ Endpoints REST CRUD, schémas Pydantic, pagination, filtres, erreurs documentée
 - **CA5** : opération idempotente.
 - *Dépend de* : TS-028, TS-029, TS-020.
 
-### TS-035 — Stockage et versionnement immuable des instructions · M · M · 🟦 en cours
+### TS-035 — Stockage et versionnement immuable des instructions · M · M · 🟦 PR #59
 Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et commentaire ; comparaison et restauration.
 - **CA1** : toute modification crée une version monotone immuable.
 - **CA2** : API refuse UPDATE/DELETE d'une version existante.
@@ -293,7 +293,7 @@ Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et comm
 - *Limites* : l'absence de version active n'empêche ni la création ni la configuration de l'agent. Cette story fournit le stockage immuable, la référence active et l'API d'activation, pas le moteur d'exécution.
 - *Dépend de* : TS-028, TS-029 ; E4/E6 pour consommer la référence active, refuser un run sans version active et épingler l'identifiant de version dans chaque run. Ordre recommandé : après TS-020, sans dépendance technique directe.
 
-### TS-036 — Modèle de permissions et contrôle des capacités agent · M · M · ⬜
+### TS-036 — Modèle de permissions et contrôle des capacités agent · M · M · 🟦 PR #62
 Catalogue de capacités/scopes, attribution explicite, deny-by-default, service d'autorisation côté serveur et audit.
 - **CA1** : agent neuf = zéro capacité.
 - **CA2** : seules les actions CEO autorisées peuvent écrire les permissions.
@@ -303,7 +303,7 @@ Catalogue de capacités/scopes, attribution explicite, deny-by-default, service 
 - **CA6** : tests d'escalade de privilèges, capacité inconnue, scope incorrect et révocation.
 - *Dépend de* : TS-028, TS-029 ; intégration E6.
 
-### TS-037 — Configuration LLM par agent et garde de coût · M · M · ⬜
+### TS-037 — Configuration LLM par agent et garde de coût · M · M · 🟦 en cours
 Référence de configuration provider/model et paramètres autorisés, validée par le catalogue E5 ; secrets référencés uniquement.
 - **CA1** : configuration valide référencée depuis l'agent.
 - **CA2** : fournisseur/modèle inconnu ou désactivé refusé.

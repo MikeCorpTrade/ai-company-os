@@ -61,18 +61,21 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - **TS-029 — API agents** (PR #44, TASK-038, 072 à 075) : `POST`, `GET` et `PATCH /agents`, `expected_version` obligatoire (409 si périmée), audit en JSON sur la sortie standard.
   - **TASK-059 — Primitives accessibles** avec Base UI (PR #45, TS-078) : 17 composants dans `apps/dashboard/src/components/ui/`, liste et écrans prévus dans le README du dashboard.
 
+- **Vague 2 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #60) : TS-014 — garde du mode local (PR #52), ADR-0020 et TS-020 — statuts runtime (PR #55 et #57), TASK-060 — shell et navigation (PR #56), TASK-063 — liste et fiche des agents (PR #58, sans l'historique, confié à TASK-077), TS-035 — instructions versionnées (PR #59).
+
 ## Fonctionnalités en cours
 
-- **TS-035 — Instructions versionnées** (TASK-046 à 049) : versions immuables, comparaison, restauration, activation explicite. Codé et testé ; revue et merge à faire.
-- **TASK-063 — Liste et détail des agents** (TS-081) : en cours, sans l'historique : le PO l'a confié à TASK-077 (E9), dont l'API reste à livrer.
+- **TS-037 — Modèle LLM par agent** (TASK-054 à 056) : catalogue minimal vide, configurations immuables, payant refusé, budget externe à 0. Codé et testé ; revue et merge à faire.
+- **TASK-064 — Formulaires des agents** (TS-081) : création, édition et instructions, en parallèle. Modèle (TS-037) et permissions viendront ensuite.
 
-Mergées dans `develop`, pas encore sur `main` : TS-014 (PR #52), TASK-060 — shell et navigation (PR #56), ADR-0020 (PR #55), TS-020 — statuts runtime (PR #57).
+Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62).
 
 ## Bugs connus
 
 - Aucun bug applicatif bloquant.
 - **Disque de la VM** : 2,8 Go libres le 2026-12-29, sous la cible de 5 Go (TS-011) et sous le seuil d'alerte de 3 Go. Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
-- **API sans login** : la garde TS-014 protège du DNS rebinding une fois les images reconstruites ; d'ici là, `make down` quand l'API ne sert pas.
+- **API sans login** : la garde TS-014 bloque les pages web hostiles, mais tout programme local peut écrire dans l'API, permissions comprises, jusqu'à E1.
+- **Permissions (TS-036)** : les Business Units n'existent pas encore en base ; la migration d'E3 devra vérifier les codes déjà utilisés.
 - **Audit (TS-029)** : un événement est perdu si l'API s'arrête entre le commit et le log, jusqu'à TS-072. Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
 - **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. À vérifier avec le premier écran qui l'utilise.
 - **Primitives** : 30 tests Chromium, lancés en CI avec la PR #52. Lecteur d'écran, Firefox, Safari et tactile non testés.
@@ -83,10 +86,10 @@ Mergées dans `develop`, pas encore sur `main` : TS-014 (PR #52), TASK-060 — s
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : poser `qa:ok` sur #52 si elle est validée. Les US et TS se closent à la main dans Notion (PR #50).
-2. **CEO** : reconstruire les images (`docker compose --profile core up -d --build --wait`).
-3. **Claude** : finir TS-035 et TASK-063, puis TS-036 (permissions).
-4. **CEO, si souhaité** : release `develop → main`.
+1. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
+2. **Claude** : finir TS-037 et TASK-064, puis TS-034.
+3. **CEO** : accepter à la main les US et TS validées dans Notion.
+4. **PO** : dire si TASK-063 peut être close sans l'historique (TASK-077).
 5. **PO** :
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
    - TS-028 : citer `responsibilities` dans le CA1 ;
@@ -132,5 +135,7 @@ Mergées dans `develop`, pas encore sur `main` : TS-014 (PR #52), TASK-060 — s
 | 2026-12-29 | Échec terminal : run `failed`, agent `error` ; chaque EPIC est acceptée sur ses propres livrables ; l'interface relève d'E8/E34 | Session CEO (décisions PO) |
 | 2026-12-29 | ADR-0020 approuvé : un seul run actif par agent, `offline` après 30 s, 3 tentatives | Session CEO, PR #55 |
 | 2026-12-29 | US et TS acceptées à la main dans Notion ; la sync ne clôt que les tâches et les bugs | PR #50, ADR-0016 |
+| 2026-12-29 | Permissions : quatre capacités au départ, une Business Unit par attribution, écriture par le CEO seul | Session CEO, TS-036 |
+| 2026-12-29 | Catalogue LLM minimal et vide créé dès TS-037, avant E5 ; modèles payants refusés par une constante du code | Session CEO, TS-037 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).

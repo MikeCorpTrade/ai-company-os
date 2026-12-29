@@ -23,7 +23,12 @@ from aicos.domain.agents import (
     InstructionVersionNotFoundError,
     InvalidAgentError,
     InvalidSupervisorError,
+    ModelRefusedError,
+    PermissionAlreadyGrantedError,
+    PermissionAlreadyRevokedError,
+    PermissionNotFoundError,
 )
+from aicos.domain.llm_catalog import ModelState
 
 logger = logging.getLogger(__name__)
 
@@ -66,13 +71,19 @@ _ERRORS: dict[str, tuple[int, str]] = {
     "not_found": (404, "Ressource introuvable"),
     "agent_not_found": (404, "Agent introuvable"),
     "instruction_version_not_found": (404, "Version d'instructions introuvable"),
+    "permission_not_found": (404, "Permission introuvable"),
     "method_not_allowed": (405, "Méthode non autorisée"),
     "agent_version_conflict": (409, "L'agent a été modifié depuis sa lecture"),
     "agent_name_taken": (409, "Un agent non supprimé porte déjà ce nom"),
+    "permission_already_granted": (409, "Cette permission est déjà accordée"),
+    "permission_already_revoked": (409, "Cette permission est déjà révoquée"),
     "payload_too_large": (413, "Corps de requête trop volumineux"),
     "unsupported_media_type": (415, "Le corps doit être envoyé en application/json"),
     "validation_error": (422, "Requête invalide"),
     "invalid_supervisor": (422, "Superviseur invalide"),
+    "unknown_model": (422, "Modèle absent du catalogue"),
+    "model_disabled": (422, "Modèle ou fournisseur désactivé"),
+    "paid_model_refused": (422, "Modèle payant refusé"),
     "internal_error": (500, "Erreur interne"),
     "instruction_integrity_error": (500, "Version d'instructions altérée"),
     "service_unavailable": (503, "Base de données indisponible"),
@@ -184,6 +195,29 @@ async def _on_instructions_not_found(_: Request, _exc: Exception) -> JSONRespons
     return error_response("instruction_version_not_found")
 
 
+async def _on_permission_not_found(_: Request, _exc: Exception) -> JSONResponse:
+    return error_response("permission_not_found")
+
+
+async def _on_permission_granted(_: Request, _exc: Exception) -> JSONResponse:
+    return error_response("permission_already_granted")
+
+
+async def _on_permission_revoked(_: Request, _exc: Exception) -> JSONResponse:
+    return error_response("permission_already_revoked")
+
+
+_MODEL_CODES = {
+    ModelState.UNKNOWN_MODEL: "unknown_model",
+    ModelState.PAID_REFUSED: "paid_model_refused",
+}
+
+
+async def _on_model_refused(_: Request, exc: Exception) -> JSONResponse:
+    code = _MODEL_CODES.get(cast(ModelRefusedError, exc).state, "model_disabled")
+    return error_response(code, fields=[FieldError(field="model_id", message=_ERRORS[code][1])])
+
+
 async def _on_instructions_altered(_: Request, exc: Exception) -> JSONResponse:
     logger.error("%s", exc)
     return error_response("instruction_integrity_error")
@@ -222,6 +256,10 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AgentNotFoundError, _on_not_found)
     app.add_exception_handler(InstructionVersionNotFoundError, _on_instructions_not_found)
     app.add_exception_handler(InstructionIntegrityError, _on_instructions_altered)
+    app.add_exception_handler(PermissionNotFoundError, _on_permission_not_found)
+    app.add_exception_handler(PermissionAlreadyGrantedError, _on_permission_granted)
+    app.add_exception_handler(PermissionAlreadyRevokedError, _on_permission_revoked)
+    app.add_exception_handler(ModelRefusedError, _on_model_refused)
     app.add_exception_handler(AgentNameTakenError, _on_name_taken)
     app.add_exception_handler(AgentVersionConflictError, _on_version_conflict)
     app.add_exception_handler(HTTPException, _on_http_exception)
