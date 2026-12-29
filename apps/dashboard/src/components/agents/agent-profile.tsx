@@ -1,17 +1,14 @@
 import Link from "next/link";
 
 import { AgentStatus } from "@/components/agents/agent-status";
+import { DateTime } from "@/components/agents/date-time";
+import { TextLink } from "@/components/agents/text-link";
 import { Alert } from "@/components/ui/alert";
+import { buttonClassName } from "@/components/ui/button-style";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LEVEL_LABELS, STATUS_TEXTS } from "@/lib/agents";
 import type { Agent, AgentResult } from "@/lib/api";
-
-// Fuseau fixe et affiché : le serveur ne connaît pas celui du navigateur.
-const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+import { cn } from "@/lib/utils";
 
 type AgentProfileProps = {
   agent: Agent;
@@ -31,6 +28,14 @@ export function AgentProfile({ agent, supervisor }: AgentProfileProps) {
         <Alert tone="warning" title="Cet agent est supprimé">
           Supprimé le <DateTime value={agent.deletedAt} />.
         </Alert>
+      )}
+      {!agent.deletedAt && (
+        <Link
+          href={`/agents/${agent.id}/edit`}
+          className={cn(buttonClassName({ variant: "outline" }), "w-fit")}
+        >
+          Modifier le profil
+        </Link>
       )}
 
       <Section id="identite" title="Identité">
@@ -74,6 +79,28 @@ export function AgentProfile({ agent, supervisor }: AgentProfileProps) {
       <Section id="objectifs" title="Objectifs">
         <TextList items={agent.objectives} empty="Aucun objectif renseigné." />
       </Section>
+      {/* L'API ne rend plus les instructions d'un agent supprimé. */}
+      {!agent.deletedAt && (
+        <Section id="instructions" title="Instructions">
+          <p>
+            {agent.activeInstructionVersionId
+              ? "Une version est active."
+              : "Aucune version active."}
+          </p>
+          <p className="mt-2 flex flex-wrap gap-4">
+            {agent.activeInstructionVersionId && (
+              <TextLink
+                href={`/agents/${agent.id}/instructions/${agent.activeInstructionVersionId}`}
+              >
+                Voir la version active
+              </TextLink>
+            )}
+            <TextLink href={`/agents/${agent.id}/instructions`}>
+              Gérer les instructions
+            </TextLink>
+          </p>
+        </Section>
+      )}
     </>
   );
 }
@@ -154,11 +181,5 @@ function TextList({ items, empty }: { items: string[]; empty: string }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function DateTime({ value }: { value: string }) {
-  return (
-    <time dateTime={value}>{DATE_FORMAT.format(new Date(value))} UTC</time>
   );
 }
