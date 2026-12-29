@@ -4,7 +4,7 @@ import { AgentFilters } from "@/components/agents/agent-filters";
 import { AgentList } from "@/components/agents/agent-list";
 import { LoadingBoundary } from "@/components/shell/loading-boundary";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
-import { readListParams } from "@/lib/agents";
+import { agentListHref, readListParams } from "@/lib/agents";
 import { getAgents, type AgentListParams } from "@/lib/api";
 
 export const metadata: Metadata = {
@@ -23,6 +23,8 @@ export default async function AgentsPage({
       <h1 className="text-3xl font-semibold tracking-tight">Agents</h1>
       <AgentFilters params={params} />
       <LoadingBoundary
+        // Nouvelle clé, nouveau squelette : l'ancienne liste ne passe pas pour le nouveau résultat.
+        key={agentListHref(params)}
         fallback={
           <SkeletonGroup label="Chargement des agents…">
             <Skeleton className="h-80 rounded-lg" />

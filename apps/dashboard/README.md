@@ -58,10 +58,26 @@ ne rend donc ni `main` ni nom du produit : seulement son `h1`, son contenu et so
 
 - **Ajouter une destination** : livrer sa page, puis l'ajouter à [routes.ts](src/lib/routes.ts), seule
   liste des liens du menu. Un test refuse une entrée sans `page.tsx`.
-- **États communs** : `loading.tsx`, `error.tsx` et `not-found.tsx` s'affichent dans le shell.
+- **États communs** : `error.tsx` et `not-found.tsx` s'affichent dans le shell.
   `global-error.tsx` le remplace si le layout lui-même échoue ; le thème suit alors le système.
+- **Chargement** : pas de `loading.tsx` à la racine. Il figerait le statut HTTP à 200 (plus de vraie
+  404 pour un agent inconnu) et la page resterait un squelette sans JavaScript. Une page utilise
+  plutôt `LoadingBoundary` : squelette pendant une navigation, page complète au premier chargement.
+  Seule la vue d'ensemble garde son `loading.tsx`, dans le groupe `(overview)`.
 - **404** : Next.js recharge le document quand on quitte une adresse inconnue. Entre deux pages
   livrées, le shell reste en place.
+
+## Agents (`src/components/agents`)
+
+Consultation seule (TASK-063) : `/agents` (liste) et `/agents/[id]` (fiche).
+
+- **Filtres et pagination** : dans l'URL, sous les noms de l'API, qui les valide et les applique. Le
+  formulaire GET marche sans JavaScript. Le curseur ne va que vers l'avant : « Page suivante » et
+  « Revenir au début ».
+- **Agents supprimés** : absents de la liste sauf demande ; leur fiche reste lisible, avec un
+  avertissement.
+- **Réponses de l'API** : `api.ts` vérifie leur format et rend un état (`ok`, `invalid`,
+  `not-found`, `unavailable`), sans lever ni reprendre le message d'origine.
 
 ## Primitives (`src/components/ui`)
 

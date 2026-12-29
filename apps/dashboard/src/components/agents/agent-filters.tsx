@@ -1,11 +1,11 @@
-import Form from "next/form";
 import Link from "next/link";
 
+import { FilterForm } from "@/components/agents/filter-form";
 import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-style";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { LEVEL_LABELS, STATUS_TEXTS } from "@/lib/agents";
+import { agentListHref, LEVEL_LABELS, STATUS_TEXTS } from "@/lib/agents";
 import { AGENT_LEVELS, AGENT_STATUSES, type AgentListParams } from "@/lib/api";
 
 /**
@@ -15,7 +15,8 @@ import { AGENT_LEVELS, AGENT_STATUSES, type AgentListParams } from "@/lib/api";
  */
 export function AgentFilters({ params }: { params: AgentListParams }) {
   return (
-    <Form
+    <FilterForm
+      version={agentListHref(params)}
       action="/agents"
       role="search"
       aria-label="Filtrer les agents"
@@ -94,7 +95,7 @@ export function AgentFilters({ params }: { params: AgentListParams }) {
           </Link>
         )}
       </div>
-    </Form>
+    </FilterForm>
   );
 }
 
@@ -106,6 +107,8 @@ type NativeSelectProps = React.ComponentProps<"select"> & {
 function NativeSelect({ emptyLabel, options, ...props }: NativeSelectProps) {
   return (
     <select
+      // React n'applique pas un nouveau `defaultValue` à une liste déjà affichée.
+      key={props.defaultValue?.toString()}
       className="h-9 w-full min-w-0 cursor-pointer rounded-md border border-input bg-card px-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 md:text-sm"
       {...props}
     >

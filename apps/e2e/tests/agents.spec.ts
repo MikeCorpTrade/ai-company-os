@@ -84,6 +84,7 @@ test("du menu à la fiche, puis au superviseur, sans recharger le shell", async 
   await page.getByLabel("Recherche").fill(agent.name);
   await page.getByLabel("Recherche").press("Enter");
   await expect(agentLinks(page)).toHaveText([agent.name]);
+  await expect(page.getByLabel("Recherche")).toBeFocused();
 
   await agentLinks(page).press("Enter");
   await expect(page).toHaveURL(`/agents/${agent.id}`);
@@ -145,6 +146,11 @@ test("les filtres se cumulent dans l'URL, puis s'effacent", async ({
   await expect(page.getByLabel("Recherche")).toHaveValue("");
   await expect(page.getByLabel("Niveau")).toHaveValue("");
   await expect(page.getByLabel("Statut")).toHaveValue("");
+
+  await page.goBack();
+  await expect(page.getByLabel("Recherche")).toHaveValue(mark);
+  await expect(page.getByLabel("Niveau")).toHaveValue("lead");
+  await expect(page.getByLabel("Statut")).toHaveValue("error");
 });
 
 test("la pagination parcourt tous les agents une seule fois", async ({
