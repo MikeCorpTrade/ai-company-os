@@ -189,6 +189,17 @@ async def test_deleted_agent_refuses_every_operation(
         ("a\nb", "a\nb", [("equal", ["a", "b"])]),
         ("a\nb", "a\nc", [("equal", ["a"]), ("removed", ["b"]), ("added", ["c"])]),
         ("a", "a\n", [("equal", ["a"]), ("added", [""])]),
+        (
+            "a\nb\nc",
+            "x\nb\ny",
+            [
+                ("removed", ["a"]),
+                ("added", ["x"]),
+                ("equal", ["b"]),
+                ("removed", ["c"]),
+                ("added", ["y"]),
+            ],
+        ),
         ("a\nb\nc", "b\nc", [("removed", ["a"]), ("equal", ["b", "c"])]),
         ("a\r\nb", "a\nb", [("removed", ["a\r"]), ("added", ["a"]), ("equal", ["b"])]),
     ],

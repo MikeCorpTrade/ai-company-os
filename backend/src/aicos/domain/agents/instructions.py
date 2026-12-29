@@ -107,11 +107,7 @@ def compare_contents(before: str, after: str) -> list[DiffBlock]:
     blocks: list[DiffBlock] = []
 
     def add(kind: Literal["equal", "added", "removed"], lines: list[str]) -> None:
-        if not lines:
-            return
-        if blocks and blocks[-1].type == kind:
-            blocks[-1].lines.extend(lines)
-        else:
+        if lines:
             blocks.append(DiffBlock(type=kind, lines=lines))
 
     add("equal", head)
