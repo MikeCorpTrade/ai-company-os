@@ -30,6 +30,9 @@ from aicos.domain.agents.model import (
 from aicos.domain.agents.profile import bounded_text, reject_nul
 
 DEFAULT_INSTRUCTION_PAGE_SIZE = 20
+# Le calcul croît bien plus vite que le nombre de lignes : sans limite, deux contenus valides
+# choisis pour cela occuperaient le serveur plus de 50 s ; à 1 000 lignes, moins de 0,1 s.
+MAX_DIFF_LINES = 1000
 
 _agents = cast(Table, Agent.__table__)
 _versions = cast(Table, AgentInstructionVersion.__table__)
@@ -90,18 +93,45 @@ def content_hash(content: str) -> str:
 
 
 def compare_contents(before: str, after: str) -> list[DiffBlock]:
-    """Différences ligne à ligne, dans l'ordre : ``equal`` et ``removed`` redonnent ``before``."""
+    """Différences ligne à ligne, dans l'ordre : ``equal`` et ``removed`` redonnent ``before``.
+
+    Un passage modifié de plus de ``MAX_DIFF_LINES`` lignes est rendu d'un bloc, retiré puis ajouté.
+    """
     old, new = before.split("\n"), after.split("\n")
+    # Début et fin communs écartés : la limite ne porte que sur le passage réellement modifié.
+    start = _common_prefix(old, new)
+    end = _common_prefix(old[start:][::-1], new[start:][::-1])
+    head, tail = old[:start], old[len(old) - end :]
+    old, new = old[start : len(old) - end], new[start : len(new) - end]
+
     blocks: list[DiffBlock] = []
-    for tag, i1, i2, j1, j2 in SequenceMatcher(None, old, new).get_opcodes():
-        if tag == "equal":
-            blocks.append(DiffBlock(type="equal", lines=old[i1:i2]))
-            continue
-        if i1 < i2:
-            blocks.append(DiffBlock(type="removed", lines=old[i1:i2]))
-        if j1 < j2:
-            blocks.append(DiffBlock(type="added", lines=new[j1:j2]))
+
+    def add(kind: Literal["equal", "added", "removed"], lines: list[str]) -> None:
+        if not lines:
+            return
+        if blocks and blocks[-1].type == kind:
+            blocks[-1].lines.extend(lines)
+        else:
+            blocks.append(DiffBlock(type=kind, lines=lines))
+
+    add("equal", head)
+    if max(len(old), len(new)) > MAX_DIFF_LINES:
+        add("removed", old)
+        add("added", new)
+    else:
+        for tag, i1, i2, j1, j2 in SequenceMatcher(None, old, new).get_opcodes():
+            if tag == "equal":
+                add("equal", old[i1:i2])
+            else:
+                add("removed", old[i1:i2])
+                add("added", new[j1:j2])
+    add("equal", tail)
     return blocks
+
+
+def _common_prefix(old: list[str], new: list[str]) -> int:
+    pairs = zip(old, new, strict=False)
+    return next((i for i, (a, b) in enumerate(pairs) if a != b), min(len(old), len(new)))
 
 
 class InstructionRepository:

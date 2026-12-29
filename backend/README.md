@@ -72,7 +72,7 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
 | `POST` | Crée la version suivante (`content`, `comment` facultatif), **non active** |
 | `GET` | Liste sans les contenus, la plus récente d'abord ; `limit` et `cursor` |
 | `GET /{version_id}` | Version complète |
-| `GET /compare?from=…&to=…` | Différences ligne à ligne entre deux versions |
+| `GET /compare?from=…&to=…` | Différences ligne à ligne entre deux versions ; un passage modifié de plus de 1 000 lignes est rendu d'un bloc |
 | `POST /{version_id}/restore` | Nouvelle version non active, avec le même contenu |
 | `PUT /active` | Active `version_id`, seule façon de changer la version active |
 

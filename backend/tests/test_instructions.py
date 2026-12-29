@@ -1,6 +1,7 @@
 """Instructions versionnées sur PostgreSQL : domaine et API (TS-035, TASK-046 à TASK-049)."""
 
 import asyncio
+import time
 from collections.abc import AsyncIterator
 from hashlib import sha256
 from typing import Any
@@ -199,6 +200,33 @@ def test_comparison(before: str, after: str, expected: list[tuple[str, list[str]
     for text_, skipped in ((before, "added"), (after, "removed")):
         lines = [line for block in blocks if block.type != skipped for line in block.lines]
         assert "\n".join(lines) == text_
+
+
+def test_comparison_of_a_large_change_stays_exact_and_fast() -> None:
+    """Contenus qui occupaient ``difflib`` plus de 50 s avant la limite."""
+    lines = [chr(0x4E00 + index % 101) for index in range(24_000)]
+    before, after = ["début", *lines, "fin"], ["début", *lines[::-1], "fin"]
+
+    started = time.monotonic()
+    blocks = compare_contents("\n".join(before), "\n".join(after))
+
+    assert time.monotonic() - started < 5
+    assert [block.type for block in blocks] == ["equal", "removed", "added", "equal"]
+    assert [line for block in blocks if block.type != "added" for line in block.lines] == before
+    assert [line for block in blocks if block.type != "removed" for line in block.lines] == after
+
+
+def test_small_change_in_a_long_text_is_still_detailed() -> None:
+    before = [f"Ligne {index}" for index in range(3000)]
+    after = [*before[:1500], "Ajout", *before[1500:]]
+
+    blocks = compare_contents("\n".join(before), "\n".join(after))
+
+    assert [(block.type, len(block.lines)) for block in blocks] == [
+        ("equal", 1500),
+        ("added", 1),
+        ("equal", 1500),
+    ]
 
 
 # --- API
