@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from tests.api_client import payload
+from tests.api_client import ALL_INTERFACES, payload
 
 
 def _free_port() -> int:
@@ -41,7 +41,12 @@ async def test_audit_is_written_once_on_stdout(migrated_url: str, tmp_path: Path
     with stdout.open("w") as out, stderr.open("w") as err:
         process = subprocess.Popen(
             [sys.executable, "-m", "aicos.api"],
-            env={**os.environ, "AICOS_DATABASE_URL": migrated_url, "AICOS_API_PORT": str(port)},
+            env={
+                **os.environ,
+                "AICOS_NETWORK_MODE": "local",
+                "AICOS_DATABASE_URL": migrated_url,
+                "AICOS_API_PORT": str(port),
+            },
             stdout=out,
             stderr=err,
         )
@@ -66,3 +71,33 @@ async def test_audit_is_written_once_on_stdout(migrated_url: str, tmp_path: Path
     assert events[1]["delta"] == {"job_title": {"before": "COO", "after": "CTO"}}
     assert '"audit"' not in stderr.read_text()
     assert "Application shutdown complete" in stderr.read_text()
+
+
+@pytest.mark.parametrize(
+    ("network", "reason"),
+    [
+        ({}, "network_mode"),
+        ({"AICOS_NETWORK_MODE": "auto"}, "network_mode"),
+        ({"AICOS_NETWORK_MODE": "local", "AICOS_API_HOST": ALL_INTERFACES}, "écoute locale"),
+    ],
+)
+def test_startup_fails_without_a_safe_network_mode(
+    network: dict[str, str], reason: str, tmp_path: Path
+) -> None:
+    """TS-014, CA1 : le processus s'arrête, et le message ne contient pas l'URL de la base."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AICOS_")}
+    env |= {"AICOS_DATABASE_URL": "postgresql://user:s3cr3t@localhost/aicos", **network}
+
+    result = subprocess.run(
+        [sys.executable, "-m", "aicos.api"],
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert reason in result.stderr
+    assert "s3cr3t" not in result.stdout + result.stderr

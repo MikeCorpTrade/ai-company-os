@@ -9,8 +9,9 @@ from aicos.api import create_app
 from aicos.api.errors import ApiError
 from aicos.api.schemas import AgentCreate, AgentRead, AgentUpdate
 from aicos.domain.agents import AgentProfile
+from tests.api_client import api_settings
 
-SPEC: dict[str, Any] = create_app().openapi()
+SPEC: dict[str, Any] = create_app(api_settings()).openapi()
 SCHEMAS: dict[str, Any] = SPEC["components"]["schemas"]
 
 PROFILE_FIELDS = {
@@ -56,13 +57,13 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
 @pytest.mark.parametrize(
     ("path", "method", "statuses"),
     [
-        ("/agents", "post", {"201", "400", "409", "413", "415", "422", "500", "503"}),
-        ("/agents", "get", {"200", "422", "500", "503"}),
-        ("/agents/{agent_id}", "get", {"200", "404", "422", "500", "503"}),
+        ("/agents", "post", {"201", "400", "403", "409", "413", "415", "422", "500", "503"}),
+        ("/agents", "get", {"200", "403", "422", "500", "503"}),
+        ("/agents/{agent_id}", "get", {"200", "403", "404", "422", "500", "503"}),
         (
             "/agents/{agent_id}",
             "patch",
-            {"200", "400", "404", "409", "413", "415", "422", "500", "503"},
+            {"200", "400", "403", "404", "409", "413", "415", "422", "500", "503"},
         ),
     ],
 )

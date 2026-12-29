@@ -2,7 +2,7 @@
 
 Sans login (avant E1), une page web tierce pourrait sinon écrire par une requête « simple »
 (``text/plain``, formulaire), que le navigateur envoie sans demande CORS préalable. Le DNS
-rebinding (contrôle de ``Host`` et ``Origin``) relève de TS-014.
+rebinding est traité par ``host_guard``.
 """
 
 from fastapi import HTTPException

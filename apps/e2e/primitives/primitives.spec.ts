@@ -184,7 +184,9 @@ test.describe("sous une CSP sans 'unsafe-inline'", () => {
     await expect(actions(page)).toBeFocused();
 
     await page.keyboard.press("Enter");
+    await expect(item("Voir le profil")).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(item("Modifier")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Dernière action : modifier")).toBeVisible();
     await expect(menu).toBeHidden();

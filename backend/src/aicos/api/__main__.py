@@ -2,11 +2,11 @@
 
 import uvicorn
 
-from aicos.config import get_settings
+from aicos.config import get_api_settings
 
 
 def main() -> None:
-    settings = get_settings()
+    settings = get_api_settings()
     uvicorn.run(
         "aicos.api:create_app",
         factory=True,

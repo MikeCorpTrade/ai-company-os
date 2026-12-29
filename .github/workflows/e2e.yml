@@ -2,7 +2,8 @@ name: e2e
 
 # Tests E2E smoke (TS-007) : stack Docker Compose `core` réelle, Playwright (Chromium) depuis le
 # workspace pnpm (apps/e2e). Vérifie que l'API répond et que l'overview du dashboard est servie
-# avec l'état de l'API. Le fournisseur LLM factice est activé (AICOS_ENV=test obligatoire).
+# avec l'état de l'API. Les primitives du dashboard sont testées avant, sur leur banc d'essai et
+# sans la stack (TASK-059). Le fournisseur LLM factice est activé (AICOS_ENV=test obligatoire).
 #
 # Check à rendre requis : « e2e » (job de synthèse ci-dessous).
 # Même schéma que compose-check.yml : pas de filtre `paths` sur le déclencheur ; le job `changes`
@@ -104,7 +105,7 @@ jobs:
           restore-keys: pnpm-store-${{ runner.os }}-
 
       - name: Installer les dépendances des tests E2E
-        run: pnpm install --frozen-lockfile --ignore-scripts --filter @aicos/e2e
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @aicos/e2e --filter @aicos/dashboard
 
       - name: Format et types des tests E2E
         run: |
@@ -112,11 +113,14 @@ jobs:
           pnpm -C apps/e2e format:check
           pnpm -C apps/e2e typecheck
 
-      - name: Build et démarrage du profil core
-        run: docker compose --profile core up -d --build --wait --wait-timeout 180
-
       - name: Installer Chromium (Playwright)
         run: pnpm -C apps/e2e exec playwright install --with-deps chromium
+
+      - name: Primitives du dashboard (Playwright, Chromium)
+        run: pnpm -C apps/e2e e2e:primitives
+
+      - name: Build et démarrage du profil core
+        run: docker compose --profile core up -d --build --wait --wait-timeout 180
 
       - name: Tests E2E (Playwright, Chromium)
         run: pnpm -C apps/e2e e2e

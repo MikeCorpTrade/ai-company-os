@@ -11,11 +11,19 @@ Variables d'environnement préfixées `AICOS_` (ou fichier `.env`, jamais commit
 |---|---|---|
 | `AICOS_DATABASE_URL` | **aucun (obligatoire, secret)** | URL PostgreSQL |
 | `AICOS_ENV` | `dev` | `dev`, `test` ou `prod` |
+| `AICOS_NETWORK_MODE` | **aucun (obligatoire pour l'API)** | `local` : écoute sur la boucle locale seulement. `container` : fixé par l'image Docker, écoute sur le réseau interne |
 | `AICOS_API_HOST` / `AICOS_API_PORT` | `127.0.0.1` / `8000` | Écoute de l'API |
+| `AICOS_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Noms acceptés dans l'en-tête `Host`, sans port ni joker |
+| `AICOS_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Origines acceptées dans l'en-tête `Origin`, en plus de celle de l'API |
 | `AICOS_WORKER_POLL_INTERVAL_SECONDS` | `1.0` | Intervalle de polling du worker |
 | `AICOS_WORKER_HEARTBEAT_FILE` | aucun | Fichier touché à chaque tour du worker (healthcheck Docker) |
 
 Aucune variable secrète n'a de valeur par défaut : si elle manque, le démarrage échoue.
+
+**Garde du mode local (TS-014)** : l'API refuse de démarrer sans `AICOS_NETWORK_MODE` valide, ou si
+elle écoute hors de la boucle locale en mode `local`. Le worker et Alembic, qui n'écoutent sur aucun
+port, ne l'exigent pas. Toujours lancer l'API par `aicos-api` : `uvicorn --host …` choisirait
+l'adresse d'écoute sans passer par ce contrôle.
 
 `AICOS_DATABASE_URL` est une URL PostgreSQL standard (`postgresql://user:motdepasse@hôte:5432/base`).
 Le driver est [asyncpg](https://github.com/MagicStack/asyncpg) (Apache-2.0), choisi dans
@@ -39,7 +47,8 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
   Le `code` est stable ; aucune valeur reçue n'est renvoyée.
 - **Écritures** : `application/json` seulement (415 sinon), 1 Mio au maximum (413). Aucun CORS.
 - **Pas de login avant E1** : l'API reste locale. L'acteur audité est fixé côté serveur
-  (`ceo-local`). Le contrôle de `Host` et `Origin` (DNS rebinding) relève de TS-014.
+  (`ceo-local`). Toute requête dont `Host` ou `Origin` n'est pas autorisé
+  reçoit 403 (`host_not_allowed`, `origin_not_allowed`), contre le DNS rebinding (TS-014).
 
 ### Audit
 
@@ -99,6 +108,6 @@ uv run ruff format --check .     # format
 uv run mypy src tests            # typage strict
 uv run pytest --cov              # tests + couverture ≥ 80 % de domain/ et governance/ (comme la CI)
 
-AICOS_DATABASE_URL=... uv run aicos-api      # API sur http://127.0.0.1:8000/healthz
+AICOS_NETWORK_MODE=local AICOS_DATABASE_URL=... uv run aicos-api   # API sur http://127.0.0.1:8000/healthz
 AICOS_DATABASE_URL=... uv run aicos-worker   # worker (Ctrl+C ou SIGTERM pour l'arrêter)
 ```

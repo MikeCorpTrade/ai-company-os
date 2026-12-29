@@ -1,8 +1,7 @@
 /**
  * Primitives du dashboard dans un vrai navigateur (TASK-059) : `pnpm -C apps/e2e e2e:primitives`.
  * Playwright démarre le banc d'essai `apps/dashboard/bench` ; ni la stack Compose ni l'API ne
- * servent. Demande les dépendances de `@aicos/dashboard`, absentes du job CI `e2e` : ces tests se
- * lancent donc en local pour l'instant.
+ * servent. Demande les dépendances de `@aicos/dashboard`. La CI les lance dans le job `e2e`.
  */
 import { defineConfig, devices } from "@playwright/test";
 

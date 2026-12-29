@@ -56,6 +56,8 @@ class DatabaseFailureError(Exception):
 # Statut, code et message de chaque erreur ; sert aux réponses et à la documentation OpenAPI.
 _ERRORS: dict[str, tuple[int, str]] = {
     "bad_request": (400, "Corps de requête illisible"),
+    "host_not_allowed": (403, "En-tête Host non autorisé"),
+    "origin_not_allowed": (403, "Origine non autorisée"),
     "not_found": (404, "Ressource introuvable"),
     "agent_not_found": (404, "Agent introuvable"),
     "method_not_allowed": (405, "Méthode non autorisée"),
