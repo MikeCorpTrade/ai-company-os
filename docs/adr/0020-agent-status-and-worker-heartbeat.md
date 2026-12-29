@@ -1,6 +1,6 @@
 # ADR-0020 — Statuts des agents, heartbeat du worker et reprise des runs
 
-- **Statut** : Proposé (validé techniquement par le CTO, en attente de l'approbation du CEO)
+- **Statut** : Accepté (approuvé par le CEO le 2026-12-29)
 - **Date** : 2026-12-29
 - **Décideur** : CEO (sur proposition du CTO)
 - **Précise** : ADR-0004 (baux et heartbeat des runs)
