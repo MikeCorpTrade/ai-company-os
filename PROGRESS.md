@@ -64,8 +64,6 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 ## Fonctionnalités en cours
 
 - **TS-014 — Garde du mode local** (PR #52, `feature/TS-014_garde-mode-local`) : `AICOS_NETWORK_MODE` obligatoire pour l'API, contrôle de `Host` et `Origin`, `Host` contrôlé aussi par le dashboard, contrôle de la configuration Compose en CI. Les 30 tests navigateur des primitives rejoignent le job `e2e`. Reste : revue et merge.
-- **Documentation des décisions du PO** (PR #51, brouillon) : ordre E2, activation explicite des instructions, sens de `offline`.
-- **TS-085 — Acceptation manuelle des US/TS** (PR #50) : documentation alignée, à merger sur demande du CEO.
 
 ## Bugs connus
 
@@ -82,7 +80,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : demander le merge des PR #50, #51 et #52, puis poser `qa:ok` sur celles qui sont validées.
+1. **CEO** : poser `qa:ok` sur #52 si elle est validée. Les US et TS se closent à la main dans Notion (PR #50).
 2. **CEO** : après le merge de #52, reconstruire les images (`docker compose --profile core up -d --build --wait`).
 3. **Claude** : TS-020, matrice des transitions et contrat heartbeat dans un ADR à valider, avant tout code.
 4. **Claude, en parallèle** : TS-079 / TASK-060 (shell et navigation limitée aux pages livrées).
@@ -126,5 +124,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-28 | Audit des mutations dans les logs structurés, en attendant `audit_log` (TS-072) | Session CEO, PR #44 |
 | 2026-12-28 | Merges de #40 à #45 par Claude sur demande du CEO | Session CEO |
 | 2026-12-29 | TS-014 lancée ; tests navigateur des primitives ajoutés à la CI | Session CEO, PR #52 |
+| 2026-12-29 | Arbitrages du PO : TS-020 avant TS-035, activation explicite des instructions, `offline` = absence de heartbeat du worker | PR #51 |
+| 2026-12-29 | US et TS acceptées à la main dans Notion ; la sync ne clôt que les tâches et les bugs | PR #50, ADR-0016 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
