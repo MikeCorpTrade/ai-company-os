@@ -23,11 +23,11 @@ Voir [ADR-0010](../adr/0010-deployment-local-first.md).
 
 ### Pré-requis sur la machine de dev actuelle
 
-La VM VirtualBox actuelle (4 vCPU, 15 Go RAM) présente trois manques :
+VM VirtualBox (4 vCPU, 15 Go RAM), voir [dev-setup.md](../dev-setup.md) (TS-011) :
 
-- seulement 8,9 Go de disque libre → **agrandir à ≥ 40 Go** ;
-- pas de swap → **ajouter 4 Go de swap** ;
-- Docker absent → **installer Docker Engine**, pas Docker Desktop.
+- disque conservé à **25 Go**, avec **au moins 5 Go libres en régime de travail** ;
+- **4 Go de swap** ;
+- **Docker Engine**, pas Docker Desktop.
 
 ## 7. Compatibilité ARM64
 

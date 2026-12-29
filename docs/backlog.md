@@ -115,8 +115,8 @@ pip-licenses, license-checker, pip-audit, npm audit, Semgrep, Bandit, CodeQL et 
 pre-commit (ruff, prettier, gitleaks), hook `pre-push` qui bloque `main` et `develop`, `Makefile` ou `justfile`.
 
 ### TS-011 — Préparation de la machine de dev · M · S · 🟦 PR #22
-Agrandir le disque de la VM (≥ 40 Go), ajouter 4 Go de swap, installer Docker Engine et le plugin Compose (pas Docker Desktop), uv et pnpm.
-- **CA1** : `docker run hello-world` OK ; `df` montre ≥ 25 Go libres.
+Conserver le disque de la VM à 25 Go avec au moins 5 Go libres en régime de travail, ajouter 4 Go de swap, installer Docker Engine et le plugin Compose (pas Docker Desktop), uv et pnpm.
+- **CA1** : `docker run hello-world` OK ; `df` montre ≥ 5 Go libres en régime de travail (cible réaliste sur le disque de 25 Go).
 
 ## E1 — Authentification & sécurité de base (P1.5 — post-MVP)
 
@@ -164,12 +164,14 @@ Rate limit en mémoire sur le login et les endpoints sensibles, derrière une in
 
 ### US-010 — Créer un agent · M · M · ⬜
 En tant que CEO, je veux créer un agent avec son identité, sa fonction et son rôle, afin d'agrandir l'organisation de façon contrôlée.
-- **CA1** : nom obligatoire ; avatar facultatif ; fonction, département/référence, description, responsabilités, objectifs, configuration modèle, superviseur facultatif et niveau. Les instructions initiales sont facultatives ; un agent peut être créé sans version d'instructions active.
-- **CA2** : champs requis, longueurs, enums et références validés ; payload invalide : erreur exploitable, sans création partielle.
-- **CA3** : agent créé en état métier actif, avec le statut runtime `offline` jusqu'à prise en charge effective par un worker.
-- **CA4** : budget externe initial = 0 ; permissions et outils initiaux = aucun.
-- **CA5** : nom et identifiant retournés ; création auditée (acteur, date, champs non sensibles).
-- **CA6** : aucun secret ni capacité implicite. L'exécution reste interdite tant qu'aucune version d'instructions active n'existe (TS-035).
+- **CA1** : le formulaire/API accepte les champs d'identité et de rôle prévus, la configuration modèle, le superviseur et les instructions initiales facultatives ; l'agent peut être créé sans instructions.
+- **CA2** : champs requis, longueurs, enums et références validés ; un payload invalide retourne une erreur exploitable, sans création partielle.
+- **CA3** : agent créé en état métier `active` ; son statut runtime initial est `offline` jusqu'à prise en charge effective par un worker.
+- **CA4** : budget externe initial explicitement persisté à 0 ; permissions et outils initiaux vides.
+- **CA5** : création auditée avec acteur, date et champs non sensibles ; aucun secret ni capacité implicite n'est créé.
+- **CA6** : aucun run ne peut être lancé tant qu'une version d'instructions n'a pas été créée et explicitement activée ; E4/E6 refusent le lancement sans version active.
+- *Critères encore ouverts* : CA1, configuration modèle (TS-037) ; CA4, budget persisté à 0 (TS-037) et permissions vides (TS-036) ; CA6, garde d'exécution (E4/E6, et non TS-035, qui fournit la référence active et le contrat).
+- *Clôture* : vérification manuelle de tous les critères. Ni les tâches Done, ni le merge d'une PR documentaire ne valent acceptation.
 - *Dépend de* : TS-028, TS-029, TS-035, TS-036, TS-037.
 
 ### US-011 — Consulter la liste et le profil d'un agent · M · M · ⬜
@@ -198,13 +200,13 @@ En tant que CEO, je veux désactiver temporairement ou supprimer logiquement un 
 - **CA6** : opérations répétées idempotentes et auditées.
 
 ### US-014 — Instructions versionnées · M · M · ⬜
-En tant que CEO, je veux modifier, comparer et restaurer les instructions d'un agent sans altérer les versions précédentes.
-- **CA1** : chaque sauvegarde crée une version numérotée, immuable, datée et attribuée à un auteur.
-- **CA2** : versions existantes non modifiables/supprimables via API.
-- **CA3** : comparaison de deux versions avec identifiants et contenus.
-- **CA4** : restauration = nouvelle version ; aucun historique réécrit.
-- **CA5** : intégrité du contenu vérifiée par hash.
-- **CA6** : E4/E6 peuvent enregistrer l'identifiant exact de version consommée.
+En tant que CEO, je veux modifier, comparer, restaurer et activer explicitement les versions d'instructions d'un agent, afin de maîtriser son comportement tout en conservant un historique immuable.
+- **CA1** : chaque modification crée une nouvelle version monotone, immuable et identifiable.
+- **CA2** : je peux comparer deux versions.
+- **CA3** : restaurer une version antérieure crée une nouvelle version avec le contenu repris, sans modifier l'historique et sans l'activer automatiquement.
+- **CA4** : je peux activer explicitement une version existante ; l'activation met à jour la référence active de l'agent sans modifier aucun contenu versionné.
+- **CA5** : chaque run accepté enregistre obligatoirement l'identifiant immuable exact de la version consommée ; E4/E6 refusent le lancement si aucune version active n'existe.
+- *Dépend de* : TS-028, TS-029, TS-035.
 
 ### US-015 — Gérer les permissions d'un agent · M · M · ⬜
 En tant que CEO, je veux accorder et retirer explicitement des capacités, outils et périmètres à un agent.
@@ -232,7 +234,9 @@ Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/of
 - **CA4** : chaque transition produit un événement `agent_status_events` avec source, timestamp et correlation_id.
 - **CA5** : heartbeat du worker absent au-delà du seuil configurable : `offline` est calculé ; la reprise du heartbeat restaure l'état runtime calculé.
 - **CA6** : `offline` signifie exclusivement que le worker/runtime ne fournit plus de heartbeat. L'indisponibilité du fournisseur LLM est un signal de santé distinct, qui ne met pas à elle seule l'agent `offline` ; les diagnostics distinguent panne fournisseur et worker arrêté.
-- *DoR* : matrice des transitions et contrat heartbeat préparés par E2/PO comme proposition, puis validés techniquement avec les responsables E4/E6 avant implémentation. Le seuil, configurable, est convenu avec E4/E6. La story peut être préparée en amont.
+- **CA7** : si une panne fournisseur déclenche un retry, le run et l'agent restent `waiting` pendant le backoff. Si l'échec est terminal, le run passe `error` et l'agent `error` jusqu'à la fin du traitement d'échec par le worker, puis `idle` si le worker reste sain. Dans aucun de ces cas l'agent ne passe `offline` sans perte de heartbeat.
+- *DoR* : matrice métier proposée par le PO. Avant implémentation, le contrat heartbeat, le seuil et l'intégration worker sont consignés dans un ADR, rédigé et validé par le responsable technique explicitement désigné par la gouvernance (CTO uniquement s'il est formellement nommé), puis approuvé par le CEO. Aucun accord informel ni rôle non désigné ne suffit.
+- *Tests* : transitions autorisées et interdites ; heartbeat avec horloge contrôlée ; aucune mutation manuelle par l'API ; panne fournisseur avec retry, échec terminal et heartbeat maintenu.
 - *Dépend de* : TS-028 ; intégration worker E4/E6.
 
 ### TS-028 — Modèle de données et persistance des agents · M · M · 🟦 PR #41
@@ -272,6 +276,7 @@ Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et comm
 - **CA5** : restauration crée une nouvelle version, non active par défaut, dont le contenu reprend une version antérieure.
 - **CA6** : un agent peut ne posséder aucune version active ; créer une version ne l'active pas automatiquement ; l'activation est une action explicite et distincte.
 - **CA7** : le contrat de données expose la version active et son identifiant immuable. Le contrôle avant exécution et l'épinglage de cette version dans chaque run sont implémentés par E4/E6, consommateurs de ce contrat ; sans version active, E4/E6 refusent le lancement avec une erreur explicite.
+- *Tests* : immutabilité, hash, concurrence, comparaison et restauration ; version créée inactive ; activation explicite et changement de référence active ; restauration sans effet sur la référence active.
 - *Limites* : l'absence de version active n'empêche ni la création ni la configuration de l'agent. Cette story fournit le stockage immuable, la référence active et l'API d'activation, pas le moteur d'exécution.
 - *Dépend de* : TS-028, TS-029 ; E4/E6 pour consommer la référence active, refuser un run sans version active et épingler l'identifiant de version dans chaque run. Ordre recommandé : après TS-020, sans dépendance technique directe.
 
@@ -323,10 +328,10 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 - TASK-045 : gérer tâches et runs actifs lors d'une désactivation/suppression. CA : détection et transmission au contrat E3/E4 ; aucun abandon silencieux.
 
 **TS-035 — Instructions**
-- TASK-046 : créer agent_instruction_versions et la migration associée. CA : numéro, contenu, hash, auteur, date, commentaire, FK et migration réversible.
-- TASK-047 : implémenter création immuable et lecture des versions. CA : version suivante, UPDATE/DELETE refusés, hash vérifié.
-- TASK-048 : implémenter comparaison et restauration des instructions. CA : comparaison de versions ; restauration = nouvelle version.
-- TASK-049 : tester concurrence, immutabilité et intégrité des versions. CA : numérotation monotone, pas de perte concurrente, hash et restauration vérifiés.
+- TASK-046 : créer agent_instruction_versions et la migration associée. CA : numéro, contenu, hash, auteur, date, commentaire et FK agent ; sur l'agent, référence nullable vers la version active (FK vers `agent_instruction_versions`) ; absence de version active autorisée ; migration réversible.
+- TASK-047 : implémenter création immuable et lecture des versions. CA : version suivante, UPDATE/DELETE refusés, hash SHA-256 vérifié à la lecture ; action/API explicite et journalisée pour activer une version existante appartenant à l'agent ; créer une version ne l'active jamais.
+- TASK-048 : implémenter comparaison et restauration des instructions. CA : comparaison de deux versions ; restauration = nouvelle version inactive, sans altérer l'ancienne ni changer la référence active ; activation éventuelle séparée.
+- TASK-049 : tester concurrence, immutabilité et intégrité des versions. CA : numérotation monotone, pas de perte concurrente, hash et restauration sans mutation de l'historique ; création inactive par défaut ; activation explicite et changement de référence active ; création et restauration ne modifient jamais implicitement la référence active.
 
 **TS-036 — Permissions**
 - TASK-050 : définir le catalogue des capacités, scopes et règles deny-by-default. CA : identifiants stables, description, scope, risque ; zéro capacité par défaut.
@@ -345,7 +350,7 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 
 1. TS-028 / TASK-034 à TASK-037 : socle de données.
 2. TS-029 / TASK-038 et TASK-072 à TASK-075 : API et validations.
-3. TS-020 / TASK-031 à TASK-033 : statuts runtime.
+3. TS-020 / TASK-031 à TASK-033 : statuts runtime, après approbation de l'ADR exigé par sa DoR.
 4. TS-035 / TASK-046 à TASK-049 : instructions versionnées.
 5. TS-036 / TASK-050 à TASK-053 : permissions (revue sécurité obligatoire).
 6. TS-037 / TASK-054 à TASK-056 : configuration modèle, après accord sur le contrat E5.
@@ -357,11 +362,12 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 - Une TASK peut être confiée isolément avec résultat et tests attendus.
 
 **Definition of Done E2**
-- 7 US, 7 TS et 26 TASK acceptées.
+- Les 7 US (US-010 à US-016) et les 7 TS (TS-020, TS-028, TS-029, TS-034 à TS-037) sont acceptées manuellement par le PO, après vérification de tous leurs critères.
+- Les 26 TASK sont terminées : TASK-031 à TASK-038, TASK-044 à TASK-056 et TASK-072 à TASK-076. TASK-039 à TASK-043 sont des identifiants historiques d'un autre périmètre, non comptés dans E2.
 - Migrations réversibles, API OpenAPI documentée, audit présent.
 - Aucun outil/agent ne peut s'auto-attribuer des permissions.
 - Statuts runtime produits uniquement par le worker.
-- Instructions immuables et versionnées ; configuration paid guard testée.
+- Instructions immuables, versionnées et activées explicitement ; E4/E6 refusent les runs sans version active et épinglent l'identifiant de version dans chaque run ; configuration paid guard testée.
 - Tests backend, sécurité et intégration verts ; documentation synchronisée.
 
 
@@ -392,6 +398,8 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 | TS-082 | Tâches, workflows et interactions d'exécution | TASK-065 à TASK-066 |
 | TS-083 | Activity, analytics et visualisations | TASK-067 à TASK-068 ; TASK-071 pour Settings |
 | TS-084 | Qualité UI, accessibilité et performance | TASK-069 tests/accessibilité CI ; TASK-070 mesures/optimisations |
+
+**TASK-060 — critères** : shell global, navigation, route active, page 404 et responsive tablette implémentés ; accès clavier vérifié. Les tests couvrent uniquement les routes livrées et routables à cette étape (notamment Overview) et les liens de navigation visibles. Aucune route non livrée n'apparaît comme accessible ni ne produit de lien mort.
 
 ### Frontière de responsabilité E8 / E34
 
@@ -453,6 +461,11 @@ En tant que CEO, je veux annuler une tâche, afin d'arrêter un travail inutile.
 
 ### TS-023 — File `task_runs` sur PostgreSQL · M · M · ⬜
 Dequeue par `FOR UPDATE SKIP LOCKED`, priorité et ordre FIFO, respect des dépendances. ([ADR-0004](adr/0004-postgres-job-queue.md))
+- **CA1** : dequeue atomique via `FOR UPDATE SKIP LOCKED` ; priorité et ordre FIFO respectés.
+- **CA2** : au moment d'accepter un run, E4 vérifie qu'une version d'instructions active existe pour l'agent ; sinon le run est refusé avec une erreur explicite et aucun run exécutable n'est créé.
+- **CA3** : l'identifiant immuable exact de la version active est copié dans le run et sert de référence pour toute son exécution ; une activation ultérieure ne change pas la version épinglée.
+- **CA4** : dépendances et idempotence respectées.
+- *Dépend de* : TS-035 (référence active et identifiant immuable) ; contrat d'intégration E2/E4/E6.
 
 ### TS-024 — Baux, heartbeat et reprise · M · M · ⬜
 `lease_until` renouvelé ; un bail expiré entraîne une replanification avec backoff ; au-delà de N tentatives, le run passe en `failed` et l'erreur est documentée.
@@ -493,6 +506,11 @@ En tant que CEO, je veux voir si chaque fournisseur est joignable et son quota r
 
 ### TS-040 — Boucle d'exécution d'agent · M · L · ⬜
 Prompt système versionné, contexte de la tâche, appels d'outils validés (schéma strict), arrêt sur livrable, erreur ou limite atteinte.
+- **CA1** : le runtime charge la version d'instructions par l'identifiant immuable épinglé dans le run ; il ne relit pas la référence active de l'agent pendant l'exécution.
+- **CA2** : si l'identifiant épinglé est absent ou invalide, le run est refusé ou échoue explicitement, sans substituer une autre version.
+- **CA3** : prompt système, contexte de tâche et appels d'outils validés (schéma strict) sont assemblés ; arrêt sur livrable, erreur ou limite atteinte.
+- **CA4** : un changement de version active pendant un run n'altère pas le contexte de ce run.
+- *Dépend de* : TS-023 (version épinglée), TS-035 (stockage immuable et référence active) ; contrat E2/E4.
 
 ### TS-041 — Registre d'outils à capacités · M · M · ⬜
 Chaque outil déclare sa capacité, son scope de BU, son niveau de risque et s'il exige une approbation. Les vérifications sont faites côté serveur. ([ADR-0008](adr/0008-capability-based-tools.md))

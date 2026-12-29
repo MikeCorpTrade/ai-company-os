@@ -38,7 +38,7 @@ Les pages Organization, Projects, BU, Memory, Finance et Analytics n'apparaissen
 
 | Risque | Impact | Mitigation |
 |---|---|---|
-| Disque de la VM (8,9 Go libres), pas de swap | Docker et modèles impossibles | Agrandir le disque, ajouter du swap |
+| Disque de la VM limité à 25 Go | Builds Docker et modèles locaux impossibles si le disque est plein | Au moins 5 Go libres en régime de travail, 4 Go de swap (TS-011), nettoyage régulier |
 | LLM gratuits lents ou limités | Agents lents, quotas épuisés | Exécution asynchrone, quotas visibles, plusieurs fournisseurs |
 | Free tiers : usage des données, CGU changeantes | Fuite de données, coupure | Pas de données sensibles ; politique par fournisseur |
 | Oracle : récupération, capacité, frais PAYG | Perte du service | Local d'abord, sauvegardes hors Oracle, alertes à 0 € |
