@@ -10,7 +10,7 @@ import threading
 from datetime import timedelta
 from pathlib import Path
 
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from aicos.db import create_engine
 from aicos.domain.agents import record_heartbeat
@@ -30,7 +30,9 @@ class Heartbeat:
     ) -> None:
         # Nouvel identifiant à chaque démarrage : un worker relancé n'est pas l'ancien.
         self.worker_id = uuid7()
-        self._database_url = database_url
+        # Créé ici et non dans le fil : une adresse mal formée empêche le worker de démarrer.
+        # Aucune connexion n'est ouverte avant le premier heartbeat.
+        self._engine = create_engine(database_url)
         self._interval = interval_seconds
         self._offline_after = timedelta(seconds=offline_after_seconds)
         self._file = file
@@ -49,21 +51,20 @@ class Heartbeat:
     def _run(self) -> None:
         # Une seule boucle asyncio pour tout le fil : les connexions du moteur y sont attachées.
         with asyncio.Runner() as runner:
-            engine = create_engine(self._database_url)
             try:
                 while not self._stop.is_set():
-                    runner.run(self._beat(engine))
+                    runner.run(self._beat())
                     self._stop.wait(self._interval)
             finally:
-                runner.run(engine.dispose())
+                runner.run(self._engine.dispose())
 
-    async def _beat(self, engine: AsyncEngine) -> None:
+    async def _beat(self) -> None:
         """Un heartbeat. Un échec est journalisé sans arrêter le fil : le suivant réessaiera."""
         try:
             # Une base bloquée ne doit pas retenir le fil au-delà du heartbeat suivant.
             async with (
                 asyncio.timeout(self._interval),
-                AsyncSession(engine) as session,
+                AsyncSession(self._engine) as session,
                 session.begin(),
             ):
                 await record_heartbeat(session, self.worker_id, offline_after=self._offline_after)

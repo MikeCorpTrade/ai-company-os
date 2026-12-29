@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aicos.db import create_engine
@@ -76,6 +77,11 @@ def test_failed_heartbeats_are_logged_without_secret_and_retried(
 
     assert not file.exists()  # conteneur « unhealthy » : l'API ne voit pas ce worker
     assert "s3cr3t-pw" not in caplog.text
+
+
+def test_malformed_database_url_prevents_startup() -> None:
+    with pytest.raises(ArgumentError):
+        Heartbeat("pas une adresse", interval_seconds=1, offline_after_seconds=2)
 
 
 def test_worker_process_beats_then_stops_on_sigterm(clean_url: str, tmp_path: Path) -> None:
