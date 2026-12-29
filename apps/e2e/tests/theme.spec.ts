@@ -94,6 +94,8 @@ for (const scheme of ["light", "dark"] as const) {
     }) => {
       await page.goto("/");
 
+      // Le sélecteur suit le dernier lien du menu (ordre complet : shell.spec.ts).
+      await page.getByRole("navigation").getByRole("link").last().focus();
       await page.keyboard.press("Tab");
       await expect(themeRadio(page, "Système")).toBeFocused();
       const label = page.locator("label").filter({ hasText: "Système" });

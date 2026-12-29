@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
+import { AppShell } from "@/components/shell/app-shell";
 import { themeClassName } from "@/lib/theme";
 import { getThemePreference } from "@/lib/theme-server";
 
@@ -24,7 +25,9 @@ export default async function RootLayout({
   const theme = await getThemePreference();
   return (
     <html lang="fr" className={themeClassName(theme)}>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <AppShell theme={theme}>{children}</AppShell>
+      </body>
     </html>
   );
 }
