@@ -143,7 +143,7 @@ En tant que CEO, je veux créer mon compte via une commande `aicos create-ceo`, 
 En tant que CEO, je veux activer la double authentification TOTP, afin de protéger le dashboard avant toute exposition réseau.
 - **CA1** : des codes de secours sont générés et ne sont affichés qu'une seule fois.
 
-### TS-014 — Garde de sécurité du mode local · P1 · ⬜
+### TS-014 — Garde de sécurité du mode local · P1 · 🟦 PR #52
 
 Empêcher toute exposition réseau accidentelle tant que l'authentification E1 n'est pas livrée. Cette story est un prérequis obligatoire avant tout usage hors de la machine locale ; elle ne remplace pas E1.
 

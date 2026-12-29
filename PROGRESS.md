@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-28. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-29. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -54,7 +54,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - PR #31 : authentification (E1) reportée en P1.5, après le MVP ;
   - PR #33 : backlog E2 enrichi, EPIC E34 (UX premium) ajoutée en parallèle ;
   - PR #36 et #38 : TS-014 (garde du mode local, `AICOS_NETWORK_MODE`) **spécifiée, pas développée**.
-- **Vague 1 d'E2 et E34** (2026-12-28), mergée dans `develop`. TASK-057 et TS-028 sont aussi sur `main` (release PR #43) ; le reste attend la prochaine release :
+- **Vague 1 d'E2 et E34** (2026-12-28), livrée sur `main` (releases PR #43 et #47) :
   - **TASK-057 — Audit de l'interface** (PR #40) : [docs/architecture/ui-audit.md](docs/architecture/ui-audit.md).
   - **TS-028 — Modèle Agent** (PR #41, TASK-034 à 037) : domaine `aicos.domain.agents`, migration 0002, version et suppression logique. `model_config_id` reste sans clé étrangère ni écriture possible jusqu'à TS-037. Les tests backend demandent un PostgreSQL local (`backend/README.md`).
   - **TASK-058 — Tokens et thèmes** clair, sombre et système (PR #42, TS-078).
@@ -63,17 +63,17 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-Aucun développement en cours, aucune PR de code ouverte.
-
-En attente de l'accord du CEO : TS-014 (recommandée en premier), tests navigateur des primitives en CI, TS-020, TS-079 à TS-083.
+- **TS-014 — Garde du mode local** (PR #52, `feature/TS-014_garde-mode-local`) : `AICOS_NETWORK_MODE` obligatoire pour l'API, contrôle de `Host` et `Origin`, `Host` contrôlé aussi par le dashboard, contrôle de la configuration Compose en CI. Les 30 tests navigateur des primitives rejoignent le job `e2e`. Reste : revue et merge.
+- **Documentation des décisions du PO** (PR #51, brouillon) : ordre E2, activation explicite des instructions, sens de `offline`.
+- **TS-085 — Acceptation manuelle des US/TS** (PR #50) : documentation alignée, à merger sur demande du CEO.
 
 ## Bugs connus
 
 - Aucun bug applicatif bloquant.
-- **Risque de sécurité, API sans login** : une page web hostile peut lire et modifier les agents quand l'API tourne (DNS rebinding : `Host` et `Origin` ne sont pas contrôlés). Correction : TS-014. En attendant, `make down` quand l'API ne sert pas.
+- **API sans login** : une page web hostile peut lire et modifier les agents (DNS rebinding) tant que la PR #52 n'est pas mergée et les images reconstruites. En attendant, `make down` quand l'API ne sert pas.
 - **Audit (TS-029)** : un événement est perdu si l'API s'arrête entre le commit et le log, jusqu'à TS-072. Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
 - **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. À vérifier avec le premier écran qui l'utilise.
-- **Tests navigateur des primitives** (30) : en local seulement (`pnpm -C apps/e2e e2e:primitives`), le job CI `e2e` n'installe pas le dashboard. Lecteur d'écran, Firefox, Safari et tactile non testés.
+- **Primitives** : 30 tests Chromium, lancés en CI avec la PR #52. Lecteur d'écran, Firefox, Safari et tactile non testés.
 - **CSP (TS-012)** : prévoir `style-src-attr 'unsafe-inline'` pour les champs cachés de `Select`, `Checkbox` et `Switch`.
 - **Connecteur MCP Notion** : sa requête SQL a renvoyé des `Canonical ID` vides (TS-004, 007, 009, 010) alors que les pages les contiennent depuis le 2026-12-18 (index en retard). La sync de production, qui passe par l'API Notion, n'est pas affectée (vérifié). Claude lit désormais les pages une par une (`notion-fetch`).
 - Écart à signaler au PO : le CA1 de TS-011 (« ≥ 25 Go libres ») est irréaliste avec un disque de 25 Go. Cible proposée : ≥ 5 Go libres en régime de travail (5,6 Go libres le 2026-12-23).
@@ -82,10 +82,10 @@ En attente de l'accord du CEO : TS-014 (recommandée en premier), tests navigate
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : autoriser ou non TS-014 (backend, `compose.yaml`, CI) et l'ajout des tests navigateur des primitives à la CI.
-2. **Claude, après accord** : développer TS-014, recommandée avant la prochaine release.
-3. **CEO** : poser `qa:ok` sur les PR #44 et #45 si elles sont validées (déjà posé sur #40, #41 et #42), puis demander la release `develop → main`.
-4. **Ensuite, après accord** : TS-020 (statuts runtime) et TS-079 / TASK-060 (shell et navigation) en parallèle.
+1. **CEO** : demander le merge des PR #50, #51 et #52, puis poser `qa:ok` sur celles qui sont validées.
+2. **CEO** : après le merge de #52, reconstruire les images (`docker compose --profile core up -d --build --wait`).
+3. **Claude** : TS-020, matrice des transitions et contrat heartbeat dans un ADR à valider, avant tout code.
+4. **Claude, en parallèle** : TS-079 / TASK-060 (shell et navigation limitée aux pages livrées).
 5. **PO** :
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
    - TS-028 : citer `responsibilities` dans le CA1 et préciser l'unicité du nom ;
@@ -125,5 +125,6 @@ En attente de l'accord du CEO : TS-014 (recommandée en premier), tests navigate
 | 2026-12-28 | Modèle Agent validé : UUID v7, version, suppression logique | Session CEO, PR #41 |
 | 2026-12-28 | Audit des mutations dans les logs structurés, en attendant `audit_log` (TS-072) | Session CEO, PR #44 |
 | 2026-12-28 | Merges de #40 à #45 par Claude sur demande du CEO | Session CEO |
+| 2026-12-29 | TS-014 lancée ; tests navigateur des primitives ajoutés à la CI | Session CEO, PR #52 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
