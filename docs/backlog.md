@@ -303,7 +303,7 @@ Catalogue de capacités/scopes, attribution explicite, deny-by-default, service 
 - **CA6** : tests d'escalade de privilèges, capacité inconnue, scope incorrect et révocation.
 - *Dépend de* : TS-028, TS-029 ; intégration E6.
 
-### TS-037 — Configuration LLM par agent et garde de coût · M · M · 🟦 en cours
+### TS-037 — Configuration LLM par agent et garde de coût · M · M · 🟦 PR #64
 Référence de configuration provider/model et paramètres autorisés, validée par le catalogue E5 ; secrets référencés uniquement.
 - **CA1** : configuration valide référencée depuis l'agent.
 - **CA2** : fournisseur/modèle inconnu ou désactivé refusé.

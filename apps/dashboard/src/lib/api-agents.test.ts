@@ -14,6 +14,7 @@ const BODY = {
   objectives: [],
   avatar: null,
   supervisor_id: null,
+  active_instruction_version_id: null,
   model_config_id: null,
   status: "offline",
   version: 1,

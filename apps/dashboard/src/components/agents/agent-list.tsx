@@ -97,6 +97,11 @@ export function AgentList({ params, result }: AgentListProps) {
         level={2}
         title="Aucun agent"
         description="Les agents créés apparaîtront ici."
+        action={
+          <Link href="/agents/new" className={buttonClassName()}>
+            Créer un agent
+          </Link>
+        }
       />
     );
   }
