@@ -10,7 +10,7 @@
 | 1.1 Agents | E2 | CRUD, instructions versionnées, permissions modifiables par le CEO seulement, statuts réels | Un agent ne peut pas modifier ses permissions (test) |
 | 1.2 Tâches | E3 | Machine à états, sous-tâches, dépendances, livrable obligatoire, historique | Toutes les transitions testées |
 | 1.3 Worker | E4 | File `task_runs`, baux, heartbeat, reprise, idempotence | `kill -9` du worker → reprise sans doublon |
-| 1.4 LLM | E5 | `LLMProvider`, adaptateur OpenAI-compatible, routeur, quotas | Run réel ; `offline` réel si le fournisseur est indisponible |
+| 1.4 LLM | E5 | `LLMProvider`, adaptateur OpenAI-compatible, routeur, quotas | Run réel ; panne du fournisseur signalée dans les diagnostics, sans passer l'agent en `offline` |
 | 1.5 Runtime | E6 | Boucle de tool-calling bornée et outils MVP | Le COO décompose une demande et deux agents livrent |
 | 1.6 Approbations | E7 | `action_requests` hachées, Approval Center | Réutilisation et altération refusées |
 | 1.7 Dashboard | E8 | Overview, Agents, Tasks (liste et Kanban), Approvals, Audit, SSE | Aucun bouton inactif, aucune donnée fictive |

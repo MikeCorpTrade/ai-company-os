@@ -225,12 +225,15 @@ En tant que CEO, je veux choisir le fournisseur, le modèle et les paramètres a
 - **CA6** : aucun fallback payant implicite si un fournisseur est absent ou indisponible.
 
 ### TS-020 — Machine à états des statuts d'agent · M · M · ⬜
-Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/offline`, historique `agent_status_events` append-only et heartbeat.
-- **CA1** : transitions autorisées/interdites définies et testées.
-- **CA2** : aucun endpoint ne permet de forcer le statut à la main.
-- **CA3** : chaque transition conserve agent_id, ancien/nouveau statut, source, timestamp et correlation_id.
-- **CA4** : heartbeat périmé au-delà d'un seuil configurable calcule `offline`; retour heartbeat recalcule l'état.
-- **CA5** : indisponibilité fournisseur distinguée d'un worker arrêté.
+Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/offline`, historique `agent_status_events` append-only, heartbeat worker et calcul déterministe de `offline`.
+- **CA1** : seuls les statuts `idle`, `thinking`, `working`, `waiting`, `blocked`, `error` et `offline` sont acceptés.
+- **CA2** : transitions permises définies dans une matrice ; toute transition illégale est refusée.
+- **CA3** : aucun endpoint public ne permet de forcer le statut.
+- **CA4** : chaque transition produit un événement `agent_status_events` avec source, timestamp et correlation_id.
+- **CA5** : heartbeat du worker absent au-delà du seuil configurable : `offline` est calculé ; la reprise du heartbeat restaure l'état runtime calculé.
+- **CA6** : `offline` signifie exclusivement que le worker/runtime ne fournit plus de heartbeat. L'indisponibilité du fournisseur LLM est un signal de santé distinct, qui ne met pas à elle seule l'agent `offline` ; les diagnostics distinguent panne fournisseur et worker arrêté.
+- *DoR* : matrice des transitions et contrat heartbeat préparés par E2/PO comme proposition, puis validés techniquement avec les responsables E4/E6 avant implémentation. Le seuil, configurable, est convenu avec E4/E6. La story peut être préparée en amont.
+- *Dépend de* : TS-028 ; intégration worker E4/E6.
 
 ### TS-028 — Modèle de données et persistance des agents · M · M · 🟦 PR #41
 Définir l'entité Agent, champs, enums, contraintes, relations minimales, timestamps, soft-delete et migrations Alembic.
@@ -266,11 +269,11 @@ Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et comm
 - **CA2** : API refuse UPDATE/DELETE d'une version existante.
 - **CA3** : hash SHA-256 vérifié à la lecture.
 - **CA4** : comparaison de deux versions.
-- **CA5** : restauration crée une nouvelle version.
-- **CA6** : un agent peut ne posséder aucune version active ; dès qu'une version est définie, elle est explicitement référencée.
-- **CA7** : toute exécution d'agent exige une version active et épingle l'identifiant exact de cette version dans le run ; sans version active, l'exécution est refusée avec une erreur explicite.
-- *Limites* : l'absence de version active n'empêche ni la création ni la configuration de l'agent. Cette story définit le stockage et l'API, pas le moteur d'exécution.
-- *Dépend de* : TS-028, TS-029 ; E4/E6 pour enregistrer la version consommée lors d'un run. Ordre recommandé : après TS-020, sans dépendance technique directe.
+- **CA5** : restauration crée une nouvelle version, non active par défaut, dont le contenu reprend une version antérieure.
+- **CA6** : un agent peut ne posséder aucune version active ; créer une version ne l'active pas automatiquement ; l'activation est une action explicite et distincte.
+- **CA7** : le contrat de données expose la version active et son identifiant immuable. Le contrôle avant exécution et l'épinglage de cette version dans chaque run sont implémentés par E4/E6, consommateurs de ce contrat ; sans version active, E4/E6 refusent le lancement avec une erreur explicite.
+- *Limites* : l'absence de version active n'empêche ni la création ni la configuration de l'agent. Cette story fournit le stockage immuable, la référence active et l'API d'activation, pas le moteur d'exécution.
+- *Dépend de* : TS-028, TS-029 ; E4/E6 pour consommer la référence active, refuser un run sans version active et épingler l'identifiant de version dans chaque run. Ordre recommandé : après TS-020, sans dépendance technique directe.
 
 ### TS-036 — Modèle de permissions et contrôle des capacités agent · M · M · ⬜
 Catalogue de capacités/scopes, attribution explicite, deny-by-default, service d'autorisation côté serveur et audit.
