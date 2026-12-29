@@ -2,7 +2,7 @@
 
 *Créé le 2026-12-13 (fin de Phase 0).*
 
-> **Miroir du backlog Notion** (ADR-0014, [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md)). Notion fait foi pour les champs produit (priorité, périmètre, critères d'acceptation, statut « Fait »). Claude Code lit ce fichier au lieu de Notion, peut y noter l'avancement technique (🟦, PR #N), mais ne modifie pas les champs produit et ne marque pas une story ✅ (« Done » est posé dans Notion par la sync de release après le verdict QA, ADR-0016). Qui modifie Notion met ce miroir à jour.
+> **Miroir du backlog Notion** (ADR-0014, [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md)). Notion fait foi pour les champs produit (priorité, périmètre, critères d'acceptation, statut « Fait »). Claude Code lit ce fichier au lieu de Notion, peut y noter l'avancement technique (🟦, PR #N), mais ne modifie pas les champs produit et ne marque pas une story ✅ (« Done » d'une US/TS est posé à la main dans Notion après acceptation ; la sync ne clôt que les tâches et les bugs, ADR-0016). Qui modifie Notion met ce miroir à jour.
 
 ## Conventions
 
@@ -568,6 +568,9 @@ structlog JSON, identifiant de corrélation par requête et par run, aucun secre
 
 ### TS-072 — Journal d'audit chaîné · M · M · ⬜
 `audit_log` append-only (aucun UPDATE ni DELETE accordé au rôle applicatif), chaîné par hash, avec une commande de vérification de la chaîne.
+
+### TS-085 — Séparer livraison technique et acceptation métier dans la sync Notion · M · S · ⬜
+Les tâches passent à Done après QA + release ; les US/TS restent à valider explicitement par le PO/CEO dans Notion, même si toutes leurs tâches sont terminées. Les bugs conservent leur clôture QA + release.
 
 ### US-070 — Historique d'exécution · M · S · ⬜
 En tant que CEO, je veux voir les runs d'un agent ou d'une tâche (durée, appels LLM, tokens, outils, erreurs), afin de diagnostiquer.
