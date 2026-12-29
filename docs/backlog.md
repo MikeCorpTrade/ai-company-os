@@ -66,6 +66,17 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 
 ## E0 — Fondations & DevOps
 
+**Critères de sortie E0**
+1. Socle FastAPI, Next.js, PostgreSQL/pgvector et migrations Alembic intégrés.
+2. Docker Compose local et configuration d'environnement documentés.
+3. Conventions Git et PR, protections de gouvernance opérationnelles.
+4. Workflows CI requis verts sur les PR de fondation.
+5. Tests backend et frontend, migrations de base reproductibles.
+6. Documents d'architecture, d'exploitation et de développement disponibles.
+7. PR E0 prévues mergées sur `main` et workflow de release présent.
+
+*Vérification opérationnelle restante, suivie à part* : créer le premier tag `v*` et confirmer la publication effective de l'image Docker. Elle n'a pas encore été exécutée ; le merge du workflow (TS-009) ne la vaut pas.
+
 ### TS-001 — Pipeline de gouvernance et revue IA des PR · M · M · 🟦
 Mettre en place `pr-governance.yml` (nom de branche, cible, titre Conventional Commit), `security.yml` (gitleaks, Trivy config) et `ai-review.yml` (deux jobs indépendants *review* et *security* via Claude Code Action, avec des prompts séparés).
 - **CA1** : une PR dont le nom de branche est invalide échoue au check `branch-name`.
@@ -160,27 +171,28 @@ Rate limit en mémoire sur le login et les endpoints sensibles, derrière une in
 
 ## E2 — Gestion des agents
 
-> **Objectif :** gérer le profil et le cycle de vie des agents sans implémenter les fonctionnalités qui appartiennent à E3 (tâches), E4 (runs), E5 (fournisseurs/adaptateurs), E6 (runtime/outils) et E8 (UI). E2 fournit les contrats backend et le modèle d'autorisation. L'application reste locale jusqu'à la livraison de E1 et TS-014.
+> **Objectif :** gérer le profil et le cycle de vie des agents sans implémenter les fonctionnalités qui appartiennent à E3 (tâches), E4 (runs), E5 (fournisseurs/adaptateurs), E6 (runtime/outils) et E8/E34 (UI). E2 fournit les contrats API, les règles métier et le modèle d'autorisation ; les écrans, formulaires, états visuels et interactions relèvent d'E8/E34. L'application reste locale jusqu'à la livraison de E1 et TS-014.
 
 ### US-010 — Créer un agent · M · M · ⬜
 En tant que CEO, je veux créer un agent avec son identité, sa fonction et son rôle, afin d'agrandir l'organisation de façon contrôlée.
-- **CA1** : le formulaire/API accepte les champs d'identité et de rôle prévus, la configuration modèle, le superviseur et les instructions initiales facultatives ; l'agent peut être créé sans instructions.
+- **CA1** : l'API accepte les champs d'identité et de rôle prévus ; le nom est obligatoire, non vide après trim, de longueur maximale bornée et unique selon la règle métier définie ; configuration modèle, superviseur et instructions initiales sont facultatifs selon leur contrat.
 - **CA2** : champs requis, longueurs, enums et références validés ; un payload invalide retourne une erreur exploitable, sans création partielle.
 - **CA3** : agent créé en état métier `active` ; son statut runtime initial est `offline` jusqu'à prise en charge effective par un worker.
 - **CA4** : budget externe initial explicitement persisté à 0 ; permissions et outils initiaux vides.
 - **CA5** : création auditée avec acteur, date et champs non sensibles ; aucun secret ni capacité implicite n'est créé.
-- **CA6** : aucun run ne peut être lancé tant qu'une version d'instructions n'a pas été créée et explicitement activée ; E4/E6 refusent le lancement sans version active.
-- *Critères encore ouverts* : CA1, configuration modèle (TS-037) ; CA4, budget persisté à 0 (TS-037) et permissions vides (TS-036) ; CA6, garde d'exécution (E4/E6, et non TS-035, qui fournit la référence active et le contrat).
+- *Critères encore ouverts* : CA1, configuration modèle (TS-037) et instructions initiales (TS-035) ; CA4, budget persisté à 0 (TS-037) et permissions vides (TS-036).
+- *Hors périmètre* : le formulaire (E8/E34) ; la garde de lancement et l'épinglage de version (TS-023, TS-040), qui ne conditionnent pas la livraison de l'API de création.
 - *Clôture* : vérification manuelle de tous les critères. Ni les tâches Done, ni le merge d'une PR documentaire ne valent acceptation.
 - *Dépend de* : TS-028, TS-029, TS-035, TS-036, TS-037.
 
 ### US-011 — Consulter la liste et le profil d'un agent · M · M · ⬜
 En tant que CEO, je veux consulter la liste et le profil détaillé des agents, afin de comprendre leurs responsabilités, leur configuration et leur activité réelle.
-- **CA1** : liste paginée avec recherche texte et filtres fonction/département, état métier et statut runtime.
+- **CA1** : l'API expose une liste paginée avec recherche texte et filtres fonction/département, état métier et statut runtime.
 - **CA2** : tri stable et pagination sans doublons.
-- **CA3** : profil : identité, rôle, responsabilités, objectifs, superviseur, instructions actives et versions, modèle, permissions, statut runtime et historique disponible.
+- **CA3** : l'API expose le profil : identité, rôle, responsabilités, objectifs, superviseur, instructions actives et versions, modèle, permissions, statut runtime et historique disponible.
 - **CA4** : agents supprimés exclus par défaut ; filtre historique explicite.
-- **CA5** : états et métriques issus du backend, jamais simulés ; UI gère chargement, vide, erreur et indisponibilité.
+- **CA5** : statuts et métriques issus du backend, jamais simulés.
+- **CA6** : le contrat API définit explicitement les réponses chargement, vide, erreur et indisponibilité ; leur présentation relève d'E8/E34.
 
 ### US-012 — Modifier un agent · M · S · ⬜
 En tant que CEO, je veux modifier les attributs éditables d'un agent, afin d'adapter son rôle sans altérer ses données d'exécution ni son historique.
@@ -202,11 +214,12 @@ En tant que CEO, je veux désactiver temporairement ou supprimer logiquement un 
 ### US-014 — Instructions versionnées · M · M · ⬜
 En tant que CEO, je veux modifier, comparer, restaurer et activer explicitement les versions d'instructions d'un agent, afin de maîtriser son comportement tout en conservant un historique immuable.
 - **CA1** : chaque modification crée une nouvelle version monotone, immuable et identifiable.
-- **CA2** : je peux comparer deux versions.
+- **CA2** : l'API permet de comparer deux versions.
 - **CA3** : restaurer une version antérieure crée une nouvelle version avec le contenu repris, sans modifier l'historique et sans l'activer automatiquement.
-- **CA4** : je peux activer explicitement une version existante ; l'activation met à jour la référence active de l'agent sans modifier aucun contenu versionné.
-- **CA5** : chaque run accepté enregistre obligatoirement l'identifiant immuable exact de la version consommée ; E4/E6 refusent le lancement si aucune version active n'existe.
-- *Dépend de* : TS-028, TS-029, TS-035.
+- **CA4** : l'API permet d'activer explicitement une version existante ; l'activation met à jour la référence active de l'agent sans modifier aucun contenu versionné.
+- **CA5** : l'API expose la référence active et l'identifiant immuable exact de la version.
+- *Hors périmètre* : le refus de lancement sans version active et l'épinglage de l'identifiant dans chaque run sont des critères de TS-023 (E4) et TS-040 (E6).
+- *Dépend de* : TS-028, TS-029, TS-035 ; TS-023 et TS-040 valident le contrat de consommation au niveau run.
 
 ### US-015 — Gérer les permissions d'un agent · M · M · ⬜
 En tant que CEO, je veux accorder et retirer explicitement des capacités, outils et périmètres à un agent.
@@ -215,7 +228,7 @@ En tant que CEO, je veux accorder et retirer explicitement des capacités, outil
 - **CA3** : chaque attribution associe une capacité connue à un scope explicite.
 - **CA4** : contrôle côté serveur à chaque action ; capacité absente, révoquée ou scope incorrect refusés.
 - **CA5** : audit avant/après, acteur, date et motif.
-- **CA6** : UI affiche clairement permissions effectives et refus.
+- **CA6** : l'API expose les permissions effectives et les refus pertinents ; leur présentation relève d'E8/E34.
 
 ### US-016 — Configurer le modèle d'un agent · M · S · ⬜
 En tant que CEO, je veux choisir le fournisseur, le modèle et les paramètres autorisés d'un agent.
@@ -234,14 +247,14 @@ Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/of
 - **CA4** : chaque transition produit un événement `agent_status_events` avec source, timestamp et correlation_id.
 - **CA5** : heartbeat du worker absent au-delà du seuil configurable : `offline` est calculé ; la reprise du heartbeat restaure l'état runtime calculé.
 - **CA6** : `offline` signifie exclusivement que le worker/runtime ne fournit plus de heartbeat. L'indisponibilité du fournisseur LLM est un signal de santé distinct, qui ne met pas à elle seule l'agent `offline` ; les diagnostics distinguent panne fournisseur et worker arrêté.
-- **CA7** : si une panne fournisseur déclenche un retry, le run et l'agent restent `waiting` pendant le backoff. Si l'échec est terminal, le run passe `error` et l'agent `error` jusqu'à la fin du traitement d'échec par le worker, puis `idle` si le worker reste sain. Dans aucun de ces cas l'agent ne passe `offline` sans perte de heartbeat.
-- *DoR* : matrice métier proposée par le PO. Avant implémentation, le contrat heartbeat, le seuil et l'intégration worker sont consignés dans un ADR, rédigé et validé par le responsable technique explicitement désigné par la gouvernance (CTO uniquement s'il est formellement nommé), puis approuvé par le CEO. Aucun accord informel ni rôle non désigné ne suffit.
+- **CA7** : si une panne fournisseur déclenche un retry, le run et l'agent restent `waiting` pendant le backoff. Si l'échec est terminal, le run passe `failed` (état terminal du run) et l'agent `error` (état runtime) jusqu'à la fin du traitement d'échec par le worker, puis `idle` si le worker reste sain. Dans aucun de ces cas l'agent ne passe `offline` sans perte de heartbeat.
+- *DoR* : matrice métier proposée par le PO. Avant implémentation, le contrat heartbeat, le seuil et l'intégration worker sont consignés dans un ADR. Claude Code, nommé CTO par le CEO, le rédige et le valide techniquement avec les responsables E4/E6 ; le CEO l'approuve. La DoR n'est satisfaite qu'après cet accord formel.
 - *Tests* : transitions autorisées et interdites ; heartbeat avec horloge contrôlée ; aucune mutation manuelle par l'API ; panne fournisseur avec retry, échec terminal et heartbeat maintenu.
 - *Dépend de* : TS-028 ; intégration worker E4/E6.
 
 ### TS-028 — Modèle de données et persistance des agents · M · M · 🟦 PR #41
 Définir l'entité Agent, champs, enums, contraintes, relations minimales, timestamps, soft-delete et migrations Alembic.
-- **CA1** : table agents avec UUID, identité, rôle/fonction, description, objectifs, avatar nullable, niveau, supervisor_id nullable, référence model_config, timestamps et soft-delete.
+- **CA1** : table agents avec UUID, nom unique selon la règle documentée, identité, rôle/fonction, description, objectifs, avatar nullable, niveau, supervisor_id nullable, référence model_config, timestamps et soft-delete.
 - **CA2** : champs requis/facultatifs et enums validés dans le domaine et en base.
 - **CA3** : FK et index status, supervisor_id, deleted_at.
 - **CA4** : upgrade/downgrade propres sur DB vide et peuplée.
@@ -298,6 +311,7 @@ Référence de configuration provider/model et paramètres autorisés, validée 
 - **CA4** : secrets jamais renvoyés dans API/list/logs.
 - **CA5** : paramètres bornés et validés.
 - **CA6** : changement audité sans altérer les runs historiques.
+- **CA7** : le budget externe initial d'un agent est explicitement initialisé et persisté à 0. Zéro est distinct d'une valeur absente ou null ; aucune dépense n'est autorisée avant qu'une action autorisée définisse un budget positif.
 - *Dépend de* : TS-028, TS-029 et contrat E5 (TS-030 à TS-033).
 
 ### TASKS E2 — unités opérationnelles
@@ -331,7 +345,7 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 - TASK-046 : créer agent_instruction_versions et la migration associée. CA : numéro, contenu, hash, auteur, date, commentaire et FK agent ; sur l'agent, référence nullable vers la version active (FK vers `agent_instruction_versions`) ; absence de version active autorisée ; migration réversible.
 - TASK-047 : implémenter création immuable et lecture des versions. CA : version suivante, UPDATE/DELETE refusés, hash SHA-256 vérifié à la lecture ; action/API explicite et journalisée pour activer une version existante appartenant à l'agent ; créer une version ne l'active jamais.
 - TASK-048 : implémenter comparaison et restauration des instructions. CA : comparaison de deux versions ; restauration = nouvelle version inactive, sans altérer l'ancienne ni changer la référence active ; activation éventuelle séparée.
-- TASK-049 : tester concurrence, immutabilité et intégrité des versions. CA : numérotation monotone, pas de perte concurrente, hash et restauration sans mutation de l'historique ; création inactive par défaut ; activation explicite et changement de référence active ; création et restauration ne modifient jamais implicitement la référence active.
+- TASK-049 : tester concurrence, immutabilité et intégrité des versions. CA : numérotation monotone, pas de perte concurrente, hash et restauration sans mutation de l'historique ; création inactive par défaut ; activation explicite et changement de référence active ; création et restauration ne modifient jamais implicitement la référence active. Aucun test au niveau run : la version consommée par un run relève de TS-023 et TS-040.
 
 **TS-036 — Permissions**
 - TASK-050 : définir le catalogue des capacités, scopes et règles deny-by-default. CA : identifiants stables, description, scope, risque ; zéro capacité par défaut.
@@ -340,7 +354,7 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 - TASK-053 : tester les escalades de privilèges et l'audit des permissions. CA : auto-attribution, payload falsifié, capacité inconnue, scope et révocation testés.
 
 **TS-037 — Configuration modèle**
-- TASK-054 : définir AgentModelConfig et le contrat de catalogue fournisseur. CA : provider/model et secret par ID ; paramètres typés.
+- TASK-054 : définir AgentModelConfig et le contrat de catalogue fournisseur. CA : provider/model et secret par ID, aucun secret copié dans l'agent ; paramètres typés ; budget externe initial persisté explicitement à 0, distinct de null ou absent.
 - TASK-055 : valider modèle, disponibilité fournisseur et politique paid_providers. CA : modèle absent/inactif refusé ; paid refusé si flag false ; aucun fallback payant.
 - TASK-056 : protéger les secrets et tester l'historique de configuration modèle. CA : secrets masqués ; changement audité ; runs historiques inchangés.
 
@@ -362,13 +376,17 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 - Une TASK peut être confiée isolément avec résultat et tests attendus.
 
 **Definition of Done E2**
-- Les 7 US (US-010 à US-016) et les 7 TS (TS-020, TS-028, TS-029, TS-034 à TS-037) sont acceptées manuellement par le PO, après vérification de tous leurs critères.
+- Les 7 US (US-010 à US-016) et les 7 TS (TS-020, TS-028, TS-029, TS-034 à TS-037) sont acceptées manuellement par le PO/CEO, après vérification de tous leurs critères relevant d'E2. Des tâches terminées ne valent pas acceptation.
 - Les 26 TASK sont terminées : TASK-031 à TASK-038, TASK-044 à TASK-056 et TASK-072 à TASK-076. TASK-039 à TASK-043 sont des identifiants historiques d'un autre périmètre, non comptés dans E2.
 - Migrations réversibles, API OpenAPI documentée, audit présent.
 - Aucun outil/agent ne peut s'auto-attribuer des permissions.
 - Statuts runtime produits uniquement par le worker.
-- Instructions immuables, versionnées et activées explicitement ; E4/E6 refusent les runs sans version active et épinglent l'identifiant de version dans chaque run ; configuration paid guard testée.
-- Tests backend, sécurité et intégration verts ; documentation synchronisée.
+- Instructions immuables, versionnées et activées explicitement ; référence active exposée.
+- Configuration modèle et budget externe initial à 0 persistés ; paid guard testé.
+- Tests backend, sécurité et intégration des contrats E2 verts ; documentation synchronisée.
+- Contrats d'intégration E3/E4/E5/E6 documentés et validés avec leurs responsables.
+
+**Clôture E2** : E2 est acceptée sur ses propres livrables. La livraison complète d'E3, E4, E5 et E6 n'est pas une condition de clôture, et la DoD d'E2 n'exige aucun test d'interface (E8/E34).
 
 
 ## E34 — Expérience utilisateur premium & cockpit opérateur
@@ -399,7 +417,10 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 | TS-083 | Activity, analytics et visualisations | TASK-067 à TASK-068 ; TASK-071 pour Settings |
 | TS-084 | Qualité UI, accessibilité et performance | TASK-069 tests/accessibilité CI ; TASK-070 mesures/optimisations |
 
+**TS-079 — critères** : navigation clavier complète ; routes livrées accessibles et route active indiquée ; shell non rechargé entièrement à chaque navigation ; menu adapté desktop/tablette ; tests limités aux routes livrées et routables à chaque étape ; aucune destination non livrée ni lien mort présenté comme accessible.
+
 **TASK-060 — critères** : shell global, navigation, route active, page 404 et responsive tablette implémentés ; accès clavier vérifié. Les tests couvrent uniquement les routes livrées et routables à cette étape (notamment Overview) et les liens de navigation visibles. Aucune route non livrée n'apparaît comme accessible ni ne produit de lien mort.
+*Dépend de* : TS-079, audit des routes et composants existants. Les API métier ne sont requises que pour les vues qui en dépendent. E1 et TS-014 sont obligatoires avant toute exposition distante, mais ne bloquent ni le développement ni l'usage strictement local.
 
 ### Frontière de responsabilité E8 / E34
 
@@ -468,8 +489,17 @@ Dequeue par `FOR UPDATE SKIP LOCKED`, priorité et ordre FIFO, respect des dépe
 - *Dépend de* : TS-035 (référence active et identifiant immuable) ; contrat d'intégration E2/E4/E6.
 
 ### TS-024 — Baux, heartbeat et reprise · M · M · ⬜
-`lease_until` renouvelé ; un bail expiré entraîne une replanification avec backoff ; au-delà de N tentatives, le run passe en `failed` et l'erreur est documentée.
-- **CA1** : test d'un `kill -9` du worker pendant un run → reprise sans double exécution des effets de bord.
+Baux PostgreSQL avec `lease_until` renouvelé par heartbeat, détection d'expiration, réattribution atomique, backoff exponentiel borné, compteur de tentatives et état terminal `failed` après épuisement.
+- **CA1** : chaque run en cours possède un bail avec `lease_until` et un worker propriétaire identifiable.
+- **CA2** : le worker renouvelle le bail à intervalle défini ; un bail expiré est détecté au-delà d'une marge de tolérance documentée.
+- **CA3** : un run dont le bail expire peut être réattribué atomiquement à un worker, sans deux propriétaires actifs simultanés.
+- **CA4** : la reprise applique un backoff configurable et borné ; les tentatives sont comptabilisées de façon persistante.
+- **CA5** : après le nombre maximal de tentatives, le run passe à l'état terminal `failed`, avec code et message d'erreur exploitables et audit.
+- **CA6** : les effets de bord sont protégés par idempotence ou déduplication ; la reprise après crash ne produit pas de double effet.
+- **CA7** : les transitions runtime de l'agent respectent TS-020 ; l'agent ne passe `offline` que sur absence de heartbeat du worker au-delà du seuil, jamais sur une panne du fournisseur LLM.
+- *DoR* : contrat de bail, fréquence de heartbeat, marge d'expiration, backoff, nombre maximal de tentatives et garanties d'idempotence définis avec E4/E6 ; états run et agent alignés avec TS-020.
+- *Tests* : renouvellement, expiration, réattribution concurrente, `kill -9` du worker, backoff, tentatives maximales, passage à `failed`, absence de double effet, reprise du heartbeat, panne LLM distincte d'`offline`.
+- *Dépend de* : TS-023 (persistance des runs), TS-020 (états runtime).
 
 ### TS-025 — Idempotence · M · M · ⬜
 Clé d'idempotence sur la création de tâches (y compris automatique) et sur les outils à effet de bord.
@@ -587,14 +617,26 @@ structlog JSON, identifiant de corrélation par requête et par run, aucun secre
 ### TS-072 — Journal d'audit chaîné · M · M · ⬜
 `audit_log` append-only (aucun UPDATE ni DELETE accordé au rôle applicatif), chaîné par hash, avec une commande de vérification de la chaîne.
 
-### TS-085 — Séparer livraison technique et acceptation métier dans la sync Notion · M · S · ⬜
-Les tâches passent à Done après QA + release ; les US/TS restent à valider explicitement par le PO/CEO dans Notion, même si toutes leurs tâches sont terminées. Les bugs conservent leur clôture QA + release.
-
 ### US-070 — Historique d'exécution · M · S · ⬜
 En tant que CEO, je veux voir les runs d'un agent ou d'une tâche (durée, appels LLM, tokens, outils, erreurs), afin de diagnostiquer.
 
 ### US-071 — Page santé système · S · S · ⬜
 En tant que CEO, je veux voir le CPU, la RAM, l'état du worker et des fournisseurs, afin de dimensionner le matériel.
+
+## Stories transversales (sans EPIC)
+
+Outillage commun à AI Company OS et Wealth Quest, volontairement rattaché à aucune EPIC fonctionnelle.
+
+### TS-075 — Identifiants canoniques et synchronisation GitHub ↔ Notion fiable
+Résolution des enregistrements par `Canonical ID` dans le projet concerné, statuts terminaux propres à chaque base ([ADR-0018](adr/0018-canonical-id-and-per-database-statuses.md)). Statut Notion : Done.
+
+### TS-085 — Séparer livraison technique et acceptation métier dans la sync Notion · M · S · 🟦 PR #50
+- **CA1** : une tâche nommée par une PR `qa:ok` et incluse dans une release `develop → main` passe à Done.
+- **CA2** : une US ou TS ne passe jamais automatiquement à Done, avec ou sans tâches, même si toutes ses tâches sont Done.
+- **CA3** : les US/TS restent ouvertes jusqu'à validation explicite de tous leurs critères par le PO/CEO dans Notion.
+- **CA4** : les bugs conservent la clôture automatique QA + release (Closed).
+- **CA5** : tests automatisés : stories avec et sans tâches, tâches toutes Done, fermeture des bugs.
+- **CA6** : docs d'intégration et ADR alignés ; scripts synchronisés dans les deux dépôts.
 
 ---
 
