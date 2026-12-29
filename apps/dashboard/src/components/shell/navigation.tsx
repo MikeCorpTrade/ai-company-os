@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { NAVIGATION_ROUTES } from "@/lib/routes";
+import { isActiveRoute, NAVIGATION_ROUTES } from "@/lib/routes";
 
 export function Navigation() {
   const pathname = usePathname();
@@ -17,7 +17,7 @@ export function Navigation() {
           <li key={href}>
             <Link
               href={href}
-              aria-current={pathname === href ? "page" : undefined}
+              aria-current={isActiveRoute(href, pathname) ? "page" : undefined}
               className="flex min-h-9 items-center rounded-md border-l-3 border-transparent px-3 text-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground"
             >
               {label}
