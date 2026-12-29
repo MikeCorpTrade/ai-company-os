@@ -85,6 +85,7 @@ async def test_defaults_come_from_the_database(session: AsyncSession) -> None:
         "supervisor_id",
         "model_config_id",
         "active_instruction_version_id",
+        "disabled_at",
         "deleted_at",
     ):
         assert row[column] is None
@@ -180,7 +181,12 @@ async def test_varchar_lengths(session: AsyncSession, column: str, length: int) 
             "supervisor_id",
             "model_config_id",
             "active_instruction_version_id",
+            "disabled_at",
+            "disabled_by",
+            "disabled_reason",
             "deleted_at",
+            "deleted_by",
+            "deleted_reason",
         },
     ),
 )
@@ -268,4 +274,5 @@ async def test_indexes(session: AsyncSession) -> None:
 def test_no_secret_nor_permission_field() -> None:
     """CA5 : liste exacte des champs ; tout ajout doit être décidé ici, donc relu."""
     assert set(Agent.__table__.columns.keys()) == COLUMNS
-    assert set(AgentRecord.model_fields) == COLUMNS
+    # ``state`` est calculé à la lecture, sans colonne.
+    assert set(AgentRecord.model_fields) == COLUMNS | {"state"}

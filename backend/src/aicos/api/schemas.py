@@ -3,7 +3,14 @@
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from aicos.domain.agents import AgentLevel, AgentProfile, AgentRecord, AgentState, AgentStatus
@@ -235,7 +242,10 @@ class AgentStateChange(BaseModel):
 class AgentDelete(AgentStateChange):
     """Suppression logique, définitive."""
 
-    confirm: Literal[True] = Field(description="Confirmation explicite : `true` obligatoire.")
+    # Un littéral accepterait aussi ``1``, égal à ``True`` en Python.
+    confirm: Annotated[
+        Literal[True], BeforeValidator(lambda value: value if value is True else None)
+    ] = Field(description="Confirmation explicite : `true` obligatoire.")
 
 
 class PermissionRevoke(BaseModel):
