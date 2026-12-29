@@ -21,3 +21,11 @@ class AgentStatus(StrEnum):
     BLOCKED = "blocked"
     ERROR = "error"
     OFFLINE = "offline"
+
+
+class StatusSource(StrEnum):
+    """Ce qui a provoqué un changement de statut."""
+
+    HEARTBEAT = "heartbeat"
+    # Exécution d'un run (TS-024, TS-040).
+    RUN = "run"

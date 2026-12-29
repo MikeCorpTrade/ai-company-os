@@ -10,7 +10,7 @@ from ipaddress import ip_address
 from pathlib import Path
 from typing import Annotated, Self
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Nom d'hôte ou adresse IP (IPv6 entre crochets), puis port facultatif. Aucun joker.
@@ -57,9 +57,6 @@ class Settings(BaseSettings):
     # Secret : pas de valeur par défaut (CA2).
     database_url: SecretStr
 
-    worker_poll_interval_seconds: float = 1.0
-    # Fichier touché à chaque tour du worker (healthcheck Docker) ; aucun si absent.
-    worker_heartbeat_file: Path | None = None
     llm_provider: LLMProvider = LLMProvider.NONE
 
     @model_validator(mode="after")
@@ -67,6 +64,27 @@ class Settings(BaseSettings):
         """TS-007 : le fournisseur factice est refusé au démarrage hors ``AICOS_ENV=test``."""
         if self.llm_provider is LLMProvider.FAKE and self.env is not Environment.TEST:
             msg = "AICOS_LLM_PROVIDER=fake n'est autorisé qu'avec AICOS_ENV=test"
+            raise ValueError(msg)
+        return self
+
+
+class WorkerSettings(Settings):
+    """Réglages du worker seul."""
+
+    worker_poll_interval_seconds: Annotated[float, Field(gt=0)] = 1.0
+    # Heartbeat en base (ADR-0020). Sans nouvelles pendant ce seuil, les agents sont ``offline``.
+    worker_heartbeat_interval_seconds: Annotated[float, Field(gt=0)] = 10.0
+    worker_offline_after_seconds: Annotated[float, Field(gt=0)] = 30.0
+    # Fichier touché à chaque heartbeat enregistré (healthcheck Docker) ; aucun si absent.
+    worker_heartbeat_file: Path | None = None
+
+    @model_validator(mode="after")
+    def _one_missed_heartbeat_is_tolerated(self) -> Self:
+        if self.worker_offline_after_seconds < 2 * self.worker_heartbeat_interval_seconds:
+            msg = (
+                "AICOS_WORKER_OFFLINE_AFTER_SECONDS doit valoir au moins deux fois "
+                "AICOS_WORKER_HEARTBEAT_INTERVAL_SECONDS"
+            )
             raise ValueError(msg)
         return self
 
@@ -135,3 +153,8 @@ def get_settings() -> Settings:
 def get_api_settings() -> ApiSettings:
     """Comme ``get_settings``, avec les réglages réseau obligatoires de l'API."""
     return ApiSettings()
+
+
+def get_worker_settings() -> WorkerSettings:
+    """Comme ``get_settings``, avec les réglages du worker."""
+    return WorkerSettings()
