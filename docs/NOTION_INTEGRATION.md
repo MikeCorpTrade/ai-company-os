@@ -26,7 +26,7 @@ des tokens. [docs/backlog.md](backlog.md) est le **miroir** qu'il lit à la plac
 - Les champs produit du miroir viennent de Notion ; Claude ne les modifie pas. En cas d'écart
   avec une demande, il le signale au CEO.
 - Claude peut noter l'avancement technique (🟦 En cours, PR #N) mais ne marque jamais une story
-  ✅ : « Done » est posé dans Notion par la sync de release après le verdict QA (ADR-0016).
+  ✅ : « Done » d'une US ou TS est posé à la main dans Notion, après acceptation (ADR-0016).
 - Qui change une priorité ou des critères dans Notion (CEO / ChatGPT) met le miroir à jour
   dans une PR `docs/`.
 
@@ -160,15 +160,18 @@ Seuls les enregistrements **nommés** par la PR et résolus sont écrits.
 | Release `develop → main` mergée | La sync lit les PR livrées par cette release (celles qui n'étaient pas encore sur `main`). Pour chaque PR livrée avec `qa:ok` : voir « Done » ci-dessous. Sans `qa:ok` : rien ne change, avertissement | — |
 | `qa:ok` posé après la release | Mêmes passages que la release, pour cette PR | — |
 
-### Done : tâches et stories parentes
+### Done : tâches et bugs automatiques, stories manuelles
 
 - Une **tâche** passe à Done quand **son propre** `TASK-NNN` est nommé par une PR livrée avec
   `qa:ok`.
-- Une **story ou un bug avec des tâches** passe à Done (bug : Closed) seulement quand **toutes**
-  ses tâches du projet sont Done. Une tâche Blocked, In Review, Backlog… le garde ouvert.
-- Une PR qui nomme **seulement** la story (sans lister ses `TASK-NNN` dans `Notion:`) ne termine **pas** ses tâches et ne les modifie pas :
-  la story n'est évaluée que par ses tâches.
-- Une **story ou un bug sans tâche** passe directement à Done (bug : Closed).
+- Une **US ou une TS** ne passe **jamais** automatiquement à Done, avec ou sans tâches. La
+  livraison ne prouve pas que ses critères sont remplis : le PO ou le CEO les vérifie, puis pose
+  Done dans Notion.
+- Un **bug avec des tâches** passe à Closed seulement quand **toutes** ses tâches du projet sont
+  Done. Une tâche Blocked, In Review, Backlog… le garde ouvert. Un **bug sans tâche** passe
+  directement à Closed.
+- Une PR qui nomme **seulement** la story ou le bug (sans lister ses `TASK-NNN` dans `Notion:`) ne
+  termine **pas** ses tâches et ne les modifie pas.
 - Les tâches enfants ne reçoivent plus les liens de la PR de leur story : chacune garde ses
   propres liens.
 - Rejouer un événement ou une release ne modifie rien de plus (idempotent).
