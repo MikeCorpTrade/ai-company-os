@@ -72,8 +72,8 @@ pre-commit: ## Lance tous les hooks pre-commit sur tous les fichiers
 
 ci: pre-commit lint typecheck test build ## Enchaîne les vérifications de la CI en local
 
-up: ## Démarre la stack Compose (profil core) ; nécessite compose.yaml (TS-004)
-	$(COMPOSE) up -d --wait
+up: ## Reconstruit les images si le code a changé, puis démarre la stack Compose (profil core)
+	$(COMPOSE) up -d --build --wait
 
 down: ## Arrête la stack Compose (profil core), volumes conservés
 	$(COMPOSE) down
