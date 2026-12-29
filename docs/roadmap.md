@@ -6,16 +6,18 @@
 
 | Lot | EPIC | Contenu | Critère de fin |
 |---|---|---|---|
-| 1.0 Socle | E0 | Docker Engine, Compose `core`, Postgres, backend (uv), Next.js, CI backend/dashboard/E2E | `docker compose up` → `/healthz` vert ; CI verte |
-| 1.1 Agents | E2 | CRUD, instructions versionnées, permissions modifiables par le CEO seulement, statuts réels | Un agent ne peut pas modifier ses permissions (test) |
+| 1.0 Socle | E0 | Docker Engine, Compose `core`, Postgres, backend (uv), Next.js, CI backend/dashboard/E2E | `docker compose up` → `/healthz` vert ; CI verte ; critères de sortie E0 du backlog. Reste à vérifier : première publication d'une image Docker par tag `v*` |
+| 1.1 Agents | E2 | Contrats API et règles métier : CRUD, instructions versionnées avec activation explicite, permissions modifiables par le CEO seulement, budget externe initial à 0, statuts réels | Un agent ne peut pas modifier ses permissions (test) ; contrats E3 à E6 validés, sans attendre leur livraison ; aucun test d'interface exigé |
 | 1.2 Tâches | E3 | Machine à états, sous-tâches, dépendances, livrable obligatoire, historique | Toutes les transitions testées |
-| 1.3 Worker | E4 | File `task_runs`, baux, heartbeat, reprise, idempotence | `kill -9` du worker → reprise sans doublon |
+| 1.3 Worker | E4 | File `task_runs`, version d'instructions épinglée, baux, heartbeat, reprise, idempotence | `kill -9` du worker → reprise sans doublon ; `failed` après le nombre maximal de tentatives ; run refusé sans version active |
 | 1.4 LLM | E5 | `LLMProvider`, adaptateur OpenAI-compatible, routeur, quotas | Run réel ; panne du fournisseur signalée dans les diagnostics, sans passer l'agent en `offline` |
-| 1.5 Runtime | E6 | Boucle de tool-calling bornée et outils MVP | Le COO décompose une demande et deux agents livrent |
+| 1.5 Runtime | E6 | Boucle de tool-calling bornée et outils MVP ; charge uniquement la version épinglée dans le run | Le COO décompose une demande et deux agents livrent |
 | 1.6 Approbations | E7 | `action_requests` hachées, Approval Center | Réutilisation et altération refusées |
 | 1.7 Dashboard | E8 | Overview, Agents, Tasks (liste et Kanban), Approvals, Audit, SSE | Aucun bouton inactif, aucune donnée fictive |
 | 1.8 Observabilité | E9 | Logs JSON, historique d'exécution, page santé | |
 | 1.9 Expérience premium (incrémentale) | E34 | Design system, thèmes, shell UX et amélioration des surfaces E8 existantes ; pas de duplication des fonctionnalités MVP | Qualité UX/accessibilité/performance validées ; fonctionnalités et contrats métier restent ceux d'E8/E2/E3/E4 |
+
+Chaque EPIC est acceptée sur ses propres livrables : les contrats entre EPICs sont validés, mais la livraison des EPICs consommatrices ne conditionne pas sa clôture.
 
 Le MVP (E0, E2 à E9) est utilisable uniquement en environnement local sans authentification. E34 améliore progressivement l'expérience des surfaces E8 sans créer de seconde implémentation fonctionnelle. Le mode local reste protégé par TS-014 (mode réseau explicite `AICOS_NETWORK_MODE` avec échec fermé par défaut ; écoute non-loopback autorisée uniquement dans le mode conteneur défini par l'image Docker ; ports publiés par la configuration Compose résolue limités au loopback hôte, sans `network_mode: host` ; validation Host/Origin et contrôle CI). E1 (authentification et sécurité) doit être terminé, en complément de TS-014, avant toute exposition réseau ou ouverture multi-utilisateur.
 
@@ -26,7 +28,7 @@ Les pages Organization, Projects, BU, Memory, Finance et Analytics n'apparaissen
 | Phase | Contenu | EPICs |
 |---|---|---|
 | P0 | Conception, ADR, backlog, gouvernance du repo | — |
-| P1 | MVP fonctionnel, sans authentification | E0, E2 à E9 |
+| P1 | MVP fonctionnel, sans authentification ; expérience premium incrémentale en parallèle | E0, E2 à E9, E34 |
 | P1.5 | Authentification et sécurité de base ; après validation du MVP et avant toute exposition réseau ou ouverture multi-utilisateur | E1 |
 | P2 | Hiérarchie, communication et délégation, mémoire (FTS), projets, notifications, fetch web filtré | E10 à E13 |
 | P3 | Business Units, isolation RLS, Business Launch, AI Hiring, agents partagés | E14 à E16 |

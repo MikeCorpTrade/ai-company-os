@@ -11,9 +11,9 @@ de projet Notion du workflow diffère).
 |---|---|---|
 | **Notion** | Backlog produit : US, TS, BUG (`NNN`), priorité, périmètre MVP, critères d'acceptation, **statut produit** (« Done » = accepté par le CEO) | Code, branches, résultats de CI |
 | **GitHub** | Code, branches, PR, CI/CD, releases, déploiements, docs d'ingénierie, ADR | Priorités, périmètre, acceptation |
-| **Claude Code** (CTO) | Implémentation, tests, docs techniques, PR (ne merge jamais) | Décisions produit ; écriture dans Notion |
-| **ChatGPT** (PO) | Roadmap, priorisation, critères d'acceptation, pilotage de la livraison ; écrit dans Notion | Code |
-| **CEO** | Merge, releases, réglages du repo, secrets, acceptation finale dans Notion | — |
+| **Claude Code** (CTO, nommé par le CEO le 2026-12-29) | Architecture, décisions techniques, qualité, sécurité, tests, docs techniques, livraison par PR ; peut proposer des changements de backlog ; merge seulement sur demande explicite du CEO (ADR-0017) | Décisions produit ; toute écriture dans Notion ; autoriser seul une exposition distante ou multi-utilisateur |
+| **ChatGPT** (PO) | Roadmap, priorisation, critères d'acceptation, pilotage de la livraison ; seul à créer ou modifier le backlog Notion | Code |
+| **CEO** | Autorité stratégique et arbitrages, merge, releases, réglages du repo, secrets, acceptation finale des US/TS | — |
 
 **Règle de conflit :** Notion gagne pour les champs produit (priorité, périmètre, critères,
 Done). GitHub gagne pour les faits d'ingénierie (URL de PR, branche, mergé ou non, CI).

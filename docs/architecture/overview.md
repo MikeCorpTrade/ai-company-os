@@ -93,8 +93,9 @@ Conventions :
 
 ### Statuts
 
-- **Agent** : `idle`, `thinking` (appel LLM en cours), `working` (outil en cours), `waiting` (approbation, réponse ou quota), `blocked`, `error`, `offline` (exclusivement : plus de heartbeat du worker). Une panne du fournisseur LLM est un signal de santé distinct, qui ne rend pas à elle seule l'agent `offline` : run et agent `waiting` pendant un retry ; après un échec terminal, run et agent `error`, puis agent `idle` si le worker reste sain. Ces statuts sont posés **uniquement par le runtime**.
+- **Agent** : `idle`, `thinking` (appel LLM en cours), `working` (outil en cours), `waiting` (approbation, réponse ou quota), `blocked`, `error`, `offline` (exclusivement : plus de heartbeat du worker). Une panne du fournisseur LLM est un signal de santé distinct, qui ne rend pas à elle seule l'agent `offline` : run et agent `waiting` pendant un retry ; après un échec terminal, run `failed` et agent `error`, puis agent `idle` si le worker reste sain. Ces statuts sont posés **uniquement par le runtime**.
 - **Tâche** : `backlog`, `pending`, `assigned`, `in_progress`, `waiting_approval`, `blocked`, `completed` (exige un livrable ou un résultat documenté), `failed`, `cancelled`.
+- **Run** : l'état terminal d'échec est `failed`, distinct de l'état runtime `error` de l'agent (TS-020, TS-024).
 
 ## 10. Relations
 
