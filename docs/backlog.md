@@ -239,7 +239,7 @@ En tant que CEO, je veux choisir le fournisseur, le modèle et les paramètres a
 - **CA5** : changement audité ; runs passés conservent leur configuration effective.
 - **CA6** : aucun fallback payant implicite si un fournisseur est absent ou indisponible.
 
-### TS-020 — Machine à états des statuts d'agent · M · M · ⬜
+### TS-020 — Machine à états des statuts d'agent · M · M · 🟦 en cours
 Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/offline`, historique `agent_status_events` append-only, heartbeat worker et calcul déterministe de `offline`.
 - **CA1** : seuls les statuts `idle`, `thinking`, `working`, `waiting`, `blocked`, `error` et `offline` sont acceptés.
 - **CA2** : transitions permises définies dans une matrice ; toute transition illégale est refusée.
@@ -410,7 +410,7 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 | TS | Périmètre | Tâches principales |
 |---|---|---|
 | TS-078 | Design tokens, composants et thèmes | TASK-057 audit UI ; TASK-058 tokens/thèmes ; TASK-059 primitives accessibles |
-| TS-079 | Shell applicatif et navigation | TASK-060 |
+| TS-079 | Shell applicatif et navigation | TASK-060 (🟦 PR #56) |
 | TS-080 | Composition Overview et données de synthèse | TASK-061 à TASK-062 |
 | TS-081 | Interfaces de gestion des agents | TASK-063 à TASK-064 |
 | TS-082 | Tâches, workflows et interactions d'exécution | TASK-065 à TASK-066 |

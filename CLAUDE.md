@@ -40,7 +40,7 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 
 - **Phase actuelle** : **Phase 1 (MVP)**. EPIC E0 livrée sur `main`. **E2** (agents) et **E34** (UX premium) avancent en parallèle depuis le feu vert du CEO du 2026-12-28.
 - **Vague 1 livrée sur `main`** : TASK-057, TS-028 (modèle Agent), TS-029 (API agents), TASK-058 et TASK-059 (thèmes et primitives, TS-078).
-- **Vague 2, plan validé par le CEO le 2026-12-29** : TS-014 (garde du mode local) mergée dans `develop` (PR #52), puis TS-020 et TS-079 / TASK-060 en parallèle. Le code de TS-020 attend l'ADR heartbeat, rédigé et validé par le CTO, puis approuvé par le CEO.
+- **Vague 2, plan validé par le CEO le 2026-12-29** : TS-014 (PR #52) et TASK-060 (navigation, PR #56) mergées dans `develop`. TS-020 (statuts runtime, ADR-0020 accepté) et TASK-063 (écrans Agents) en cours ; TS-035 ensuite.
 - **Pas encore développée** : E1 (reportée en P1.5). Aucun accès distant ou multi-utilisateur avant elle et TS-014.
 - **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
 - **Détail et prochaines actions** : [PROGRESS.md](PROGRESS.md).
