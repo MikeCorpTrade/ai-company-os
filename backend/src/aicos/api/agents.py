@@ -23,7 +23,13 @@ from aicos.governance.audit import LOCAL_ACTOR, AuditEvent, AuditTarget, field_c
 router = APIRouter(
     prefix="/agents",
     tags=["agents"],
-    responses=documented_errors("validation_error", "internal_error", "service_unavailable"),
+    responses=documented_errors(
+        "host_not_allowed",
+        "origin_not_allowed",
+        "validation_error",
+        "internal_error",
+        "service_unavailable",
+    ),
 )
 
 _BODY_ERRORS = ("bad_request", "payload_too_large", "unsupported_media_type")

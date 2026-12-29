@@ -29,9 +29,12 @@ pnpm -C apps/dashboard dev   # http://localhost:3000
 | ------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | `API_INTERNAL_URL`        | URL de l'API vue par le serveur Next.js, lue au runtime (ex. `http://api:8000` en Compose) | repli sur `NEXT_PUBLIC_API_URL`                    |
 | `NEXT_PUBLIC_API_URL`     | URL de l'API backend                                                                       | `http://localhost:8000` (dev uniquement)           |
+| `DASHBOARD_ALLOWED_HOSTS` | Noms acceptés dans l'en-tête `Host`, sans port, séparés par des virgules, lus au runtime   | `localhost,127.0.0.1`                              |
 | `NEXT_TELEMETRY_DISABLED` | Télémétrie Next.js                                                                         | `1`, forcé par les scripts `dev`, `build`, `start` |
 
 Voir [.env.example](.env.example). Les variables `NEXT_PUBLIC_*` sont figées au moment du build ; `API_INTERNAL_URL` est lue au runtime. En production, une URL absente ou invalide n'a pas de repli : la carte affiche « API injoignable ». En-têtes de sécurité (CSP, `frame-ancestors 'none'`, `nosniff`, `no-referrer`) : voir `next.config.ts`.
+
+**Accès local seulement (TS-014)** : `dev` et `start` n'écoutent que sur `127.0.0.1`, et [src/proxy.ts](src/proxy.ts) répond 403 à toute requête dont l'en-tête `Host` n'est pas autorisé.
 
 ## Tokens et thèmes
 
@@ -83,8 +86,8 @@ n'ont aucune bibliothèque.
   rejoignent la feuille de style unique, partagée par toutes les pages.
 
 Tests dans un vrai navigateur (focus, clavier, 320 px, thèmes, CSP stricte) : le banc d'essai
-[bench/](bench/) n'est servi que pendant les tests et n'est jamais livré. Ces tests ne tournent pas
-encore en CI :
+[bench/](bench/) n'est servi que pendant les tests et n'est jamais livré. La CI les lance dans le
+job `e2e` ; en local :
 
 ```bash
 pnpm -C apps/e2e exec playwright install chromium   # une seule fois

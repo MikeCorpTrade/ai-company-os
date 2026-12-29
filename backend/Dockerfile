@@ -24,9 +24,11 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
 FROM ${PYTHON_IMAGE}
+# AICOS_NETWORK_MODE=container autorise l'écoute sur 0.0.0.0, donc sur le réseau interne (TS-014).
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    AICOS_NETWORK_MODE=container \
     AICOS_API_HOST=0.0.0.0
 RUN groupadd --system --gid 10001 aicos \
     && useradd --system --uid 10001 --gid aicos --no-create-home --shell /usr/sbin/nologin aicos

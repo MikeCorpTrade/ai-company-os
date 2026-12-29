@@ -7,7 +7,8 @@
 # Dev uniquement : `-f compose.yaml -f compose.dev.yaml` publie PostgreSQL sur 127.0.0.1:5432.
 #
 # Exposition : seuls l'API (8000) et le dashboard (3000) sont publiés, et uniquement sur
-# 127.0.0.1 (ADR-0010 : aucune exposition réseau). PostgreSQL n'est publié sur aucun port.
+# 127.0.0.1 (ADR-0010 : aucune exposition réseau). PostgreSQL n'est publié sur aucun port. La CI
+# refuse toute autre publication (TS-014, .github/scripts/check_compose_exposure.py).
 #
 # Profils :
 # - core      : services ci-dessous ;
@@ -86,6 +87,12 @@ services:
     <<: *backend
     profiles: [core]
     command: ["aicos-api"]
+    environment:
+      <<: *backend-env
+      # Garde du mode local (TS-014) : `api` est le nom utilisé par le serveur du dashboard. Le mode
+      # réseau `container` vient de l'image.
+      AICOS_ALLOWED_HOSTS: localhost,127.0.0.1,api
+      AICOS_ALLOWED_ORIGINS: http://localhost:${DASHBOARD_HOST_PORT:-3000},http://127.0.0.1:${DASHBOARD_HOST_PORT:-3000}
     ports:
       - "127.0.0.1:${AICOS_API_HOST_PORT:-8000}:8000"
     healthcheck:
@@ -147,6 +154,8 @@ services:
     environment:
       # URL de l'API vue par le serveur Next.js (lue au runtime).
       API_INTERNAL_URL: http://api:8000
+      # Seuls noms acceptés dans l'en-tête Host (TS-014).
+      DASHBOARD_ALLOWED_HOSTS: localhost,127.0.0.1
     ports:
       - "127.0.0.1:${DASHBOARD_HOST_PORT:-3000}:3000"
     networks:
