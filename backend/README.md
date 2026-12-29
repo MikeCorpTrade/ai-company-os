@@ -104,6 +104,26 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
   inexistante est acceptée ; elle deviendrait utilisable si une unité prenait ce code. La migration
   d'E3 devra donc vérifier les permissions existantes.
 
+### Modèle LLM et budget (TS-037)
+
+| Opération | Effet |
+|---|---|
+| `GET /models` | Catalogue, avec l'état de chaque modèle (`available` ou motif du refus) |
+| `GET /agents/{id}/model` | Configuration active, ou `null`, et son état actuel |
+| `PUT /agents/{id}/model` | Choisit `model_id`, `temperature` (0 à 2) et `max_output_tokens` |
+| `GET /agents/{id}/model/history` | Configurations successives ; `limit` et `cursor` |
+
+- **Catalogue vide au départ** et sans route d'écriture : le fournisseur reste à choisir (TS-030), et
+  l'ajout d'un fournisseur avec sa clé relève d'US-030. Aucun secret n'est stocké ici.
+- **Payant toujours refusé** (`aicos.governance.cost_guard`), même pour un modèle déjà choisi. Aucun
+  modèle de remplacement n'est jamais pris.
+- **Avant un run** : `aicos.domain.agents.model_config.usable_model` renvoie la configuration à
+  utiliser et à épingler, ou lève `ModelRefusedError`.
+- **Immuable** : chaque changement crée une configuration ; un trigger protège les anciennes et les
+  noms du catalogue.
+- **Budget externe** : `external_budget_cents` de l'agent, 0 au départ et jamais `null`. Aucune route
+  ne le modifie.
+
 ### Audit
 
 Chaque création ou modification validée écrit une ligne JSON sur la sortie standard de l'API

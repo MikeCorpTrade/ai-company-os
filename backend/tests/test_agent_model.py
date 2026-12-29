@@ -27,6 +27,7 @@ COLUMNS = {
     "supervisor_id",
     "model_config_id",
     "active_instruction_version_id",
+    "external_budget_cents",
     "status",
     "version",
     "created_at",

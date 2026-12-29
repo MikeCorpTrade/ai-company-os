@@ -1,7 +1,7 @@
 """Agents : modèle, validation du profil et persistance (TS-028), statuts runtime (TS-020).
 
 Les instructions versionnées (TS-035) sont dans ``instructions``, le contrôle
-des permissions (TS-036) dans ``permissions``."""
+des permissions (TS-036) dans ``permissions``, le modèle LLM (TS-037) dans ``model_config``."""
 
 from aicos.domain.agents.enums import AgentLevel, AgentStatus, StatusSource
 from aicos.domain.agents.errors import (
@@ -14,6 +14,7 @@ from aicos.domain.agents.errors import (
     InvalidAgentError,
     InvalidStatusTransitionError,
     InvalidSupervisorError,
+    ModelRefusedError,
     PermissionAlreadyGrantedError,
     PermissionAlreadyRevokedError,
     PermissionNotFoundError,
@@ -21,6 +22,7 @@ from aicos.domain.agents.errors import (
 from aicos.domain.agents.model import (
     Agent,
     AgentInstructionVersion,
+    AgentModelConfig,
     AgentPermission,
     AgentStatusEvent,
 )
@@ -34,6 +36,7 @@ __all__ = [
     "AgentError",
     "AgentInstructionVersion",
     "AgentLevel",
+    "AgentModelConfig",
     "AgentNameTakenError",
     "AgentNotFoundError",
     "AgentPermission",
@@ -48,6 +51,7 @@ __all__ = [
     "InvalidAgentError",
     "InvalidStatusTransitionError",
     "InvalidSupervisorError",
+    "ModelRefusedError",
     "PermissionAlreadyGrantedError",
     "PermissionAlreadyRevokedError",
     "PermissionNotFoundError",

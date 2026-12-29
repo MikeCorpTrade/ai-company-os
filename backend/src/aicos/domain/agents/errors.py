@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from uuid import UUID
 
 from aicos.domain.agents.enums import AgentStatus
+from aicos.domain.llm_catalog import ModelState
 
 
 class AgentError(Exception):
@@ -97,3 +98,11 @@ class PermissionAlreadyRevokedError(AgentError):
     def __init__(self, permission_id: UUID) -> None:
         self.permission_id = permission_id
         super().__init__(f"Permission déjà révoquée : {permission_id}")
+
+
+class ModelRefusedError(AgentError):
+    """Modèle absent, inconnu, désactivé ou payant. Aucun autre n'est choisi à sa place."""
+
+    def __init__(self, state: ModelState) -> None:
+        self.state = state
+        super().__init__(f"Modèle refusé ({state})")
