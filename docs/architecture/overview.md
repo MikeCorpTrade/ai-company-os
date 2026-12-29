@@ -93,7 +93,7 @@ Conventions :
 
 ### Statuts
 
-- **Agent** : `idle`, `thinking` (appel LLM en cours), `working` (outil en cours), `waiting` (approbation, réponse ou quota), `blocked`, `error`, `offline` (worker ou fournisseur indisponible). Ces statuts sont posés **uniquement par le runtime**.
+- **Agent** : `idle`, `thinking` (appel LLM en cours), `working` (outil en cours), `waiting` (approbation, réponse ou quota), `blocked`, `error`, `offline` (exclusivement : plus de heartbeat du worker). Une panne du fournisseur LLM est un signal de santé distinct, qui ne rend pas à elle seule l'agent `offline`. Ces statuts sont posés **uniquement par le runtime**.
 - **Tâche** : `backlog`, `pending`, `assigned`, `in_progress`, `waiting_approval`, `blocked`, `completed` (exige un livrable ou un résultat documenté), `failed`, `cancelled`.
 
 ## 10. Relations
