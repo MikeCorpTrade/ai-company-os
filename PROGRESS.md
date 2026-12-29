@@ -65,9 +65,10 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-- **TS-036 — Permissions des agents** (TASK-050 à 053) : catalogue de quatre capacités, attribution et révocation par Business Unit, contrôle côté serveur. Codé et testé ; revue et merge à faire.
+- **TS-037 — Modèle LLM par agent** (TASK-054 à 056) : catalogue minimal vide, configurations immuables, payant refusé, budget externe à 0. Codé et testé ; revue et merge à faire.
 - **TASK-064 — Formulaires des agents** (TS-081) : création, édition et instructions, en parallèle. Modèle (TS-037) et permissions viendront ensuite.
-- **`make up`** reconstruit les images (PR #61) : sans cela, il relançait l'ancienne version.
+
+Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62).
 
 ## Bugs connus
 
@@ -85,8 +86,8 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : merger #61, puis la PR de TS-036 et celle de TASK-064.
-2. **Claude** : TS-037 (modèle LLM par agent, budget à 0), puis TS-034.
+1. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
+2. **Claude** : finir TS-037 et TASK-064, puis TS-034.
 3. **CEO** : accepter à la main les US et TS validées dans Notion.
 4. **PO** : dire si TASK-063 peut être close sans l'historique (TASK-077).
 5. **PO** :
@@ -135,5 +136,6 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-29 | ADR-0020 approuvé : un seul run actif par agent, `offline` après 30 s, 3 tentatives | Session CEO, PR #55 |
 | 2026-12-29 | US et TS acceptées à la main dans Notion ; la sync ne clôt que les tâches et les bugs | PR #50, ADR-0016 |
 | 2026-12-29 | Permissions : quatre capacités au départ, une Business Unit par attribution, écriture par le CEO seul | Session CEO, TS-036 |
+| 2026-12-29 | Catalogue LLM minimal et vide créé dès TS-037, avant E5 ; modèles payants refusés par une constante du code | Session CEO, TS-037 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).

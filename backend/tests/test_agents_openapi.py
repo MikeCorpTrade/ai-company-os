@@ -57,6 +57,7 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
         "id",
         "model_config_id",
         "active_instruction_version_id",
+        "external_budget_cents",
         "status",
         "version",
         "created_at",
@@ -83,6 +84,10 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
         ("/agents/{agent_id}/instructions/{version_id}", "get", _READ),
         ("/agents/{agent_id}/instructions/{version_id}/restore", "post", _WRITE | {"201"}),
         ("/capabilities", "get", {"200", "403", "422", "500", "503"}),
+        ("/models", "get", {"200", "403", "422", "500", "503"}),
+        ("/agents/{agent_id}/model", "get", _READ),
+        ("/agents/{agent_id}/model", "put", _WRITE | {"200"}),
+        ("/agents/{agent_id}/model/history", "get", _READ),
         ("/agents/{agent_id}/permissions", "get", _READ),
         ("/agents/{agent_id}/permissions", "post", _WRITE | {"201", "409"}),
         ("/agents/{agent_id}/permissions/check", "get", _READ),
@@ -125,6 +130,11 @@ def test_only_the_expected_operations_exist() -> None:
         ("/agents/{agent_id}/permissions", "post"),
         ("/agents/{agent_id}/permissions/check", "get"),
         ("/agents/{agent_id}/permissions/{permission_id}/revoke", "post"),
+        # Le catalogue est en lecture seule : l'écrire relève d'US-030.
+        ("/models", "get"),
+        ("/agents/{agent_id}/model", "get"),
+        ("/agents/{agent_id}/model", "put"),
+        ("/agents/{agent_id}/model/history", "get"),
     }
 
 

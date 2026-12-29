@@ -77,6 +77,7 @@ class AgentRecord(BaseModel):
     supervisor_id: UUID | None
     model_config_id: UUID | None
     active_instruction_version_id: UUID | None
+    external_budget_cents: int
     status: AgentStatus
     version: int
     created_at: datetime

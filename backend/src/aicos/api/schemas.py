@@ -16,6 +16,7 @@ from aicos.domain.agents.instructions import (
     InstructionVersion,
 )
 from aicos.domain.agents.model import MAX_REASON_LENGTH
+from aicos.domain.agents.model_config import DEFAULT_CONFIG_PAGE_SIZE, ModelConfigRecord
 from aicos.domain.agents.permissions import (
     DEFAULT_PERMISSION_PAGE_SIZE,
     BusinessUnitCode,
@@ -256,3 +257,25 @@ class PermissionCheckQuery(BaseModel):
 
     capability: Annotated[str, Field(max_length=64)]
     business_unit: BusinessUnitCode
+
+
+class ModelConfigPage(BaseModel):
+    """Page de configurations de modèle, la plus récente d'abord."""
+
+    items: list[ModelConfigRecord]
+    next_cursor: int | None = Field(
+        description="À renvoyer dans `cursor` pour la page suivante ; `null` sur la dernière page."
+    )
+
+
+class ModelConfigListQuery(BaseModel):
+    """Pagination des configurations ; tout autre paramètre est refusé."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    limit: int = Field(
+        DEFAULT_CONFIG_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Taille de page."
+    )
+    cursor: int | None = Field(
+        None, ge=1, le=2**31 - 1, description="Valeur `next_cursor` de la page précédente."
+    )

@@ -1,4 +1,4 @@
-"""Migrations ``0002`` à ``0005`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0006`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -70,9 +70,10 @@ def test_upgrade_downgrade_upgrade(empty_url: str, populated: bool) -> None:
         agents = run(empty_url, "SELECT * FROM agents ORDER BY id")
         migrate(empty_url, "upgrade", "head")
         assert len(agents) == 2
-        # Lignes intactes ; seule s'ajoute la référence d'instructions active, vide (0004).
+        # Lignes intactes ; s'ajoutent la référence d'instructions, vide (0004), et le budget à 0
+        # (0006).
         assert run(empty_url, "SELECT * FROM agents ORDER BY id") == [
-            (*row, None) for row in agents
+            (*row, None, 0) for row in agents
         ]
 
     migrate(empty_url, "downgrade", "0001")
@@ -141,6 +142,29 @@ def test_downgrade_0005_leaves_nothing_behind(empty_url: str) -> None:
     migrate(empty_url, "upgrade", "head")
 
 
+def test_downgrade_0006_keeps_agents_and_can_be_replayed(empty_url: str) -> None:
+    migrate(empty_url, "upgrade", "head")
+    ids = {"agent": uuid7(), "provider": uuid7(), "model": uuid7(), "config": uuid7()}
+    run(empty_url, INSERT_AGENT, {"id": ids["agent"], "name": "Ada", "supervisor_id": None})
+    for statement in (
+        "INSERT INTO llm_providers (id, code, cost_class) VALUES (:provider, 'local', 'free')",
+        "INSERT INTO llm_models (id, provider_id, code, cost_class, max_output_tokens)"
+        " VALUES (:model, :provider, 'small', 'free', 10)",
+        "INSERT INTO agent_model_configs (id, agent_id, number, model_id, author)"
+        " VALUES (:config, :agent, 1, :model, 'ceo-local')",
+        "UPDATE agents SET model_config_id = :config",
+    ):
+        run(empty_url, statement, {key: ids[key] for key in ids if f":{key}" in statement})
+
+    migrate(empty_url, "downgrade", "0005")
+
+    assert run(empty_url, "SELECT name, model_config_id FROM agents") == [("Ada", None)]
+    assert not {"llm_providers", "llm_models", "agent_model_configs"} & tables(empty_url)
+    assert run(empty_url, "SELECT proname FROM pg_proc WHERE proname LIKE 'llm_%'") == []
+    migrate(empty_url, "upgrade", "head")
+    assert run(empty_url, "SELECT external_budget_cents FROM agents") == [(0,)]
+
+
 def test_alembic_check_detects_real_drift_only(empty_url: str) -> None:
     migrate(empty_url, "upgrade", "head")
     migrate(empty_url, "check")  # schema_info, sans modèle, est la seule table ignorée
@@ -179,11 +203,14 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
 @pytest.mark.parametrize(
     ("table", "columns", "checks", "indexes"),
     [
-        ("agents", 17, 10, 5),
+        ("agents", 18, 11, 5),
         ("workers", 4, 1, 1),
         ("agent_status_events", 9, 5, 2),
         ("agent_instruction_versions", 8, 3, 3),
         ("agent_permissions", 10, 6, 3),
+        ("llm_providers", 5, 2, 2),
+        ("llm_models", 7, 3, 2),
+        ("agent_model_configs", 8, 3, 3),
     ],
 )
 async def test_model_and_migration_define_the_same_table(
