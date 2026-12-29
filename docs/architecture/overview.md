@@ -82,8 +82,8 @@ Conventions :
 |---|---|
 | Identité / accès | `users`, `sessions`, `roles`, `role_bindings` (sujet humain ou agent → rôle → BU) |
 | Organisation | `business_units`, `departments`, `org_positions` |
-| Agents | `agents`, `agent_instruction_versions` (immuables), `agent_permissions` (écriture CEO seulement), `agent_tool_grants`, `agent_model_configs`, `agent_status_events` |
-| Travail | `projects`, `tasks` (`idempotency_key`, `delegation_depth`, livrable requis), `task_dependencies`, `task_runs` (file : `lease_until`, `attempt`, `heartbeat_at`), `task_events`, `deliverables` |
+| Agents | `agents`, `agent_instruction_versions` (immuables ; l'agent référence sa version active, ou aucune), `agent_permissions` (écriture CEO seulement), `agent_tool_grants`, `agent_model_configs`, `agent_status_events` |
+| Travail | `projects`, `tasks` (`idempotency_key`, `delegation_depth`, livrable requis), `task_dependencies`, `task_runs` (file : `lease_until`, `attempt`, `heartbeat_at` ; version d'instructions épinglée), `task_events`, `deliverables` |
 | Exécution IA | `agent_runs`, `llm_calls` (tokens, latence, coût estimé, quota), `tool_calls` (entrée, sortie, décision de politique) |
 | Communication | `conversations`, `messages`, `notifications` |
 | Gouvernance | `action_requests` (payload canonique, `payload_sha256`), `approvals` (`expires_at`, `consumed_at`), `audit_log` (append-only, chaîné par hash) |
@@ -93,7 +93,7 @@ Conventions :
 
 ### Statuts
 
-- **Agent** : `idle`, `thinking` (appel LLM en cours), `working` (outil en cours), `waiting` (approbation, réponse ou quota), `blocked`, `error`, `offline` (exclusivement : plus de heartbeat du worker). Une panne du fournisseur LLM est un signal de santé distinct, qui ne rend pas à elle seule l'agent `offline`. Ces statuts sont posés **uniquement par le runtime**.
+- **Agent** : `idle`, `thinking` (appel LLM en cours), `working` (outil en cours), `waiting` (approbation, réponse ou quota), `blocked`, `error`, `offline` (exclusivement : plus de heartbeat du worker). Une panne du fournisseur LLM est un signal de santé distinct, qui ne rend pas à elle seule l'agent `offline` : run et agent `waiting` pendant un retry ; après un échec terminal, run et agent `error`, puis agent `idle` si le worker reste sain. Ces statuts sont posés **uniquement par le runtime**.
 - **Tâche** : `backlog`, `pending`, `assigned`, `in_progress`, `waiting_approval`, `blocked`, `completed` (exige un livrable ou un résultat documenté), `failed`, `cancelled`.
 
 ## 10. Relations

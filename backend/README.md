@@ -23,7 +23,8 @@ Aucune variable secrète n'a de valeur par défaut : si elle manque, le démarra
 **Garde du mode local (TS-014)** : l'API refuse de démarrer sans `AICOS_NETWORK_MODE` valide, ou si
 elle écoute hors de la boucle locale en mode `local`. Le worker et Alembic, qui n'écoutent sur aucun
 port, ne l'exigent pas. Toujours lancer l'API par `aicos-api` : `uvicorn --host …` choisirait
-l'adresse d'écoute sans passer par ce contrôle.
+l'adresse d'écoute sans passer par ce contrôle. De même, ne lancer l'image Docker que par Compose :
+`docker run -p 8000:8000` publierait l'API sur toutes les interfaces.
 
 `AICOS_DATABASE_URL` est une URL PostgreSQL standard (`postgresql://user:motdepasse@hôte:5432/base`).
 Le driver est [asyncpg](https://github.com/MagicStack/asyncpg) (Apache-2.0), choisi dans
