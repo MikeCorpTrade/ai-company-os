@@ -134,6 +134,6 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 | 2026-12-29 | Échec terminal : run `failed`, agent `error` ; chaque EPIC est acceptée sur ses propres livrables ; l'interface relève d'E8/E34 | Session CEO (décisions PO) |
 | 2026-12-29 | ADR-0020 approuvé : un seul run actif par agent, `offline` après 30 s, 3 tentatives | Session CEO, PR #55 |
 | 2026-12-29 | US et TS acceptées à la main dans Notion ; la sync ne clôt que les tâches et les bugs | PR #50, ADR-0016 |
+| 2026-12-29 | Permissions : quatre capacités au départ, une Business Unit par attribution, écriture par le CEO seul | Session CEO, TS-036 |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
-| 2026-12-29 | Permissions : quatre capacités au départ, une Business Unit par attribution, écriture par le CEO seul | Session CEO, TS-036 |

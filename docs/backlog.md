@@ -293,7 +293,7 @@ Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et comm
 - *Limites* : l'absence de version active n'empêche ni la création ni la configuration de l'agent. Cette story fournit le stockage immuable, la référence active et l'API d'activation, pas le moteur d'exécution.
 - *Dépend de* : TS-028, TS-029 ; E4/E6 pour consommer la référence active, refuser un run sans version active et épingler l'identifiant de version dans chaque run. Ordre recommandé : après TS-020, sans dépendance technique directe.
 
-### TS-036 — Modèle de permissions et contrôle des capacités agent · M · M · 🟦 en cours
+### TS-036 — Modèle de permissions et contrôle des capacités agent · M · M · 🟦 PR #62
 Catalogue de capacités/scopes, attribution explicite, deny-by-default, service d'autorisation côté serveur et audit.
 - **CA1** : agent neuf = zéro capacité.
 - **CA2** : seules les actions CEO autorisées peuvent écrire les permissions.
