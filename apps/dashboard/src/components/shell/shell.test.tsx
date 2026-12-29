@@ -47,6 +47,15 @@ describe("AppShell", () => {
     ).toHaveAccessibleName("Vue d'ensemble");
   });
 
+  it("garde « Agents » actif sur la fiche d'un agent", () => {
+    navigation.pathname = "/agents/xyz";
+    render(<AppShell theme="system">Contenu</AppShell>);
+
+    expect(screen.getByRole("link", { current: "page" })).toHaveAccessibleName(
+      "Agents",
+    );
+  });
+
   it("n'indique aucune route active sur une adresse inconnue", () => {
     navigation.pathname = "/absent";
     render(<AppShell theme="system">Contenu</AppShell>);
