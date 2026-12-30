@@ -409,10 +409,10 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 
 | TS | Périmètre | Tâches principales |
 |---|---|---|
-| TS-078 | Design tokens, composants et thèmes | TASK-057 audit UI ; TASK-058 tokens/thèmes ; TASK-059 primitives accessibles |
+| TS-078 | Design tokens, composants et thèmes | TASK-057 audit UI (🟦 PR #40) ; TASK-058 tokens/thèmes (🟦 PR #42) ; TASK-059 primitives accessibles (🟦 PR #45) |
 | TS-079 | Shell applicatif et navigation | TASK-060 (🟦 PR #56) |
 | TS-080 | Composition Overview et données de synthèse | TASK-061 à TASK-062 |
-| TS-081 | Interfaces de gestion des agents | TASK-063 à TASK-064 |
+| TS-081 | Interfaces de gestion des agents | TASK-063 (🟦 PR #58) ; TASK-064 (🟦 PR #63, #66) |
 | TS-082 | Tâches, workflows et interactions d'exécution | TASK-065 à TASK-066 |
 | TS-083 | Activity, analytics et visualisations | TASK-067 à TASK-068 ; TASK-071 pour Settings |
 | TS-084 | Qualité UI, accessibilité et performance | TASK-069 tests/accessibilité CI ; TASK-070 mesures/optimisations |

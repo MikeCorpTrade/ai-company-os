@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-29. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-30. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -62,21 +62,30 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - **TASK-059 — Primitives accessibles** avec Base UI (PR #45, TS-078) : 17 composants dans `apps/dashboard/src/components/ui/`, liste et écrans prévus dans le README du dashboard.
 
 - **Vague 2 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #60) : TS-014 — garde du mode local (PR #52), ADR-0020 et TS-020 — statuts runtime (PR #55 et #57), TASK-060 — shell et navigation (PR #56), TASK-063 — liste et fiche des agents (PR #58, sans l'historique, confié à TASK-077), TS-035 — instructions versionnées (PR #59).
+- **Vague 3 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #67) :
+  - **TS-036 — Permissions** par capacité et Business Unit (PR #62, TASK-050 à 053).
+  - **TS-037 — Modèle LLM par agent** et garde de coût (PR #64, TASK-054 à 056) : catalogue vide, budget externe à 0.
+  - **TS-034 — Désactivation, réactivation et suppression** (PR #65, TASK-044 et 076). TASK-045 (travail en cours lors d'une désactivation) attend E3 et E4.
+  - **TASK-064 — Écrans de gestion des agents** (PR #63 et #66, TS-081) : création, édition, instructions, modèle, permissions et cycle de vie. L'historique des modèles existe dans l'API, pas encore à l'écran.
+  - `make up` reconstruit les images (PR #61).
 
 ## Fonctionnalités en cours
 
-- **TASK-064** (TS-081) : formulaires livrés (PR #63) ; écrans du modèle, des permissions, de la désactivation et de la suppression codés et testés. Revue et merge à faire.
+Aucun développement en cours : tout le code mergé est livré sur `main`, aucune PR de code n'est ouverte.
 
-Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les images (PR #61), TS-036 — permissions des agents (PR #62), TS-037 — modèle LLM par agent, catalogue vide, budget à 0 (PR #64), formulaires des agents (PR #63), TS-034 — désactivation et suppression (PR #65). TASK-045 (travail en cours) attend les tâches et les runs (E3, E4).
+Restes connus d'E2 et E34 :
+- **TASK-045** (E2) : attend les tâches (E3) et les runs (E4).
+- **TASK-077** (E9) : historique d'un agent, retiré de TASK-063 par le PO.
+- **Acceptation** : les US et TS d'E2 restent à accepter à la main dans Notion.
 
 ## Bugs connus
 
 - Aucun bug applicatif bloquant.
-- **Disque de la VM** : 2,8 Go libres le 2026-12-29, sous la cible de 5 Go (TS-011) et sous le seuil d'alerte de 3 Go. Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
+- **Disque de la VM** : 3,9 Go libres le 2026-12-30, au-dessus du seuil d'alerte de 3 Go mais sous la cible de 5 Go (TS-011). Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
 - **API sans login** : la garde TS-014 bloque les pages web hostiles, mais tout programme local peut écrire dans l'API, permissions comprises, jusqu'à E1.
 - **Permissions (TS-036)** : les Business Units n'existent pas encore en base ; la migration d'E3 devra vérifier les codes déjà utilisés.
 - **Audit (TS-029)** : un événement est perdu si l'API s'arrête entre le commit et le log, jusqu'à TS-072. Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
-- **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. À vérifier avec le premier écran qui l'utilise.
+- **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. Les écrans d'agents l'utilisent depuis TASK-064 ; leurs tests couvrent le focus après annulation et après succès, pas ce cas précis.
 - **Primitives** : 30 tests Chromium, lancés en CI avec la PR #52. Lecteur d'écran, Firefox, Safari et tactile non testés.
 - **CSP (TS-012)** : prévoir `style-src-attr 'unsafe-inline'` pour les champs cachés de `Select`, `Checkbox` et `Switch`.
 - **Connecteur MCP Notion** : sa requête SQL a renvoyé des `Canonical ID` vides (TS-004, 007, 009, 010) alors que les pages les contiennent depuis le 2026-12-18 (index en retard). La sync de production, qui passe par l'API Notion, n'est pas affectée (vérifié). Claude lit désormais les pages une par une (`notion-fetch`).
@@ -85,11 +94,13 @@ Mergées dans `develop`, pas encore sur `main` : `make up` reconstruit les image
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
-2. **Claude** : finir TASK-064, puis proposer la suite : E3 (tâches) et E4 (runs) débloquent le reste d'E2.
-3. **CEO** : accepter à la main les US et TS validées dans Notion.
-4. **PO** : dire si TASK-063 peut être close sans l'historique (TASK-077).
+1. **CEO** : donner le verdict QA (`qa:ok`) des PR #58 et #61 à #66. Elles sont livrées sans ce label : leurs tâches restent « In Review » dans Notion.
+2. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
+3. **CEO** : donner le feu vert pour la suite. Proposition de Claude : E3 (tâches, à partir de TS-021), puis E4 (runs), qui débloquent le reste d'E2.
+4. **CEO** : accepter à la main les US et TS validées dans Notion.
 5. **PO** :
+   - dire si TASK-063 peut être close sans l'historique (TASK-077) ;
+   - mettre à jour les « critères encore ouverts » d'US-010 : TS-035, TS-036 et TS-037 sont livrées ;
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
    - TS-028 : citer `responsibilities` dans le CA1 ;
    - clarifier le thème, présent dans TS-062 et TS-078 ;
