@@ -73,6 +73,8 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 Aucun développement en cours : tout le code mergé est livré sur `main`, aucune PR de code n'est ouverte.
 
+- **Suivi d'avancement** (TS-011, branche `docs/TS-011_suivi-20261230`, PR #68) : documentation seulement, prête pour revue ; merge à décider par le CEO.
+
 Restes connus d'E2 et E34 :
 - **TASK-045** (E2) : attend les tâches (E3) et les runs (E4).
 - **TASK-077** (E9) : historique d'un agent, retiré de TASK-063 par le PO.
@@ -94,11 +96,12 @@ Restes connus d'E2 et E34 :
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : donner le verdict QA (`qa:ok`) des PR #58 et #61 à #66. Elles sont livrées sans ce label : leurs tâches restent « In Review » dans Notion.
-2. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
-3. **CEO** : donner le feu vert pour la suite. Proposition de Claude : E3 (tâches, à partir de TS-021), puis E4 (runs), qui débloquent le reste d'E2.
-4. **CEO** : accepter à la main les US et TS validées dans Notion.
-5. **PO** :
+1. **CEO** : relire et merger la PR #68 (documentation).
+2. **CEO** : donner le verdict QA (`qa:ok`) des PR #58 et #61 à #66. Elles sont livrées sans ce label : leurs tâches restent « In Review » dans Notion.
+3. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
+4. **CEO** : donner le feu vert pour la suite ; rien ne démarre avant (consigne du 2026-12-30). Proposition de Claude : E3 (tâches, à partir de TS-021), puis E4 (runs), qui débloquent le reste d'E2.
+5. **CEO** : accepter à la main les US et TS validées dans Notion.
+6. **PO** :
    - dire si TASK-063 peut être close sans l'historique (TASK-077) ;
    - mettre à jour les « critères encore ouverts » d'US-010 : TS-035, TS-036 et TS-037 sont livrées ;
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
@@ -106,8 +109,8 @@ Restes connus d'E2 et E34 :
    - clarifier le thème, présent dans TS-062 et TS-078 ;
    - décider si un agent est rattaché à une Business Unit ;
    - traiter les autres écarts de l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
-6. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010).
-7. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
+7. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010).
+8. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
 
 ## Dernières décisions techniques
 
@@ -148,5 +151,6 @@ Restes connus d'E2 et E34 :
 | 2026-12-29 | Permissions : quatre capacités au départ, une Business Unit par attribution, écriture par le CEO seul | Session CEO, TS-036 |
 | 2026-12-29 | Catalogue LLM minimal et vide créé dès TS-037, avant E5 ; modèles payants refusés par une constante du code | Session CEO, TS-037 |
 | 2026-12-29 | La suppression d'un agent est refusée tant qu'il en supervise d'autres | Session CEO, TS-034 |
+| 2026-12-30 | Aucun nouveau développement (E3 compris) sans feu vert du CEO | Session CEO |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
