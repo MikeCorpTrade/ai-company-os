@@ -2,7 +2,7 @@
 
 Système d'exploitation d'entreprise piloté par des agents IA, sous contrôle stratégique, financier et décisionnel d'un CEO humain.
 
-> **Statut : Phase 0 terminée (conception).** Il n'y a pas encore de code applicatif. La Phase 1 (MVP) démarre sur validation explicite du CEO.
+> **Statut : Phase 1 (MVP) en cours.** Livrés : le socle technique (E0) et la gestion des agents, API et écrans (E2 et une partie d'E34). Les agents n'exécutent encore aucun travail : tâches, moteur d'exécution et fournisseurs LLM restent à développer (E3 à E6). Usage local uniquement, sans authentification. Détail : [PROGRESS.md](PROGRESS.md).
 
 ## Principes
 
@@ -15,6 +15,7 @@ Système d'exploitation d'entreprise piloté par des agents IA, sous contrôle s
 
 | Sujet | Document |
 |---|---|
+| État d'avancement | [PROGRESS.md](PROGRESS.md) |
 | Vision, architecture, modèle de données, arborescence | [docs/architecture/overview.md](docs/architecture/overview.md) |
 | Orchestration et modèles IA | [docs/architecture/orchestration-and-models.md](docs/architecture/orchestration-and-models.md) |
 | Cost Guard | [docs/architecture/cost-guard.md](docs/architecture/cost-guard.md) |
