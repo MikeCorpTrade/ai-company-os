@@ -146,3 +146,6 @@ Trois flux, une seule PR avec migration à la fois, une seule suite de tests lou
 
 4. **Fournisseur LLM (TS-030)** : Cloudflare Workers AI en principal, Groq en secours, choix révisable. À vérifier avant
    l'activation : [comparaison des offres gratuites](llm-offres-gratuites.md).
+5. **Précisions du 2026-12-31** : relance d'une tâche échouée par le CEO seul, sans permission dédiée ; faux
+   fournisseur LLM limité aux tests ; plus de valeurs de profil dans l'audit ([ADR-0022](adr/0022-audit-without-profile-content.md)).
+6. **TS-021 : démarrée le 2026-12-31** à la demande du CEO (PR #77), après le merge de TS-070 (PR #75).

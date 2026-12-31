@@ -73,7 +73,9 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-**TS-070 — Logs structurés** (E9), PR #75 : logs JSON, corrélation et masquage ; 692 tests backend verts le 2026-12-31. En attente des revues et du merge par le CEO. Tout le code mergé est livré sur `main`.
+**TS-021 — Machine à états des tâches** (E3), PR brouillon #77 : matrice de l'ADR-0021, migration 0008 (`business_units`, `tasks`, `deliverables`), livrables et relance par le CEO. Domaine seulement, sans API ni écran.
+
+**TS-070 — Logs structurés** (E9), PR #75 mergée dans `develop` le 2026-12-31 : logs JSON, corrélation et masquage. Reste : test du CEO et `qa:ok`, puis la release vers `main`.
 
 **Préparation de la vague 4** (2026-12-31, documentation seulement) : [ADR-0021](docs/adr/0021-task-run-llm-audit-contracts.md) (contrats E2 à E9, **accepté**) et [docs/vague-4.md](docs/vague-4.md) (écarts pour le PO, clôture d'E2 et E34, plan). Comparaison des offres LLM gratuites pour TS-030 : [docs/llm-offres-gratuites.md](docs/llm-offres-gratuites.md).
 
@@ -88,7 +90,7 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 - Aucun bug applicatif bloquant.
 - **Disque de la VM** : 2,7 Go libres le 2026-12-31, sous le seuil d'alerte de 3 Go (cible : 5 Go, TS-011). Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
 - **API sans login** : la garde TS-014 bloque les pages web hostiles, mais tout programme local peut écrire dans l'API, permissions comprises, jusqu'à E1.
-- **Permissions (TS-036)** : les Business Units n'existent pas encore en base ; la migration d'E3 devra vérifier les codes déjà utilisés.
+- **Permissions (TS-036)** : les Business Units n'existent pas encore en base ; la migration 0008 (TS-021, PR #77) les crée à partir des codes déjà utilisés.
 - **Audit (TS-029)** : un événement est perdu si l'API s'arrête entre le commit et le log, jusqu'à TS-072. Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
 - **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. Les écrans d'agents l'utilisent depuis TASK-064 ; leurs tests couvrent le focus après annulation et après succès, pas ce cas précis.
 - **Primitives** : 30 tests Chromium, lancés en CI avec la PR #52. Lecteur d'écran, Firefox, Safari et tactile non testés.
@@ -100,8 +102,8 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 
 ## Prochaine tâche à réaliser
 
-1. **Claude** : TS-070 (logs structurés, E9), seule story lancée ; bilan au CEO avant TS-021 (E3), TS-031 (E5) et TS-072 (E9). E4 suit en vague 5.
-2. **PO** : traiter les écarts de [docs/vague-4.md](docs/vague-4.md), d'abord ceux marqués « avant la vague 4 » ; adopter le CA5 d'US-013 et TS-034 ; séparer l'historique de TASK-063 ; accepter TS-085 (PR #50) ou dire ce qui manque.
+1. **Claude** : finir TS-021 (PR #77) ; ensuite, sur accord du CEO, TS-031 (E5) ou le rôle PostgreSQL séparé, requis avant TS-022 et TS-072. E4 suit en vague 5.
+2. **PO** : corriger la PR #76 (nom de branche refusé par `branch-name`) et Notion : deux tâches TASK-140, `llm_calls` dans TASK-135, CA5 de TS-034, Business Unit obligatoire et relance par le CEO seul dans TS-021, faux fournisseur limité aux tests dans TS-031, CA4 d'US-012 (ADR-0022). Puis traiter les écarts de [docs/vague-4.md](docs/vague-4.md), d'abord ceux marqués « avant la vague 4 » ; adopter le CA5 d'US-013 et TS-034 ; séparer l'historique de TASK-063 ; accepter TS-085 (PR #50) ou dire ce qui manque.
 3. **PO, questions plus anciennes** : critères absents du miroir (US-072 à 077, TS-078 à 084), `responsibilities` dans le CA1 de TS-028, thème présent dans TS-062 et TS-078, rattachement d'un agent à une Business Unit, autres écarts de l'audit d'interface, story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).
 5. **TS-030** : avant l'activation, confirmer les quotas et les conditions de Cloudflare et de Groq ([liste](docs/llm-offres-gratuites.md)).
@@ -153,5 +155,6 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 | 2026-12-31 | Fournisseur LLM du MVP : Cloudflare Workers AI en principal, Groq en secours ; choix révisable | Session CEO, `docs/llm-offres-gratuites.md` |
 | 2026-12-31 | Feu vert pour un démarrage contrôlé de la vague 4 | Session CEO |
 | 2026-12-31 | Vague 4 préparée sans code : trois flux au plus, une seule PR avec migration à la fois, E4 en vague 5 | Session CEO, `docs/vague-4.md` |
+| 2026-12-31 | Audit des profils sans leurs valeurs ; relance d'une tâche échouée par le CEO seul ; faux fournisseur LLM en tests seulement | ADR-0022, session CEO |
 
 **Décisions ouvertes** : licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
