@@ -73,7 +73,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-**TS-070 — Logs structurés** (E9), démarrée le 2026-12-31 sur `feature/TS-070_logs-structures`. Tout le code mergé est livré sur `main`.
+**TS-070 — Logs structurés** (E9), PR #75 : logs JSON, corrélation et masquage ; 692 tests backend verts le 2026-12-31. En attente des revues et du merge par le CEO. Tout le code mergé est livré sur `main`.
 
 **Préparation de la vague 4** (2026-12-31, documentation seulement) : [ADR-0021](docs/adr/0021-task-run-llm-audit-contracts.md) (contrats E2 à E9, **accepté**) et [docs/vague-4.md](docs/vague-4.md) (écarts pour le PO, clôture d'E2 et E34, plan). Comparaison des offres LLM gratuites pour TS-030 : [docs/llm-offres-gratuites.md](docs/llm-offres-gratuites.md).
 

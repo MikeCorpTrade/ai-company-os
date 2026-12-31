@@ -785,7 +785,7 @@ E9 possède les logs, les health checks, le journal d'audit et la lecture agrég
 
 *Textes de Notion au 2026-12-31. DoR, DoD et stratégie de test complètes : dans Notion.*
 
-### TS-070 — Logs structurés · M · S · ⬜
+### TS-070 — Logs structurés · M · S · 🟦 PR #75
 structlog JSON, identifiant de corrélation par requête et par run, aucun secret ni contenu sensible dans les logs.
 - **CA1** : les logs sont structurés en JSON avec schéma stable et champs timestamp, level, service, environment, event, `correlation_id` et, lorsqu'applicable, `run_id/agent_id`.
 - **CA2** : les requêtes entrantes et les runs disposent d'identifiants de corrélation propagés entre API, worker et adaptateurs.
