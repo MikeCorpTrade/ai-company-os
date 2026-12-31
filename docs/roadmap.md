@@ -1,6 +1,6 @@
 # Roadmap, MVP et risques
 
-*Phase 0. Chaque phase démarre uniquement sur feu vert explicite du CEO. Le détail des stories se trouve dans [backlog.md](backlog.md).*
+*Rédigée en Phase 0 ; la Phase 1 est en cours, avec les lots 1.0 et 1.1 livrés côté code (avancement : [PROGRESS.md](../PROGRESS.md)). Chaque phase démarre uniquement sur feu vert explicite du CEO. Le détail des stories se trouve dans [backlog.md](backlog.md).*
 
 ## 15. Découpage du MVP (Phase 1)
 
@@ -56,6 +56,6 @@ Les pages Organization, Projects, BU, Memory, Finance et Analytics n'apparaissen
 
 | Décision | Moment | Story |
 |---|---|---|
-| Fournisseur LLM free tier du MVP (Groq, OpenRouter, Gemini) et/ou modèle Ollama local | Début de P1 | TS-030 |
+| Fournisseur LLM free tier du MVP (Groq, OpenRouter, Gemini) et/ou modèle Ollama local | Avant E5 : aucun modèle attribuable d'ici là | TS-030 |
 | Licence du repo public | Libre | — |
 | Hébergeur de production | P6 | TS-210 |
