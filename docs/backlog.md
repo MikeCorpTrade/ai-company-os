@@ -806,15 +806,16 @@ structlog JSON, identifiant de corrélation par requête et par run, aucun secre
 - *Tâches* : TASK-139.
 
 ### TS-072 — Journal d'audit chaîné · M · M · ⬜
-`audit_log` append-only (aucun UPDATE ni DELETE accordé au rôle applicatif), chaîné par hash, avec une commande de vérification de la chaîne.
-- **CA1** : les événements d'audit sont append-only ; le rôle applicatif ne possède aucun droit UPDATE/DELETE sur `audit_log`.
-- **CA2** : chaque entrée inclut identifiant, type d'événement, acteur, cible, horodatage UTC, `correlation_id` et métadonnées minimales redigées.
-- **CA3** : chaque entrée est liée cryptographiquement à la précédente ; l'algorithme, le canonical encoding et la gestion du genesis sont documentés.
-- **CA4** : une commande vérifie l'intégrité de la chaîne et signale le premier index/identifiant invalide sans modifier les données.
-- **CA5** : tests couvrent append concurrent, altération, suppression, ordre, permissions et vérification après restauration.
-- **CA6** : aucune instruction, clé ou donnée sensible n'est stockée en clair dans l'audit.
-- *Dépend de* : TS-070 pour `correlation_id` et redaction ; événements métier des producteurs E2/E3/E4/E5/E6 intégrés via contrat d'audit stable. Le journal d'audit est distinct de `task_events` et ne les remplace pas.
-- *Tâches* : TASK-140.
+`audit_log` append-only, chaîné par hash et vérifiable sans mutation. La garantie couvre l'altération, les suppressions intermédiaires et la troncature en fin de chaîne au moyen d'un checkpoint/attestation.
+
+- **CA1** : `audit_log` append-only ; rôle runtime sans UPDATE/DELETE.
+- **CA2** : seules les métadonnées minimales sont en clair : identifiant technique, type, acteur, cible/référence, timestamp UTC, `correlation_id` et empreintes nécessaires.
+- **CA3** : canonical encoding, hash, genesis et checkpoint/attestation de fin de chaîne documentés.
+- **CA4** : altération, suppression intermédiaire et troncature terminale détectées, y compris suppression du suffixe via checkpoint/attestation.
+- **CA5** : vérificateur non destructif localisant le premier écart sans modifier les données.
+- **CA6** : aucun secret, token, credential, prompt/instruction ou payload métier sensible en clair ; tests concurrence, droits, altération, suppression, troncature et restauration.
+- *Dépend de* : TS-070 pour correlation/redaction ; producteurs E2/E3/E4/E5/E6 ; TASK-141 pour les rôles PostgreSQL runtime/migration.
+- *Tâches* : TASK-140 (journal d'audit), TASK-141 (rôles PostgreSQL partagés E3/E9).
 
 ### US-070 — Historique d'exécution · M · S · ⬜
 En tant que CEO, je veux voir les runs d'un agent ou d'une tâche (durée, appels LLM, tokens, outils, erreurs), afin de diagnostiquer.
