@@ -2,7 +2,7 @@
 
 Système d'exploitation d'entreprise piloté par des agents IA, sous contrôle stratégique, financier et décisionnel d'un CEO humain.
 
-> **Statut : Phase 1 (MVP) en cours.** Livrés : le socle technique (E0) et la gestion des agents, API et écrans (E2 et une partie d'E34). Les agents n'exécutent encore aucun travail : tâches, moteur d'exécution et fournisseurs LLM restent à développer (E3 à E6). Usage local uniquement, sans authentification. Détail : [PROGRESS.md](PROGRESS.md).
+> **Statut : Phase 1 (MVP) en cours.** Livrés : le socle technique (E0) et la gestion des agents, API et écrans (E2, sauf ce qui dépend des tâches et des runs, et une partie d'E34). Les agents n'exécutent encore aucun travail : tâches, moteur d'exécution et fournisseurs LLM restent à développer (E3 à E6). Usage local uniquement, sans authentification. Détail : [PROGRESS.md](PROGRESS.md).
 
 ## Principes
 
@@ -10,6 +10,17 @@ Système d'exploitation d'entreprise piloté par des agents IA, sous contrôle s
 - **Human-in-the-loop** : toute action sensible exige une approbation du CEO liée au hash de l'action exacte, expirante et à usage unique.
 - **Budget 0 € par conception** : stack open source, fournisseurs payants désactivés par défaut (Cost Guard).
 - **Croissance progressive** : 3 agents au MVP, puis une extension par phases validées.
+
+## Ce qui fonctionne aujourd'hui
+
+Dans le dashboard, sur `http://127.0.0.1:3000/agents` :
+
+- créer, modifier, rechercher et filtrer des agents ;
+- écrire leurs instructions, comparer les versions, en activer ou en restaurer une ;
+- accorder et révoquer des permissions, par capacité et Business Unit ;
+- désactiver, réactiver ou supprimer un agent, avec un motif.
+
+Le choix d'un modèle LLM est prêt, mais le catalogue reste vide tant que le fournisseur n'est pas choisi (TS-030).
 
 ## Documentation
 
@@ -44,6 +55,7 @@ curl http://127.0.0.1:8000/healthz                   # API ; dashboard sur http:
 docker compose --profile core down                   # arrêt (-v efface aussi la base)
 ```
 
+- `make up` et `make down` sont les raccourcis des commandes de démarrage et d'arrêt.
 - Le service `migrate` applique `alembic upgrade head` avant le démarrage de l'API et du worker.
 - Seuls l'API et le dashboard sont publiés, sur `127.0.0.1` uniquement ; PostgreSQL ne l'est pas.
   En développement, `docker compose -f compose.yaml -f compose.dev.yaml --profile core up -d`
