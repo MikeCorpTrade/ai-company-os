@@ -51,7 +51,7 @@ docker compose logs --no-log-prefix api | grep '"correlation_id": "<identifiant>
   masqués. Une exception est réduite à son type et à ses emplacements, sans message. L'adresse demandée,
   ses paramètres et l'adresse IP du client ne sont pas journalisés.
 - **Écrire un log** : `logger.error("database.error", extra={"sqlstate": code})`, jamais de donnée dans
-  le message.
+  le message (Ruff refuse un message construit avec une donnée).
 - **Hors format** : une erreur de configuration (avant la mise en place des logs) et Alembic (`migrate`)
   restent en texte. L'audit garde son propre format, sur la sortie standard, jusqu'à TS-072 : il
   contient l'avant/après du profil en clair.

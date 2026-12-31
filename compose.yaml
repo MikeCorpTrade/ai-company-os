@@ -42,6 +42,7 @@ x-backend: &backend
     AICOS_LLM_PROVIDER: ${AICOS_LLM_PROVIDER:-none}
     # Logs JSON de l'API et du worker (TS-070) : `docker compose logs api worker`.
     AICOS_LOG_LEVEL: ${AICOS_LOG_LEVEL:-info}
+    AICOS_LOG_STREAM: ${AICOS_LOG_STREAM:-stderr}
   networks:
     - backend
   restart: unless-stopped
