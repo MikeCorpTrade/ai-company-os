@@ -58,7 +58,7 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 | E19 | Finance | P5 | US-190 → US-195 |
 | E20 | Cost Guard étendu & routage | P5 | US-200 → US-203, TS-200 |
 | E21 | Industrialisation | P6 | TS-210 → TS-218 |
-| E34 | Expérience utilisateur premium & cockpit opérateur | P1 (en parallèle d'E2, incrémental) | US-072 → US-077, TS-078 → TS-084, TASK-057 → TASK-071 |
+| E34 | Expérience utilisateur premium & cockpit opérateur | P1 (en parallèle d'E2, incrémental) | US-072 → US-077, TS-078 → TS-084, TASK-057 → TASK-071, TASK-142 |
 
 ---
 
@@ -200,7 +200,7 @@ En tant que CEO, je veux modifier les attributs éditables d'un agent, afin d'ad
 - **CA1** : modification partielle sans écraser les champs omis.
 - **CA2** : champs runtime, identifiants, permissions et historique non modifiables par l'API générique.
 - **CA3** : validation identique à la création ; conflits de version renvoient 409.
-- **CA4** : audit avant/après, acteur et horodatage.
+- **CA4** : audit avant/après des champs non sensibles autorisés, acteur et horodatage ; secrets, tokens, credentials, données personnelles sensibles et contenus d'instructions confidentiels sont masqués/expurgés et jamais persistés en clair.
 - **CA5** : instructions et modèle passent par leurs opérations dédiées ; mise à jour sans changement utile idempotente.
 
 ### US-013 — Désactiver ou supprimer un agent · M · S · 🟦 PR #65
@@ -209,7 +209,7 @@ En tant que CEO, je veux désactiver temporairement ou supprimer logiquement un 
 - **CA2** : réactivation rétablit l'éligibilité mais ne redémarre pas arbitrairement un run.
 - **CA3** : suppression logique nécessite confirmation explicite et motif ; `deleted_at/deleted_by` conservés.
 - **CA4** : historique et références de tâches restent consultables ; aucune suppression physique en cascade.
-- **CA5** : E2 émet une demande de cycle de vie explicite (`agent_id`, opération, motif) ; le blocage/transfert des tâches et le traitement des runs actifs sont exécutés par E3/E4 via TASK-045, hors de la responsabilité de cette US.
+- **CA5** : E2 persiste atomiquement avec la mutation locale une demande durable de cycle de vie (`agent_id`, opération, motif, `correlation_id`, clé d'idempotence) ; E3/E4 traitent ensuite les tâches/runs via TASK-045, de façon asynchrone, idempotente et rejouable, hors de la responsabilité métier directe de cette US.
 - **CA6** : opérations répétées sont idempotentes et auditées.
 - *Dépend de* : TS-028, TS-029, TS-034, TS-020 ; traitement des tâches/runs actifs par TASK-045 dans E3 avec coordination E4.
 
@@ -343,7 +343,7 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 **TS-034 — Cycle de vie**
 - TASK-076 : implémenter activation, désactivation et réactivation. CA : désactivé non assignable ; réactivation sans perte d'historique.
 - TASK-044 : implémenter suppression logique avec confirmation et motif. CA : confirmation, deleted_at/deleted_by/reason, idempotence.
-- TASK-045 : transférée à E3 (voir plus bas).
+- TASK-045 (E3) : orchestration hybride du cycle de vie ; mutation locale et demande durable corrélée atomiques dans le domaine émetteur, puis traitements E3/E4 asynchrones, idempotents et rejouables ; E4 reste propriétaire des transitions de run.
 
 **TS-035 — Instructions**
 - TASK-046 : créer agent_instruction_versions et la migration associée. CA : numéro, contenu, hash, auteur, date, commentaire et FK agent ; sur l'agent, référence nullable vers la version active (FK vers `agent_instruction_versions`) ; absence de version active autorisée ; migration réversible.
@@ -416,7 +416,7 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 | TS-078 ✅ | Design tokens, composants et thèmes | TASK-057 audit UI (🟦 PR #40) ; TASK-058 tokens/thèmes (🟦 PR #42) ; TASK-059 primitives accessibles (🟦 PR #45) |
 | TS-079 ✅ | Shell applicatif et navigation | TASK-060 (🟦 PR #56) |
 | TS-080 | Composition Overview et données de synthèse | TASK-061 à TASK-062 |
-| TS-081 ✅ | Interfaces de gestion des agents | TASK-063 (🟦 PR #58, In Review : l'historique attend TASK-077) ; TASK-064 (🟦 PR #63, #66) |
+| TS-081 ✅ | Interfaces de gestion des agents | TASK-063 (🟦 PR #58, In Review : timeline disponible si TASK-077 répond) ; TASK-064 (🟦 PR #63, #66) ; TASK-142 (état UI « historique indisponible », dépend de TASK-077) |
 | TS-082 | Tâches, workflows et interactions d'exécution | TASK-065 à TASK-066 ; TASK-018 (formulaire de création). TASK-019 et TASK-020 bloquées, remplacées par TASK-065 |
 | TS-083 | Activity, analytics et visualisations | TASK-067 à TASK-068 ; TASK-071 pour Settings |
 | TS-084 | Qualité UI, accessibilité et performance | TASK-069 tests/accessibilité CI ; TASK-070 mesures/optimisations |
@@ -462,12 +462,12 @@ E3 possède les tâches, leurs transitions et leurs événements ; elle passe pa
 ### TS-021 — Machine à états des tâches · M · M · ⬜
 Statuts `backlog → pending → assigned → in_progress → waiting_approval/blocked → completed/failed/cancelled` ; transitions explicites testées de façon exhaustive.
 - **CA1** : les états autorisés sont backlog, pending, assigned, `in_progress`, `waiting_approval`, blocked, completed, failed et cancelled.
-- **CA2** : chaque transition est validée par une matrice explicite état source → état cible ; toute transition non autorisée est refusée sans mutation.
-- **CA3** : completed exige un livrable ou résultat documenté et une validation requise satisfaite.
-- **CA4** : failed et cancelled sont terminaux ; toute reprise ou réouverture suit une transition explicitement autorisée et auditée.
-- **CA5** : les transitions concurrentes ne peuvent écraser silencieusement une version plus récente ; conflit détecté et réponse explicite.
-- **CA6** : contrat, erreurs et matrice des transitions sont documentés et couverts par tests unitaires et d'intégration.
-- *Dépend de* : E2 fournit l'identité agent et permissions. E3 possède exclusivement les transitions de tâches. Coordination avec E4 uniquement pour les opérations qui touchent un run actif ; E4 demeure seul propriétaire des états de run. E7 fournit le contrat d'approbation humaine lorsque requis, sans déléguer à E7 les transitions métier de tâche.
+- **CA2** : matrice source → cible complète ; toute transition non autorisée est refusée sans mutation, autorisations vérifiées côté serveur.
+- **CA3** : completed exige un livrable/résultat documenté et toute validation requise satisfaite.
+- **CA4** : toute relance après `failed` est une action explicite côté serveur autorisée par la permission dédiée `tasks.retry` (pas CEO-only) ; préconditions, acteur, motif, date et numéro de tentative sont tracés ; aucun retry implicite.
+- **CA5** : l'association à une Business Unit est facultative ; une tâche sans BU reste valide. Si une BU est renseignée, accès et isolation sont vérifiés côté serveur.
+- **CA6** : le contrat de livrable et la concurrence/version optimiste sont documentés et testés, sans écrasement silencieux.
+- *Dépend de* : E2 fournit identité et permissions ; E3 possède les transitions de tâches ; E4 demeure seul propriétaire des états de run ; E7 fournit le contrat d'approbation humaine.
 - *Tâches* : TASK-021, TASK-022.
 
 ### TS-022 — Historique des tâches · M · S · ⬜
@@ -809,11 +809,11 @@ structlog JSON, identifiant de corrélation par requête et par run, aucun secre
 `audit_log` append-only, chaîné par hash et vérifiable sans mutation. La garantie couvre l'altération, les suppressions intermédiaires et la troncature en fin de chaîne au moyen d'un checkpoint/attestation.
 
 - **CA1** : `audit_log` append-only ; rôle runtime sans UPDATE/DELETE.
-- **CA2** : seules les métadonnées minimales sont en clair : identifiant technique, type, acteur, cible/référence, timestamp UTC, `correlation_id` et empreintes nécessaires.
+- **CA2** : métadonnées minimales en clair (identifiant technique, type, acteur, cible/référence, timestamp UTC, `correlation_id`, empreintes) ; valeurs before/after conservées uniquement pour les champs explicitement allowlistés et non sensibles, après redaction.
 - **CA3** : canonical encoding, hash, genesis et checkpoint/attestation de fin de chaîne documentés.
 - **CA4** : altération, suppression intermédiaire et troncature terminale détectées, y compris suppression du suffixe via checkpoint/attestation.
 - **CA5** : vérificateur non destructif localisant le premier écart sans modifier les données.
-- **CA6** : aucun secret, token, credential, prompt/instruction ou payload métier sensible en clair ; tests concurrence, droits, altération, suppression, troncature et restauration.
+- **CA6** : aucun secret, token, credential, prompt/instruction brut, donnée personnelle sensible ou payload métier sensible en clair ; tests concurrence, droits, redaction, altération, suppression, troncature et restauration.
 - *Dépend de* : TS-070 pour correlation/redaction ; producteurs E2/E3/E4/E5/E6 ; TASK-141 pour les rôles PostgreSQL runtime/migration.
 - *Tâches* : TASK-140 (journal d'audit), TASK-141 (rôles PostgreSQL partagés E3/E9).
 
@@ -846,6 +846,7 @@ En tant que CEO, je veux voir le CPU, la RAM, l'état du worker et des fournisse
 - TASK-139 : Implémenter liveness, readiness et healthchecks Compose. CA : /healthz expose uniquement la vivacité du processus ; /readyz vérifie PostgreSQL, migrations et worker ; état des fournisseurs configurés exposé distinctement sans faire dépendre la vivacité d'un fournisseur externe ; réponses stables sans secrets ; healthchecks Compose branchés sur le bon endpoint ; collecte de métriques CPU et mémoire du processus API et worker (valeur, unité, timestamp, source) avec état unknown si indisponible ; tests des états healthy/unhealthy et métriques manquantes.
 - TASK-140 : Implémenter le journal d'audit append-only chaîné. CA : `audit_log` append-only ; rôle runtime sans UPDATE/DELETE ; métadonnées minimales (identifiant technique, type, timestamp UTC, acteur, références/corrélation et empreintes) ; canonical encoding, hash chain et checkpoint/attestation de fin de chaîne ; détection d'altération, suppression intermédiaire et troncature terminale ; vérificateur non destructif ; aucun secret, token, credential, prompt ou payload métier sensible en clair ; tests concurrence, droits, altération, suppression, troncature et restauration.
 - TASK-141 : Séparer les rôles PostgreSQL runtime et migration/admin. API et worker utilisent le rôle runtime minimal ; Alembic utilise le rôle migration ; identifiants séparés dans Compose ; runtime sans superuser, DDL ni UPDATE/DELETE sur `task_events` et `audit_log` ; tests positifs et négatifs.
+- TASK-142 (E34 / TS-081) : afficher l'état UI explicite « Historique indisponible » selon les erreurs retournées par TASK-077 ; distinguer source indisponible, absence d'événements et erreur globale ; aucune timeline simulée ; préserver le reste de la fiche agent.
 
 ## Stories transversales (sans EPIC)
 
