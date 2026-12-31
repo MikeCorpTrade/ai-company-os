@@ -3,7 +3,7 @@
 - **Statut** : Accepté
 - **Date** : 2026-12-31
 - **Décideur** : CEO
-- **Remplace** : ADR-0022
+- **Supersède** : la proposition ADR-0022 portée par la PR #78 (non fusionnée)
 - **Précise / remplace partiellement** : ADR-0021 §§1, 2, 5 et 8 ; les autres décisions d'ADR-0021 restent applicables.
 
 ## Contexte
@@ -41,7 +41,7 @@ Les arbitrages CEO du 2026-12-31 lèvent cinq contradictions du backlog : autori
 - Les champs sensibles — secrets, tokens, credentials, données personnelles sensibles, prompts/instructions bruts et payloads métier sensibles — sont masqués ou expurgés avant persistance.
 - Les empreintes de valeurs sensibles ne sont pas conservées. Les références et hashes d'artefacts restent autorisés lorsqu'ils ne révèlent pas le contenu.
 - `audit_log` demeure append-only et chaîné ; les tests vérifient à la fois la conservation des champs non sensibles autorisés et l'absence des valeurs sensibles.
-- Cette décision remplace ADR-0022, qui excluait toutes les valeurs before/after, et ajuste ADR-0021 §8. Elle ne modifie pas les règles d'intégrité cryptographique/checkpoint de TS-072.
+- Cette décision supersède la proposition ADR-0022 de la PR #78, qui excluait toutes les valeurs before/after, et ajuste ADR-0021 §8. Elle ne modifie pas les règles d'intégrité cryptographique/checkpoint de TS-072.
 
 ### 5. État UI d'historique indisponible (E34)
 
