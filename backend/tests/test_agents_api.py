@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aicos.api.app import MAX_BODY_BYTES
 from aicos.domain.agents import AgentRepository
-from tests.api_client import DELETION, Api, payload, running_api
+from tests.api_client import DELETION, Api, payload, running_api, written_logs
 from tests.postgres import LIVE_WORKER
 
 pytestmark = pytest.mark.anyio
@@ -660,8 +660,8 @@ async def test_unavailable_database_is_503_without_leak(
             assert_error(response, 503, "service_unavailable")
         assert (await api.client.get("/healthz")).status_code == 200
         assert api.audit.events == []
-    assert SENTINEL not in caplog.text
-    assert "Erreur de base de données" in caplog.text
+    assert SENTINEL not in written_logs(caplog)
+    assert "database.error" in written_logs(caplog)
 
 
 async def test_unexpected_database_error_is_500_without_sql(
@@ -677,8 +677,8 @@ async def test_unexpected_database_error_is_500_without_sql(
 
     assert_error(response, 500, "internal_error")
     assert "INSERT" not in response.text
-    assert SENTINEL not in caplog.text
-    assert "42P01" in caplog.text
+    assert SENTINEL not in written_logs(caplog)
+    assert "42P01" in written_logs(caplog)
     assert api.audit.events == []
 
 

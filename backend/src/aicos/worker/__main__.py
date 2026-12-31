@@ -1,15 +1,21 @@
 """Point d'entrée ``aicos-worker``."""
 
-import logging
+import sys
 
 from aicos.config import get_worker_settings
+from aicos.logs import configure_logging
 from aicos.worker.heartbeat import Heartbeat
 from aicos.worker.loop import Worker
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = get_worker_settings()
+    configure_logging(
+        service="worker",
+        environment=settings.env,
+        level=settings.log_level,
+        stream=getattr(sys, settings.log_stream),
+    )
     worker = Worker(poll_interval_seconds=settings.worker_poll_interval_seconds)
     heartbeat = Heartbeat(
         settings.database_url.get_secret_value(),

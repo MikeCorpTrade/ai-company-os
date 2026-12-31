@@ -22,7 +22,7 @@ from aicos.domain.agents.instructions import (
     compare_contents,
 )
 from aicos.domain.agents.model import MAX_INSTRUCTIONS_LENGTH
-from tests.api_client import DELETION, Api, payload, running_api
+from tests.api_client import DELETION, Api, payload, running_api, written_logs
 
 pytestmark = pytest.mark.anyio
 
@@ -393,4 +393,4 @@ async def test_api_refuses_to_serve_or_activate_an_altered_version(
             "instruction_integrity_error",
         )
     assert await active(api, agent["id"]) is None
-    assert version["id"] in caplog.text
+    assert version["id"] in written_logs(caplog)

@@ -6,11 +6,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+import pytest
 from pydantic import SecretStr
 
 from aicos.api import create_app
 from aicos.config import ApiSettings, NetworkMode
 from aicos.governance.audit import AuditEvent
+from aicos.logs import json_formatter
 
 DELETION = {"actor": "ceo-local", "reason": "Plus utile."}
 ALL_INTERFACES = "0.0.0.0"  # noqa: S104 : valeur que les tests font refuser ou accepter
@@ -41,6 +43,12 @@ class Api:
         return await self.client.patch(
             f"/agents/{agent_id}", json={"expected_version": version, **changes}
         )
+
+
+def written_logs(caplog: pytest.LogCaptureFixture) -> str:
+    """Les logs tels qu'ils sortent en production, champs compris (TS-070)."""
+    formatter = json_formatter("api", "test")
+    return "\n".join(formatter.format(record) for record in caplog.records)
 
 
 def payload(name: str = "Ada", **overrides: object) -> dict[str, object]:

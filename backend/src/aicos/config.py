@@ -42,6 +42,20 @@ class LLMProvider(StrEnum):
     FAKE = "fake"
 
 
+class LogLevel(StrEnum):
+    """S'arrête à ``error`` : aucun réglage ne masque les erreurs (TS-070)."""
+
+    DEBUG = "debug"
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+class LogStream(StrEnum):
+    STDERR = "stderr"
+    STDOUT = "stdout"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="AICOS_",
@@ -58,6 +72,10 @@ class Settings(BaseSettings):
     database_url: SecretStr
 
     llm_provider: LLMProvider = LLMProvider.NONE
+
+    log_level: LogLevel = LogLevel.INFO
+    # Logs techniques ; l'audit reste sur la sortie standard.
+    log_stream: LogStream = LogStream.STDERR
 
     @model_validator(mode="after")
     def _fake_llm_only_in_test(self) -> Self:
