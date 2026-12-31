@@ -39,13 +39,13 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 | E0 | Fondations & DevOps | P0-P1 | TS-001 → TS-011 |
 | E1 | Authentification & sécurité de base | P1.5 (post-MVP) | US-001 → US-004, TS-012 → TS-013 |
 | E2 | Gestion des agents | P1 | US-010 → US-016, TS-020, TS-028, TS-029, TS-034 → TS-037, TASK-031 → TASK-038, TASK-044, TASK-046 → TASK-056, TASK-072 → TASK-076 |
-| E3 | Gestion des tâches | P1 | US-020 → US-026, TS-021 → TS-022, TASK-017, TASK-021 → TASK-023, TASK-045, TASK-130 → TASK-134 |
+| E3 | Gestion des tâches | P1 | US-020 → US-026, TS-021 → TS-022, TASK-017, TASK-021 → TASK-023, TASK-045, TASK-130 → TASK-134, TASK-141 (rôles PostgreSQL, partagé E9) |
 | E4 | Moteur d'exécution | P1 | TS-023 → TS-027, TASK-024 → TASK-030 |
 | E5 | Fournisseurs LLM | P1 | TS-030 → TS-033, US-030 → US-031, TASK-135 → TASK-137 |
 | E6 | Runtime agent & outils | P1 | TS-040 → TS-043, US-040 → US-042 |
 | E7 | Approbations (Human-in-the-loop) | P1 | US-050 → US-052, TS-050 → TS-051 |
 | E8 | Dashboard CEO MVP | P1 | US-060 → US-064, TS-060 → TS-062 |
-| E9 | Observabilité & audit | P1 | TS-070 → TS-072, US-070 → US-071, TASK-077, TASK-138 → TASK-140 |
+| E9 | Observabilité & audit | P1 | TS-070 → TS-072, US-070 → US-071, TASK-077, TASK-138, TASK-140 (audit), TASK-141 (rôles PostgreSQL, partagé E3) |
 | E10 | Organisation & hiérarchie | P2 | US-100 → US-104 |
 | E11 | Communication inter-agents | P2 | US-110 → US-114, TS-110 |
 | E12 | Mémoire d'entreprise | P2 | US-120 → US-124, TS-120 |
@@ -471,12 +471,12 @@ Statuts `backlog → pending → assigned → in_progress → waiting_approval/b
 - *Tâches* : TASK-021, TASK-022.
 
 ### TS-022 — Historique des tâches · M · S · ⬜
-Chaque transition, assignation ou modification produit un `task_event` (acteur, avant/après).
-- **CA1** : chaque création, assignation/réassignation, changement de statut, modification de priorité, échéance, dépendance, parent/enfant, validation, rejet ou annulation produit un `task_event`.
-- **CA2** : chaque événement contient `task_id`, type, acteur, horodatage UTC, valeurs avant/après utiles et `correlation_id` lorsqu'il existe.
-- **CA3** : l'écriture de l'événement est atomique avec la mutation métier ; aucun changement réussi ne peut être persisté sans son événement correspondant.
-- **CA4** : les événements sont append-only via le rôle applicatif ; les lectures sont ordonnées de manière déterministe et paginables.
-- **CA5** : les tests couvrent rollback, concurrence, ordre, idempotence et absence de fuite de données sensibles.
+Vague 4 : persistance transactionnelle et émission des événements métier `task_events` uniquement. L'API de lecture, la pagination et la timeline sont reportées en Vague 5.
+- **CA1** : chaque mutation du périmètre (création, assignation/réassignation, statut, priorité, échéance, dépendance, parent/enfant, validation, rejet, annulation, relance) produit un `task_event` structuré.
+- **CA2** : l'événement contient `task_id`, type, acteur, timestamp UTC, valeurs avant/après utiles, `correlation_id` si disponible et références de tentative/livrable pertinentes.
+- **CA3** : mutation et événement sont atomiques dans la même transaction PostgreSQL ; rollback conjoint.
+- **CA4** : append-only via rôle runtime sans UPDATE/DELETE.
+- **CA5** : redaction des données sensibles et tests commit/rollback, concurrence, ordre et permissions. Aucune API de lecture en Vague 4.
 - *Dépend de* : TS-021 pour la matrice des transitions ; mutations E3 (création, assignation, priorité, échéance, dépendances, parent/enfant, validation, rejet, annulation). Les événements d'audit transverses restent la responsabilité de E9/TS-072 et ne remplacent pas `task_events`.
 - *Tâches* : TASK-023.
 
@@ -648,7 +648,7 @@ Décision CEO : free tier distant (Groq, OpenRouter, Gemini) et/ou modèle Ollam
 - *Dépend de* : TS-031 fournit l'interface d'intégration et les capacités attendues ; TS-032/033 fournissent les contraintes coûts/quotas. Cette décision précède toute activation réelle d'un fournisseur en production ; les tests de Vague 4 peuvent utiliser un faux fournisseur sans préjuger du choix final.
 
 ### TS-031 — Interface `LLMProvider` et adaptateur OpenAI-compatible · M · M · ⬜
-Chat, tool-calling, timeouts, réessais bornés ; mesure des tokens, de la latence, de la RAM et du CPU ; enregistrement dans `llm_calls`.
+Vague 4 : interface, adaptateur OpenAI-compatible et tool-calling intégrés au contrat E6 ; timeouts et retries bornés ; usage normalisé. La table `llm_calls` et la persistance des métriques d'appels sont reportées en Vague 5.
 - **CA1** : interface LLMProvider typée définit génération, streaming si supporté, métadonnées d'usage, erreurs normalisées, timeout et capacités du modèle.
 - **CA2** : adaptateur OpenAI-compatible configurable via référence de secret, sans secret dans les objets agent, logs ou réponses API.
 - **CA3** : les erreurs distinguent auth, quota/rate limit, timeout, indisponibilité, requête invalide et erreur fournisseur.
@@ -843,7 +843,8 @@ En tant que CEO, je veux voir le CPU, la RAM, l'état du worker et des fournisse
 - TASK-077 : Exposer l'historique unifié d'un agent. CA : CA1 : API lecture seule exposant une timeline d'agent agrégée depuis les sources persistées propriétaires : E2 `agent_status_events`, E4 `task_runs`/résultats, E5 métriques d'appels LLM et usage, E6 événements d'outils/actions, E9 `audit_log`. CA2 : chaque élément expose type/source, timestamp UTC, identifiant stable et résumé ; runs : statut/durée/erreur/métriques disponibles ; appels LLM : provider/model, tokens/coût/latence uniquement si fournis par E5 ; outils : résultat/statut/erreur selon contrat E6. CA3 : tri récent d'abord déterministe, pagination stable et filtres documentés ; tie-breaker stable. CA4 : isolation stricte `agent_id` et permissions côté serveur. CA5 : secrets, prompts, instructions et données sensibles redigés ; aucun contenu brut sensible. CA6 : indisponibilité partielle d'une source, absence d'événements et erreur globale distinguées ; aucune donnée simulée. CA7 : OpenAPI et tests d'agrégation multi-sources, tri/pagination, isolation, redaction et erreurs.
 - TASK-138 : Mettre en place les logs structurés et la corrélation. CA : Logs JSON avec schéma stable ; `correlation_id` propagé entre API, worker et adaptateurs ; `run_id/agent_id` lorsque disponibles ; niveaux et sorties configurables ; redaction centralisée des secrets, credentials, instructions et contenus sensibles ; tests de propagation et de redaction.
 - TASK-139 : Implémenter liveness, readiness et healthchecks Compose. CA : /healthz expose uniquement la vivacité du processus ; /readyz vérifie PostgreSQL, migrations et worker ; état des fournisseurs configurés exposé distinctement sans faire dépendre la vivacité d'un fournisseur externe ; réponses stables sans secrets ; healthchecks Compose branchés sur le bon endpoint ; collecte de métriques CPU et mémoire du processus API et worker (valeur, unité, timestamp, source) avec état unknown si indisponible ; tests des états healthy/unhealthy et métriques manquantes.
-- TASK-140 : Implémenter le journal d'audit append-only chaîné. CA : `audit_log` append-only avec privilèges DB refusant UPDATE/DELETE au rôle applicatif ; canonical encoding et hash chain documentés ; ajout concurrent sans rupture ; vérificateur de chaîne signalant le premier élément invalide sans mutation ; métadonnées minimales redigées ; tests altération, suppression, concurrence, permissions et restauration.
+- TASK-140 : Implémenter le journal d'audit append-only chaîné. CA : `audit_log` append-only ; rôle runtime sans UPDATE/DELETE ; métadonnées minimales (identifiant technique, type, timestamp UTC, acteur, références/corrélation et empreintes) ; canonical encoding, hash chain et checkpoint/attestation de fin de chaîne ; détection d'altération, suppression intermédiaire et troncature terminale ; vérificateur non destructif ; aucun secret, token, credential, prompt ou payload métier sensible en clair ; tests concurrence, droits, altération, suppression, troncature et restauration.
+- TASK-141 : Séparer les rôles PostgreSQL runtime et migration/admin. API et worker utilisent le rôle runtime minimal ; Alembic utilise le rôle migration ; identifiants séparés dans Compose ; runtime sans superuser, DDL ni UPDATE/DELETE sur `task_events` et `audit_log` ; tests positifs et négatifs.
 
 ## Stories transversales (sans EPIC)
 
