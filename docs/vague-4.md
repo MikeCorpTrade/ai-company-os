@@ -10,7 +10,7 @@
 
 | Élément | Statut Notion | État technique vérifié |
 |---|---|---|
-| TS-021 | In Progress | PR #77 ouverte ; les décisions de permission et BU restent à réconcilier avec ADR-0021 et le code |
+| TS-021 | In Review | PR #77 ouverte ; les arbitrages CEO sont maintenant formalisés dans Notion et ce miroir ; conformité d'implémentation à vérifier |
 | TS-022 | Backlog | Périmètre Vague 4 transactionnel uniquement ; lecture/pagination/timeline en Vague 5 |
 | TS-031 | Backlog | Tool-calling inclus ; aucune table/persistance `llm_calls` en Vague 4 |
 | TS-070 | In Review | PR #75 fusionnée ; acceptation PO/CEO non constatée |
