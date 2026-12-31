@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-30. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2026-12-31. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -68,22 +68,23 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - **TS-034 — Désactivation, réactivation et suppression** (PR #65, TASK-044 et 076). TASK-045 (travail en cours lors d'une désactivation) attend E3 et E4.
   - **TASK-064 — Écrans de gestion des agents** (PR #63 et #66, TS-081) : création, édition, instructions, modèle, permissions et cycle de vie. L'historique des modèles existe dans l'API, pas encore à l'écran.
   - `make up` reconstruit les images (PR #61).
+- **Maintenance** (2026-12-31), livrée sur `main` (release PR #70) : suivi d'avancement (PR #68) ; `minimatch` 11.0.31 (PR #69, Dependabot), qui corrige GHSA-p9q2-3w37-w9wr. Ce paquet ne sert qu'à ESLint.
+- **Verdict QA d'E2 et E34** (2026-12-31) : `qa:ok` posé sur les PR #61 à #66 après test du CEO sur `develop` ; TASK-044, TASK-050 à 056, TASK-064 et TASK-076 sont Done dans Notion. Contrôle rejoué par Claude le 2026-12-30 : 674 tests backend, 364 tests Vitest, 61 E2E et 30 tests de primitives verts, plus un contrôle de l'API réelle avec arrêt et relance du worker. Dashboard testé hors Docker, faute de disque.
 
 ## Fonctionnalités en cours
 
 Aucun développement en cours : tout le code mergé est livré sur `main`, aucune PR de code n'est ouverte.
 
-- **Suivi d'avancement** (TS-011, branche `docs/TS-011_suivi-20261230`, PR #68) : documentation seulement, prête pour revue ; merge à décider par le CEO.
-
 Restes connus d'E2 et E34 :
 - **TASK-045** (E2) : attend les tâches (E3) et les runs (E4).
 - **TASK-077** (E9) : historique d'un agent, retiré de TASK-063 par le PO.
-- **Acceptation** : les US et TS d'E2 restent à accepter à la main dans Notion.
+- **TASK-063** (PR #58) : sans `qa:ok`, en attente du PO sur l'historique.
+- **Acceptation** : les US et TS d'E2 restent à accepter à la main dans Notion (avis de Claude dans « Prochaine tâche »).
 
 ## Bugs connus
 
 - Aucun bug applicatif bloquant.
-- **Disque de la VM** : 3,9 Go libres le 2026-12-30, au-dessus du seuil d'alerte de 3 Go mais sous la cible de 5 Go (TS-011). Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
+- **Disque de la VM** : 3,8 Go libres le 2026-12-31, au-dessus du seuil d'alerte de 3 Go mais sous la cible de 5 Go (TS-011). Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
 - **API sans login** : la garde TS-014 bloque les pages web hostiles, mais tout programme local peut écrire dans l'API, permissions comprises, jusqu'à E1.
 - **Permissions (TS-036)** : les Business Units n'existent pas encore en base ; la migration d'E3 devra vérifier les codes déjà utilisés.
 - **Audit (TS-029)** : un événement est perdu si l'API s'arrête entre le commit et le log, jusqu'à TS-072. Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
@@ -92,25 +93,26 @@ Restes connus d'E2 et E34 :
 - **CSP (TS-012)** : prévoir `style-src-attr 'unsafe-inline'` pour les champs cachés de `Select`, `Checkbox` et `Switch`.
 - **Connecteur MCP Notion** : sa requête SQL a renvoyé des `Canonical ID` vides (TS-004, 007, 009, 010) alors que les pages les contiennent depuis le 2026-12-18 (index en retard). La sync de production, qui passe par l'API Notion, n'est pas affectée (vérifié). Claude lit désormais les pages une par une (`notion-fetch`).
 - Risques connus (TS-009) : le chemin de publication de `release.yml` (push GHCR, index multi-arch, SBOM, release) n'a jamais tourné, il sera validé au premier tag ; l'image dashboard fige `NEXT_PUBLIC_API_URL=http://localhost:8000` (build dédié à prévoir pour un déploiement, P6).
-- Petite dette : `TestClient` signale que `httpx` est déprécié (au profit de `httpx2`) ; ESLint reste en 9 et TypeScript en 6.0, en attendant l'écosystème Next ; la ligne d'état du `README.md` racine est obsolète.
+- **PR Dependabot npm** : leur titre (« Bump … ») échoue au check `pr-title`, qui exige une minuscule ; renommer la PR à la main, ou adapter la règle.
+- Petite dette : `TestClient` signale que `httpx` est déprécié (au profit de `httpx2`) ; ESLint reste en 9 et TypeScript en 6.0, en attendant l'écosystème Next.
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : relire et merger la PR #68 (documentation).
-2. **CEO** : donner le verdict QA (`qa:ok`) des PR #58 et #61 à #66. Elles sont livrées sans ce label : leurs tâches restent « In Review » dans Notion.
+1. **CEO** : accepter à la main dans Notion les stories dont tous les critères sont remplis, d'après le contrôle du 2026-12-30 : US-010, US-012, US-014, TS-028, TS-029, TS-035 et TS-036.
+2. **CEO** : donner le feu vert pour la suite ; rien ne démarre avant (consigne du 2026-12-30). Proposition de Claude : cadrer E3 (tâches, à partir de TS-021 et TS-022), dont la plupart des stories n'ont pas encore de critères d'acceptation numérotés, puis E4 (runs).
 3. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
-4. **CEO** : donner le feu vert pour la suite ; rien ne démarre avant (consigne du 2026-12-30). Proposition de Claude : E3 (tâches, à partir de TS-021), puis E4 (runs), qui débloquent le reste d'E2.
-5. **CEO** : accepter à la main les US et TS validées dans Notion.
-6. **PO** :
-   - dire si TASK-063 peut être close sans l'historique (TASK-077) ;
+4. **PO** :
+   - dire si TASK-063 peut être close sans l'historique (TASK-077) ; si oui, poser `qa:ok` sur la PR #58 ;
+   - US-011, US-015, US-016, TS-020, TS-037, US-013 et TS-034 : accepter en l'état, ou déplacer vers E3 à E6 les critères qui en dépendent ;
+   - DoD d'E2 : elle exige TASK-045, qui attend E3 et E4, alors que la clause de clôture dit ne pas les attendre ;
    - mettre à jour les « critères encore ouverts » d'US-010 : TS-035, TS-036 et TS-037 sont livrées ;
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
    - TS-028 : citer `responsibilities` dans le CA1 ;
    - clarifier le thème, présent dans TS-062 et TS-078 ;
    - décider si un agent est rattaché à une Business Unit ;
    - traiter les autres écarts de l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
-7. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010).
-8. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
+5. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010).
+6. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
 
 ## Dernières décisions techniques
 
@@ -152,5 +154,6 @@ Restes connus d'E2 et E34 :
 | 2026-12-29 | Catalogue LLM minimal et vide créé dès TS-037, avant E5 ; modèles payants refusés par une constante du code | Session CEO, TS-037 |
 | 2026-12-29 | La suppression d'un agent est refusée tant qu'il en supervise d'autres | Session CEO, TS-034 |
 | 2026-12-30 | Aucun nouveau développement (E3 compris) sans feu vert du CEO | Session CEO |
+| 2026-12-31 | Verdict QA `qa:ok` sur les PR #61 à #66 ; merges de #68, #69 et release #70 par Claude sur demande du CEO | Session CEO |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
