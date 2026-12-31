@@ -1,7 +1,7 @@
 # Vague 4 — Préparation
 
 *Rédigé le 2026-12-31 par le CTO. L'[ADR-0021](adr/0021-task-run-llm-audit-contracts.md)
-est accepté ; aucun développement avant le feu vert du CEO.*
+est accepté. Feu vert du CEO le 2026-12-31 pour un démarrage contrôlé.*
 
 ## 1. État du backlog
 
@@ -141,7 +141,8 @@ Trois flux, une seule PR avec migration à la fois, une seule suite de tests lou
 1. **ADR-0021 : validé le 2026-12-31.** Le CEO valide chaque livrable avant qu'une tâche soit terminée.
 2. **Rôle PostgreSQL séparé : accepté le 2026-12-31.** Un second mot de passe dans `.env` et un script à lancer
    une fois sur la base existante.
-3. **Feu vert de la vague 4 : à donner.**
+3. **Feu vert de la vague 4 : donné le 2026-12-31, pour un démarrage contrôlé.** TS-070 part seule ; les flux A et B
+   suivent après son bilan et les corrections du PO.
 
-Le choix du fournisseur LLM (TS-030) avance en parallèle, sans bloquer la vague 4 : voir la
-[comparaison des offres gratuites](llm-offres-gratuites.md).
+4. **Fournisseur LLM (TS-030)** : Cloudflare Workers AI en principal, Groq en secours, choix révisable. À vérifier avant
+   l'activation : [comparaison des offres gratuites](llm-offres-gratuites.md).

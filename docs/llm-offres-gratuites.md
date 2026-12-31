@@ -1,9 +1,9 @@
 # Offres LLM gratuites — comparaison pour TS-030
 
 *Pages officielles consultées le 2026-12-31. Aucun compte créé, aucun appel testé. Ces offres changent
-souvent : tout revérifier avant l'activation. Le choix revient au CEO.*
+souvent : tout revérifier avant l'activation.*
 
-## Recommandation
+## Choix du CEO (2026-12-31), révisable
 
 **Cloudflare Workers AI en principal, Groq en secours, tous deux avec `gpt-oss-120b`.**
 
@@ -64,7 +64,7 @@ Hypothèse à remplacer par des mesures : un run = 5 appels de 3 000 tokens en e
 
 ## Avant l'activation (TS-030)
 
-- [ ] CEO : choisir, puis créer les comptes sans moyen de paiement. Les clés ne passent jamais par le chat.
+- [ ] CEO : créer les comptes sans moyen de paiement. Les clés ne passent jamais par le chat.
 - [ ] Confirmer dans chaque compte le quota réel et l'accès gratuit à `gpt-oss-120b`.
 - [ ] Lire les textes non vérifiés : conditions générales et règles d'usage de l'IA de Cloudflare, accords de
       traitement des données des deux fournisseurs. Le contrat de Groq n'a été lu qu'en partie.
