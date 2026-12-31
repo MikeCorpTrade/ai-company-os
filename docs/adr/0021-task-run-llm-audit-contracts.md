@@ -1,6 +1,6 @@
 # ADR-0021 — Contrats entre agents, tâches, runs, LLM, outils et audit
 
-- **Statut** : Proposé (en attente de validation du CEO)
+- **Statut** : Accepté (validé par le CEO le 2026-12-31, rôle PostgreSQL séparé compris)
 - **Date** : 2026-12-31
 - **Décideur** : CEO (sur proposition du CTO)
 - **Précise** : ADR-0004 (file de jobs), ADR-0005 (LLM), ADR-0007 (Cost Guard), ADR-0020 (statuts et reprise)

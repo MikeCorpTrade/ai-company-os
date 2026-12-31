@@ -75,7 +75,7 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 Aucun développement en cours : tout le code mergé est livré sur `main`, aucune PR de code n'est ouverte.
 
-**Préparation de la vague 4** (2026-12-31, documentation seulement) : [ADR-0021](docs/adr/0021-task-run-llm-audit-contracts.md) (contrats E2 à E9, **proposé**) et [docs/vague-4.md](docs/vague-4.md) (écarts pour le PO, clôture d'E2 et E34, plan).
+**Préparation de la vague 4** (2026-12-31, documentation seulement) : [ADR-0021](docs/adr/0021-task-run-llm-audit-contracts.md) (contrats E2 à E9, **accepté**) et [docs/vague-4.md](docs/vague-4.md) (écarts pour le PO, clôture d'E2 et E34, plan). Comparaison des offres LLM gratuites pour TS-030 : [docs/llm-offres-gratuites.md](docs/llm-offres-gratuites.md).
 
 Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 - **E2** : les 25 tâches sont Done. Restent US-013 et TS-034, bloquées par leur CA5 ; nouveau texte proposé au PO dans `docs/vague-4.md`. TASK-045 est passée dans E3.
@@ -100,11 +100,11 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : valider l'ADR-0021, accepter ou non le rôle PostgreSQL séparé, puis donner le feu vert de la vague 4 : TS-021 et TS-022 (E3), TS-031 avec un faux fournisseur (E5), TS-070 puis TS-072 (E9). Rien ne démarre avant. E4 suit en vague 5.
+1. **CEO** : donner le feu vert de la vague 4 : TS-021 et TS-022 (E3), TS-031 avec un faux fournisseur (E5), TS-070 puis TS-072 (E9). Rien ne démarre avant. E4 suit en vague 5.
 2. **PO** : traiter les écarts de [docs/vague-4.md](docs/vague-4.md), d'abord ceux marqués « avant la vague 4 » ; adopter le CA5 d'US-013 et TS-034 ; séparer l'historique de TASK-063 ; accepter TS-085 (PR #50) ou dire ce qui manque.
 3. **PO, questions plus anciennes** : critères absents du miroir (US-072 à 077, TS-078 à 084), `responsibilities` dans le CA1 de TS-028, thème présent dans TS-062 et TS-078, rattachement d'un agent à une Business Unit, autres écarts de l'audit d'interface, story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).
-5. **CEO, plus tard** : choisir le fournisseur LLM du MVP (TS-030), sans lequel aucun modèle ne peut être attribué ; la vague 4 n'en dépend pas.
+5. **CEO, en parallèle** : choisir le fournisseur LLM du MVP (TS-030 ; proposition : Cloudflare Workers AI, Groq en secours), sans lequel aucun modèle ne peut être attribué ; la vague 4 n'en dépend pas.
 6. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
 
 ## Dernières décisions techniques
@@ -149,7 +149,7 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 | 2026-12-30 | Aucun nouveau développement (E3 compris) sans feu vert du CEO | Session CEO |
 | 2026-12-31 | Verdict QA `qa:ok` sur les PR #61 à #66 ; merges de #68, #69 et release #70 par Claude sur demande du CEO | Session CEO |
 | 2026-12-31 | Acceptation des stories d'E2 et E34 par le PO ; statuts ✅ reportés dans le miroir par Claude, avec l'accord du CEO | Session CEO |
-| 2026-12-31 | Contrats entre E2, E3, E4, E5, E6 et E9 : **proposés**, à valider par le CEO | ADR-0021 |
+| 2026-12-31 | Contrats entre E2, E3, E4, E5, E6 et E9 validés par le CEO, avec un rôle PostgreSQL applicatif séparé | ADR-0021 |
 | 2026-12-31 | Vague 4 préparée sans code : trois flux au plus, une seule PR avec migration à la fois, E4 en vague 5 | Session CEO, `docs/vague-4.md` |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).

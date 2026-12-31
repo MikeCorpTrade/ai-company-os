@@ -455,7 +455,7 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 
 E3 possède les tâches, leurs transitions et leurs événements ; elle passe par les contrats d'E4 pour les runs. Les écrans relèvent d'E34.
 
-**Ordre (PO)** : vague 4 : TS-021 puis TS-022 (E3), TS-031 (E5), TS-070 puis TS-072 (E9). Vague 5 : TS-023 puis TS-024 (E4), US-020 à US-022 (E3), TS-032 et TS-033 (E5). Ensuite : TASK-045, le reste d'E3 et E4, et TASK-077 en dernier. Une seule suite lourde à la fois. Contrats : [ADR-0021](adr/0021-task-run-llm-audit-contracts.md), proposé.
+**Ordre (PO)** : vague 4 : TS-021 puis TS-022 (E3), TS-031 (E5), TS-070 puis TS-072 (E9). Vague 5 : TS-023 puis TS-024 (E4), US-020 à US-022 (E3), TS-032 et TS-033 (E5). Ensuite : TASK-045, le reste d'E3 et E4, et TASK-077 en dernier. Une seule suite lourde à la fois. Contrats : [ADR-0021](adr/0021-task-run-llm-audit-contracts.md).
 
 *Textes de Notion au 2026-12-31. DoR, DoD et stratégie de test complètes : dans Notion.*
 

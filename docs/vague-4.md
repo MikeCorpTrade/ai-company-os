@@ -1,12 +1,12 @@
 # Vague 4 — Préparation
 
-*Rédigé le 2026-12-31 par le CTO. Proposition : aucun développement avant la validation de
-l'[ADR-0021](adr/0021-task-run-llm-audit-contracts.md) et le feu vert du CEO.*
+*Rédigé le 2026-12-31 par le CTO. L'[ADR-0021](adr/0021-task-run-llm-audit-contracts.md)
+est accepté ; aucun développement avant le feu vert du CEO.*
 
 ## 1. État du backlog
 
 **Prêt pour TS-021, TS-031, TS-070 et TS-072, sous réserve des points « avant la vague 4 » ci-dessous.**
-TS-022 et TS-072 demandent en plus une décision du CEO sur le rôle PostgreSQL séparé.
+TS-022 et TS-072 attendent en plus la tâche du rôle PostgreSQL séparé, accepté par le CEO le 2026-12-31.
 
 Vérifié dans Notion, en lecture seule :
 
@@ -76,7 +76,7 @@ TS-070, TS-072, US-013, US-022, TASK-023, TASK-045, TASK-063 et TASK-135. Les au
   de test d'échec de la transaction, il est prévu avec TASK-045. Au PO de dire s'il l'exige avant.
 - Limite : réactiver un agent efface l'auteur et le motif de sa désactivation ; ils ne restent que dans
   les logs d'audit, et ne seront durables qu'avec TS-072.
-- Une fois l'ADR validé et le texte adopté, le PO peut accepter US-013 et TS-034, puis clore E2.
+- L'ADR est validé : une fois le texte adopté, le PO peut accepter US-013 et TS-034, puis clore E2.
 
 ### E34 : reste ouverte, sans bloquer E3
 
@@ -138,9 +138,10 @@ Trois flux, une seule PR avec migration à la fois, une seule suite de tests lou
 
 ## 5. Décisions du CEO
 
-1. Valider ou amender l'ADR-0021. Il implique que le CEO valide chaque livrable avant qu'une tâche soit terminée.
-2. Accepter le rôle PostgreSQL séparé : un second mot de passe dans `.env` et un script à lancer une fois
-   sur la base existante. Sans lui, TS-022 (CA4) et TS-072 (CA1) ne peuvent pas être tenus.
-3. Donner ensuite le feu vert de la vague 4.
+1. **ADR-0021 : validé le 2026-12-31.** Le CEO valide chaque livrable avant qu'une tâche soit terminée.
+2. **Rôle PostgreSQL séparé : accepté le 2026-12-31.** Un second mot de passe dans `.env` et un script à lancer
+   une fois sur la base existante.
+3. **Feu vert de la vague 4 : à donner.**
 
-Le choix du fournisseur LLM (TS-030) peut attendre : la vague 4 n'utilise qu'un faux fournisseur.
+Le choix du fournisseur LLM (TS-030) avance en parallèle, sans bloquer la vague 4 : voir la
+[comparaison des offres gratuites](llm-offres-gratuites.md).
