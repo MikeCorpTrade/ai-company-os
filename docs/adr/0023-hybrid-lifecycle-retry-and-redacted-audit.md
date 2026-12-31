@@ -32,7 +32,7 @@ Les arbitrages CEO du 2026-12-31 lèvent cinq contradictions du backlog : autori
 - La demande durable (commande/outbox) porte au minimum un identifiant stable, l'opération, la cible, le motif, un `correlation_id`, une clé d'idempotence, l'horodatage et l'état de traitement.
 - Les consommateurs E3/E4 exécutent les opérations asynchrones via leurs contrats publics, dans leurs transactions locales. Ils doivent tolérer redelivery et reprise sans double effet ; résultat, refus et échec sont persistés et corrélés.
 - Les effets externes ne sont jamais exécutés dans une transaction PostgreSQL ouverte. Les transactions ne sont pas distribuées entre E2, E3 et E4.
-- TASK-045 orchestre le traitement des tâches et runs actifs ; E3 ne modifie pas directement `task_runs`, E4 ne modifie pas directement `tasks`.
+- TASK-143 implémente la persistance atomique de la demande durable dans E2 ; TASK-045 orchestre sa consommation et le traitement des tâches/runs actifs côté E3/E4. E3 ne modifie pas directement `task_runs`, E4 ne modifie pas directement `tasks`.
 - Les tests couvrent rollback de la mutation locale et de la demande durable, redelivery, doublons, reprise, concurrence et échec d'un consommateur.
 
 ### 4. Audit before/after et minimisation (US-012 / TS-072)
