@@ -77,7 +77,7 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 
 *Vérification opérationnelle restante, suivie à part* : créer le premier tag `v*` et confirmer la publication effective de l'image Docker. Elle n'a pas encore été exécutée ; le merge du workflow (TS-009) ne la vaut pas.
 
-### TS-001 — Pipeline de gouvernance et revue IA des PR · M · M · 🟦
+### TS-001 — Pipeline de gouvernance et revue IA des PR · M · M · ✅
 Mettre en place `pr-governance.yml` (nom de branche, cible, titre Conventional Commit), `security.yml` (gitleaks, Trivy config) et `ai-review.yml` (deux jobs indépendants *review* et *security* via Claude Code Action, avec des prompts séparés).
 - **CA1** : une PR dont le nom de branche est invalide échoue au check `branch-name`.
 - **CA2** : une PR `feature/*` qui cible `main` échoue au check `target-branch`.
@@ -85,47 +85,47 @@ Mettre en place `pr-governance.yml` (nom de branche, cible, titre Conventional C
 - **CA4** : les workflows n'utilisent que des actions épinglées par SHA, avec des `permissions` minimales, et aucun `pull_request_target`.
 - **CA5** : les checks bloquants sont ajoutés comme *required* dans les rulesets de `main` et `develop`.
 
-### TS-002 — Squelette backend Python · M · M · 🟦 PR #17
+### TS-002 — Squelette backend Python · M · M · ✅ PR #17
 Projet `backend/` géré avec uv, package `aicos`, points d'entrée `api` et `worker`, configuration Pydantic Settings, ruff, mypy strict, pytest.
 - **CA1** : `uv run pytest` passe ; `GET /healthz` répond 200.
 - **CA2** : aucune variable secrète n'a de valeur par défaut dans le code.
 - *Dépend de* : TS-011.
 
-### TS-003 — Squelette dashboard Next.js · M · M · 🟦 PR #18
+### TS-003 — Squelette dashboard Next.js · M · M · ✅ PR #18
 `apps/dashboard` avec Next.js (App Router), TypeScript strict, Tailwind, shadcn/ui, ESLint, Prettier et Vitest.
 - **CA1** : `pnpm build` et `pnpm test` passent.
 - **CA2** : aucun appel réseau autre que l'API backend.
 
-### TS-004 — Docker Compose `core` + PostgreSQL + Alembic · M · M · 🟦 PR #24
+### TS-004 — Docker Compose `core` + PostgreSQL + Alembic · M · M · ✅ PR #24
 `compose.yaml` (profils `core`, `llm-local`, `proxy`), Postgres avec pgvector, Alembic initialisé, `.env.example`.
 - **CA1** : `docker compose --profile core up` démarre api, worker, dashboard et db, avec des healthchecks verts.
 - **CA2** : `alembic upgrade head` puis `downgrade base` passent.
 - **CA3** : Postgres n'est publié sur aucun port de l'hôte hors du mode dev.
 - *Dépend de* : TS-002, TS-003.
 
-### TS-005 — CI backend · M · S · 🟦 PR #19
+### TS-005 — CI backend · M · S · ✅ PR #19
 `ci-backend.yml` : ruff (lint + format), mypy, pytest avec un service Postgres, couverture ≥ 80 % sur `domain/` et `governance/`, et un test des migrations.
 - **CA1** : le check est requis sur `develop` et `main`.
 
-### TS-006 — CI dashboard · M · S · 🟦 PR #20
+### TS-006 — CI dashboard · M · S · ✅ PR #20
 `ci-dashboard.yml` : eslint, prettier, tsc, vitest, build.
 
-### TS-007 — Tests E2E · M · M · 🟦 PR #26
+### TS-007 — Tests E2E · M · M · ✅ PR #26
 `e2e.yml` : stack Compose réelle et Playwright. Un fournisseur LLM factice n'est autorisé **qu'en environnement de test**, et le flag `AICOS_ENV=test` est vérifié au démarrage.
 - **CA1** : en développement local, le dashboard s'affiche sans authentification et communique avec l'API ; le healthcheck API répond correctement. Aucun parcours de login n'est requis pour le MVP.
 - **Hors périmètre MVP** : le parcours login → overview sera testé dans E1 (P1.5), avant toute exposition réseau ou ouverture multi-utilisateur.
 
-### TS-008 — Contrôle des licences et des dépendances · M · S · 🟦 PR #21
+### TS-008 — Contrôle des licences et des dépendances · M · S · ✅ PR #21
 pip-licenses, license-checker, pip-audit, npm audit, Semgrep, Bandit, CodeQL et dependency-review activés dans `security.yml`.
 - **CA1** : l'ajout d'une dépendance GPL/AGPL/SSPL fait échouer la CI.
 
-### TS-009 — CD : release et images multi-arch · S · M · 🟦 PR #27
+### TS-009 — CD : release et images multi-arch · S · M · ✅ PR #27
 `release.yml` : sur tag `v*`, build buildx amd64 et arm64, push vers GHCR, SBOM et release GitHub.
 
-### TS-010 — Outillage développeur · S · S · 🟦 PR #25
+### TS-010 — Outillage développeur · S · S · ✅ PR #25
 pre-commit (ruff, prettier, gitleaks), hook `pre-push` qui bloque `main` et `develop`, `Makefile` ou `justfile`.
 
-### TS-011 — Préparation de la machine de dev · M · S · 🟦 PR #22
+### TS-011 — Préparation de la machine de dev · M · S · ✅ PR #22
 Conserver le disque de la VM à 25 Go avec au moins 5 Go libres en régime de travail, ajouter 4 Go de swap, installer Docker Engine et le plugin Compose (pas Docker Desktop), uv et pnpm.
 - **CA1** : `docker run hello-world` OK ; `df` montre ≥ 5 Go libres en régime de travail (cible réaliste sur le disque de 25 Go).
 
@@ -173,7 +173,7 @@ Rate limit en mémoire sur le login et les endpoints sensibles, derrière une in
 
 > **Objectif :** gérer le profil et le cycle de vie des agents sans implémenter les fonctionnalités qui appartiennent à E3 (tâches), E4 (runs), E5 (fournisseurs/adaptateurs), E6 (runtime/outils) et E8/E34 (UI). E2 fournit les contrats API, les règles métier et le modèle d'autorisation ; les écrans, formulaires, états visuels et interactions relèvent d'E8/E34. L'application reste locale jusqu'à la livraison de E1 et TS-014.
 
-### US-010 — Créer un agent · M · M · ⬜
+### US-010 — Créer un agent · M · M · ✅
 En tant que CEO, je veux créer un agent avec son identité, sa fonction et son rôle, afin d'agrandir l'organisation de façon contrôlée.
 - **CA1** : l'API accepte les champs d'identité et de rôle prévus ; le nom est obligatoire, non vide après trim, de longueur maximale bornée et unique selon la règle métier définie ; configuration modèle, superviseur et instructions initiales sont facultatifs selon leur contrat.
 - **CA2** : champs requis, longueurs, enums et références validés ; un payload invalide retourne une erreur exploitable, sans création partielle.
@@ -194,7 +194,7 @@ En tant que CEO, je veux consulter la liste et le profil détaillé des agents, 
 - **CA5** : statuts et métriques issus du backend, jamais simulés.
 - **CA6** : le contrat API définit explicitement les réponses chargement, vide, erreur et indisponibilité ; leur présentation relève d'E8/E34.
 
-### US-012 — Modifier un agent · M · S · ⬜
+### US-012 — Modifier un agent · M · S · ✅
 En tant que CEO, je veux modifier les attributs éditables d'un agent, afin d'adapter son rôle sans altérer ses données d'exécution ni son historique.
 - **CA1** : modification partielle sans écraser les champs omis.
 - **CA2** : champs runtime, identifiants, permissions et historique non modifiables par l'API générique.
@@ -211,7 +211,7 @@ En tant que CEO, je veux désactiver temporairement ou supprimer logiquement un 
 - **CA5** : tâches/runs actifs signalés et traités via contrats E3/E4, sans abandon silencieux.
 - **CA6** : opérations répétées idempotentes et auditées.
 
-### US-014 — Instructions versionnées · M · M · ⬜
+### US-014 — Instructions versionnées · M · M · ✅
 En tant que CEO, je veux modifier, comparer, restaurer et activer explicitement les versions d'instructions d'un agent, afin de maîtriser son comportement tout en conservant un historique immuable.
 - **CA1** : chaque modification crée une nouvelle version monotone, immuable et identifiable.
 - **CA2** : l'API permet de comparer deux versions.
@@ -221,7 +221,7 @@ En tant que CEO, je veux modifier, comparer, restaurer et activer explicitement 
 - *Hors périmètre* : le refus de lancement sans version active et l'épinglage de l'identifiant dans chaque run sont des critères de TS-023 (E4) et TS-040 (E6).
 - *Dépend de* : TS-028, TS-029, TS-035 ; TS-023 et TS-040 valident le contrat de consommation au niveau run.
 
-### US-015 — Gérer les permissions d'un agent · M · M · ⬜
+### US-015 — Gérer les permissions d'un agent · M · M · ✅
 En tant que CEO, je veux accorder et retirer explicitement des capacités, outils et périmètres à un agent.
 - **CA1** : agent neuf sans capacité ni outil ; deny-by-default.
 - **CA2** : seule l'autorité CEO prévue peut accorder/révoquer ; aucun agent ou outil runtime ne peut écrire les permissions.
@@ -239,7 +239,7 @@ En tant que CEO, je veux choisir le fournisseur, le modèle et les paramètres a
 - **CA5** : changement audité ; runs passés conservent leur configuration effective.
 - **CA6** : aucun fallback payant implicite si un fournisseur est absent ou indisponible.
 
-### TS-020 — Machine à états des statuts d'agent · M · M · 🟦 PR #57
+### TS-020 — Machine à états des statuts d'agent · M · M · ✅ PR #57
 Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/offline`, historique `agent_status_events` append-only, heartbeat worker et calcul déterministe de `offline`.
 - **CA1** : seuls les statuts `idle`, `thinking`, `working`, `waiting`, `blocked`, `error` et `offline` sont acceptés.
 - **CA2** : transitions permises définies dans une matrice ; toute transition illégale est refusée.
@@ -252,7 +252,7 @@ Machine à états runtime-only : `idle/thinking/working/waiting/blocked/error/of
 - *Tests* : transitions autorisées et interdites ; heartbeat avec horloge contrôlée ; aucune mutation manuelle par l'API ; panne fournisseur avec retry, échec terminal et heartbeat maintenu.
 - *Dépend de* : TS-028 ; intégration worker E4/E6.
 
-### TS-028 — Modèle de données et persistance des agents · M · M · 🟦 PR #41
+### TS-028 — Modèle de données et persistance des agents · M · M · ✅ PR #41
 Définir l'entité Agent, champs, enums, contraintes, relations minimales, timestamps, soft-delete et migrations Alembic.
 - **CA1** : table agents avec UUID, nom unique selon la règle documentée, identité, rôle/fonction, description, objectifs, avatar nullable, niveau, supervisor_id nullable, référence model_config, timestamps et soft-delete.
 - **CA2** : champs requis/facultatifs et enums validés dans le domaine et en base.
@@ -261,7 +261,7 @@ Définir l'entité Agent, champs, enums, contraintes, relations minimales, times
 - **CA5** : aucune clé secrète ni permission implicite dans le profil.
 - *Dépend de* : TS-004.
 
-### TS-029 — API de gestion des agents et validation métier · M · M · 🟦 PR #44
+### TS-029 — API de gestion des agents et validation métier · M · M · ✅ PR #44
 Endpoints REST CRUD, schémas Pydantic, pagination, filtres, erreurs documentées et audit des mutations.
 - **CA1** : POST crée un agent offline et renvoie 201.
 - **CA2** : GET liste paginée et GET détail excluent les agents supprimés par défaut.
@@ -280,7 +280,7 @@ Endpoints REST CRUD, schémas Pydantic, pagination, filtres, erreurs documentée
 - **CA5** : opération idempotente.
 - *Dépend de* : TS-028, TS-029, TS-020.
 
-### TS-035 — Stockage et versionnement immuable des instructions · M · M · 🟦 PR #59
+### TS-035 — Stockage et versionnement immuable des instructions · M · M · ✅ PR #59
 Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et commentaire ; comparaison et restauration.
 - **CA1** : toute modification crée une version monotone immuable.
 - **CA2** : API refuse UPDATE/DELETE d'une version existante.
@@ -293,7 +293,7 @@ Table `agent_instruction_versions`, numéro, contenu, hash, auteur, date et comm
 - *Limites* : l'absence de version active n'empêche ni la création ni la configuration de l'agent. Cette story fournit le stockage immuable, la référence active et l'API d'activation, pas le moteur d'exécution.
 - *Dépend de* : TS-028, TS-029 ; E4/E6 pour consommer la référence active, refuser un run sans version active et épingler l'identifiant de version dans chaque run. Ordre recommandé : après TS-020, sans dépendance technique directe.
 
-### TS-036 — Modèle de permissions et contrôle des capacités agent · M · M · 🟦 PR #62
+### TS-036 — Modèle de permissions et contrôle des capacités agent · M · M · ✅ PR #62
 Catalogue de capacités/scopes, attribution explicite, deny-by-default, service d'autorisation côté serveur et audit.
 - **CA1** : agent neuf = zéro capacité.
 - **CA2** : seules les actions CEO autorisées peuvent écrire les permissions.
@@ -303,7 +303,7 @@ Catalogue de capacités/scopes, attribution explicite, deny-by-default, service 
 - **CA6** : tests d'escalade de privilèges, capacité inconnue, scope incorrect et révocation.
 - *Dépend de* : TS-028, TS-029 ; intégration E6.
 
-### TS-037 — Configuration LLM par agent et garde de coût · M · M · 🟦 PR #64
+### TS-037 — Configuration LLM par agent et garde de coût · M · M · ✅ PR #64
 Référence de configuration provider/model et paramètres autorisés, validée par le catalogue E5 ; secrets référencés uniquement.
 - **CA1** : configuration valide référencée depuis l'agent.
 - **CA2** : fournisseur/modèle inconnu ou désactivé refusé.
@@ -395,13 +395,13 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 
 ### User stories
 
-- **US-072 — Fondations visuelles et thèmes :** tokens sémantiques, thèmes clair/sombre et préférences persistées.
-- **US-073 — Navigation et shell applicatif :** structure desktop-first, navigation et états globaux cohérents.
+- **US-072 — Fondations visuelles et thèmes · ✅ :** tokens sémantiques, thèmes clair/sombre et préférences persistées.
+- **US-073 — Navigation et shell applicatif · ✅ :** structure desktop-first, navigation et états globaux cohérents.
   - Navigation progressive vers Overview, Agents, Workflows, Tasks, Activity, Analytics et Settings : seules les destinations réellement livrées et routables sont affichées et activées. Chaque entrée est ajoutée avec la livraison de son écran (ex. Agents après TASK-063).
   - Aucun lien mort ni placeholder trompeur : aucune entrée visible ne mène vers une page inexistante, vide ou non implémentée.
   - Shell responsive ; route active identifiable ; navigation clavier ; gestion des erreurs et des pages inconnues ; changement de route sans rechargement global.
 - **US-074 — Cockpit Overview :** synthèse opérationnelle issue des données réelles du backend.
-- **US-075 — Expérience de gestion des agents :** liste, détail, création, édition et actions sûres.
+- **US-075 — Expérience de gestion des agents · ✅ :** liste, détail, création, édition et actions sûres.
 - **US-076 — Tâches et workflows :** vues de suivi, détail et interactions d'exécution.
 - **US-077 — Activité, analytics et paramètres :** flux d'activité, coûts/usage et préférences.
 
@@ -409,10 +409,10 @@ TS-028 → TS-029 → TS-020 → TS-035 → TS-036 → TS-037 → TS-034. TS-020
 
 | TS | Périmètre | Tâches principales |
 |---|---|---|
-| TS-078 | Design tokens, composants et thèmes | TASK-057 audit UI (🟦 PR #40) ; TASK-058 tokens/thèmes (🟦 PR #42) ; TASK-059 primitives accessibles (🟦 PR #45) |
-| TS-079 | Shell applicatif et navigation | TASK-060 (🟦 PR #56) |
+| TS-078 ✅ | Design tokens, composants et thèmes | TASK-057 audit UI (🟦 PR #40) ; TASK-058 tokens/thèmes (🟦 PR #42) ; TASK-059 primitives accessibles (🟦 PR #45) |
+| TS-079 ✅ | Shell applicatif et navigation | TASK-060 (🟦 PR #56) |
 | TS-080 | Composition Overview et données de synthèse | TASK-061 à TASK-062 |
-| TS-081 | Interfaces de gestion des agents | TASK-063 (🟦 PR #58) ; TASK-064 (🟦 PR #63, #66) |
+| TS-081 ✅ | Interfaces de gestion des agents | TASK-063 (🟦 PR #58) ; TASK-064 (🟦 PR #63, #66) |
 | TS-082 | Tâches, workflows et interactions d'exécution | TASK-065 à TASK-066 |
 | TS-083 | Activity, analytics et visualisations | TASK-067 à TASK-068 ; TASK-071 pour Settings |
 | TS-084 | Qualité UI, accessibilité et performance | TASK-069 tests/accessibilité CI ; TASK-070 mesures/optimisations |

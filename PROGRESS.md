@@ -61,14 +61,14 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - **TS-029 — API agents** (PR #44, TASK-038, 072 à 075) : `POST`, `GET` et `PATCH /agents`, `expected_version` obligatoire (409 si périmée), audit en JSON sur la sortie standard.
   - **TASK-059 — Primitives accessibles** avec Base UI (PR #45, TS-078) : 17 composants dans `apps/dashboard/src/components/ui/`, liste et écrans prévus dans le README du dashboard.
 
-- **Vague 2 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #60) : TS-014 — garde du mode local (PR #52), ADR-0020 et TS-020 — statuts runtime (PR #55 et #57), TASK-060 — shell et navigation (PR #56), TASK-063 — liste et fiche des agents (PR #58, sans l'historique, confié à TASK-077), TS-035 — instructions versionnées (PR #59).
+- **Vague 2 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #60) : TS-014 — garde du mode local (PR #52), ADR-0020 et TS-020 — statuts runtime (PR #55 et #57), TASK-060 — shell et navigation (PR #56), TASK-063 — liste et fiche des agents (PR #58, sans l'historique, qui attend TASK-077), TS-035 — instructions versionnées (PR #59).
 - **Vague 3 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #67) :
   - **TS-036 — Permissions** par capacité et Business Unit (PR #62, TASK-050 à 053).
   - **TS-037 — Modèle LLM par agent** et garde de coût (PR #64, TASK-054 à 056) : catalogue vide, budget externe à 0.
   - **TS-034 — Désactivation, réactivation et suppression** (PR #65, TASK-044 et 076). TASK-045 (travail en cours lors d'une désactivation) attend E3 et E4.
   - **TASK-064 — Écrans de gestion des agents** (PR #63 et #66, TS-081) : création, édition, instructions, modèle, permissions et cycle de vie. L'historique des modèles existe dans l'API, pas encore à l'écran.
   - `make up` reconstruit les images (PR #61).
-- **Maintenance** (2026-12-31), livrée sur `main` (release PR #70) : suivi d'avancement (PR #68) ; `minimatch` 11.0.31 (PR #69, Dependabot), qui corrige GHSA-p9q2-3w37-w9wr. Ce paquet ne sert qu'à ESLint.
+- **Maintenance** (2026-12-31), livrée sur `main` (releases PR #70 et #72) : suivi d'avancement (PR #68 et #71) ; `minimatch` 11.0.31 (PR #69, Dependabot), qui corrige GHSA-p9q2-3w37-w9wr. Ce paquet ne sert qu'à ESLint.
 - **Verdict QA d'E2 et E34** (2026-12-31) : `qa:ok` posé sur les PR #61 à #66 après test du CEO sur `develop` ; TASK-044, TASK-050 à 056, TASK-064 et TASK-076 sont Done dans Notion. Contrôle rejoué par Claude le 2026-12-30 : 674 tests backend, 364 tests Vitest, 61 E2E et 30 tests de primitives verts, plus un contrôle de l'API réelle avec arrêt et relance du worker. Dashboard testé hors Docker, faute de disque.
 
 ## Fonctionnalités en cours
@@ -77,9 +77,12 @@ Aucun développement en cours : tout le code mergé est livré sur `main`, aucun
 
 Restes connus d'E2 et E34 :
 - **TASK-045** (E2) : attend les tâches (E3) et les runs (E4).
-- **TASK-077** (E9) : historique d'un agent, retiré de TASK-063 par le PO.
-- **TASK-063** (PR #58) : sans `qa:ok`, en attente du PO sur l'historique.
-- **Acceptation** : les US et TS d'E2 restent à accepter à la main dans Notion (avis de Claude dans « Prochaine tâche »).
+- **TS-034, US-013** (E2) : ouvertes à cause de TASK-045.
+- **US-016** (E2) : attend le catalogue de fournisseurs (TS-030, puis E5).
+- **TASK-077** (E9) : historique unifié d'un agent ; attend E4 (TS-023) et E9 (TS-072).
+- **TASK-063** (E34, PR #58) et **US-011** (E2) : attendent TASK-077. Ne pas poser `qa:ok` sur la PR #58 : la tâche passerait à Done. Il manque aussi, sur la fiche d'un agent, l'indication que l'historique est indisponible.
+- **Reste d'E34** : US-074, US-076, US-077, TS-080, TS-082, TS-083, TS-084, TASK-061, TASK-062 et TASK-065 à 071, non livrés.
+- **Acceptation par le PO** (2026-12-31), Done dans Notion : US-010, US-012, US-014, US-015, TS-020, TS-028, TS-029, TS-035, TS-036 et TS-037 (E2) ; US-072, US-073, US-075, TS-078, TS-079 et TS-081 (E34).
 
 ## Bugs connus
 
@@ -98,21 +101,20 @@ Restes connus d'E2 et E34 :
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : accepter à la main dans Notion les stories dont tous les critères sont remplis, d'après le contrôle du 2026-12-30 : US-010, US-012, US-014, TS-028, TS-029, TS-035 et TS-036.
-2. **CEO** : donner le feu vert pour la suite ; rien ne démarre avant (consigne du 2026-12-30). Proposition de Claude : cadrer E3 (tâches, à partir de TS-021 et TS-022), dont la plupart des stories n'ont pas encore de critères d'acceptation numérotés, puis E4 (runs).
-3. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
-4. **PO** :
-   - dire si TASK-063 peut être close sans l'historique (TASK-077) ; si oui, poser `qa:ok` sur la PR #58 ;
-   - US-011, US-015, US-016, TS-020, TS-037, US-013 et TS-034 : accepter en l'état, ou déplacer vers E3 à E6 les critères qui en dépendent ;
-   - DoD d'E2 : elle exige TASK-045, qui attend E3 et E4, alors que la clause de clôture dit ne pas les attendre ;
+1. **CEO** : donner le feu vert pour la suite ; rien ne démarre avant (consigne du 2026-12-30). Proposition de Claude : cadrer E3 (tâches, à partir de TS-021 et TS-022), dont la plupart des stories n'ont pas encore de critères d'acceptation numérotés, puis E4 (runs).
+2. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
+3. **PO** :
+   - TS-014 (PR #52) et TS-085 (PR #50) : livrées avec `qa:ok`, encore « In Review » dans Notion ; les accepter ou dire ce qui manque ;
+   - clôture d'E2 : garder l'EPIC ouverte jusqu'à E3, E4, E5 et E9, ou y déplacer les critères de TASK-045, US-011 et US-016. La DoD et la clause de clôture se contredisent ;
+   - US-011 (CA3) : Notion demande les « références d'historique disponibles » ; confirmer qu'il faut attendre TASK-077 ;
    - mettre à jour les « critères encore ouverts » d'US-010 : TS-035, TS-036 et TS-037 sont livrées ;
    - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
    - TS-028 : citer `responsibilities` dans le CA1 ;
    - clarifier le thème, présent dans TS-062 et TS-078 ;
    - décider si un agent est rattaché à une Business Unit ;
    - traiter les autres écarts de l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
-5. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010).
-6. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
+4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).
+5. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
 
 ## Dernières décisions techniques
 
@@ -155,5 +157,6 @@ Restes connus d'E2 et E34 :
 | 2026-12-29 | La suppression d'un agent est refusée tant qu'il en supervise d'autres | Session CEO, TS-034 |
 | 2026-12-30 | Aucun nouveau développement (E3 compris) sans feu vert du CEO | Session CEO |
 | 2026-12-31 | Verdict QA `qa:ok` sur les PR #61 à #66 ; merges de #68, #69 et release #70 par Claude sur demande du CEO | Session CEO |
+| 2026-12-31 | Acceptation des stories d'E2 et E34 par le PO ; statuts ✅ reportés dans le miroir par Claude, avec l'accord du CEO | Session CEO |
 
 **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
