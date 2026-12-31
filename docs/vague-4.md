@@ -64,7 +64,7 @@ Les cinq arbitrages ont été validés par le CEO et reportés dans Notion ainsi
 1. **TS-021 — Retry :** permission dédiée `tasks.retry`, vérifiée côté serveur avec préconditions, sans restriction CEO-only ; acteur, motif, date et tentative tracés.
 2. **TS-021 — Business Unit :** rattachement facultatif ; une tâche sans BU est valide. Si une BU est renseignée, les contrôles d'accès et d'isolation restent obligatoires.
 3. **US-012 / TS-072 — Audit before/after :** conserver les valeurs des champs explicitement allowlistés et non sensibles ; masquer/expurger secrets, tokens, credentials, données personnelles sensibles, prompts/instructions bruts et payloads sensibles. La politique de redaction est testée.
-4. **E2/E3/E4 — Cycle de vie hybride :** transaction locale atomique pour la mutation et l'enregistrement de la demande durable (commande/outbox) ; traitements asynchrones et effets externes via consommateurs idempotents, corrélés, rejouables et à résultat persistant. E2, E3 et E4 conservent chacun la propriété de leurs états.
+4. **E2/E3/E4 — Cycle de vie hybride :** TASK-143 (E2) persiste atomiquement la mutation locale et la demande durable (commande/outbox) ; TASK-045 orchestre les consommateurs asynchrones E3/E4, idempotents, corrélés, rejouables et à résultat persistant. E2, E3 et E4 conservent chacun la propriété de leurs états.
 5. **E34 — Historique indisponible :** comportement extrait dans TASK-142, tâche UI distincte dépendante de TASK-063 et TASK-077 ; TASK-063 reste centré sur la fiche et l'affichage des événements réellement disponibles.
 
 Ces décisions clarifient le backlog mais ne constituent ni une preuve d'implémentation, ni une acceptation de US/TS. Les statuts Notion restent inchangés.
