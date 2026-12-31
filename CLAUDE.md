@@ -41,9 +41,9 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 - **Phase actuelle** : **Phase 1 (MVP)**. EPIC E0 livrée sur `main`. **E2** (agents) et **E34** (UX premium) avancent en parallèle depuis le feu vert du CEO du 2026-12-28.
 - **Vague 1 livrée sur `main`** : TASK-057, TS-028 (modèle Agent), TS-029 (API agents), TASK-058 et TASK-059 (thèmes et primitives, TS-078).
 - **Vague 2 livrée sur `main`** (PR #60) : TS-014, TS-020, TS-035, TASK-060 et TASK-063 (sans l'historique, voir TASK-077).
-- **Vague 3 livrée sur `main`** (PR #67) : TS-036 (permissions), TS-037 (modèle LLM par agent), TS-034 (désactivation et suppression, sauf TASK-045 qui attend E3 et E4) et TASK-064 (écrans de gestion des agents).
-- **Acceptation par le PO** (2026-12-31) : 10 stories d'E2 et 6 d'E34 sont Done. Restent ouvertes en E2 : US-011, US-013, US-016 et TS-034, qui attendent E3, E4, E5 et E9.
-- **Aucun développement en cours** : la suite proposée, E3 (tâches) puis E4 (runs), attend le feu vert du CEO.
-- **Pas encore développée** : E1 (reportée en P1.5). Aucun accès distant ou multi-utilisateur avant elle et TS-014.
-- **Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public.
+- **Vague 3 livrée sur `main`** (PR #67) : TS-036 (permissions), TS-037 (modèle LLM par agent), TS-034 (désactivation et suppression ; TASK-045 est passée dans E3) et TASK-064 (écrans de gestion des agents).
+- **Acceptation par le PO** (2026-12-31) : 12 stories d'E2 et 6 d'E34 sont Done. Restent ouvertes en E2 : US-013 et TS-034, bloquées par leur CA5.
+- **Aucun développement en cours** : la vague 4 (E3, E5, E9) est préparée dans [docs/vague-4.md](docs/vague-4.md). Elle attend la validation de l'ADR-0021 (proposé), puis le feu vert du CEO.
+- **Pas encore développée** : E1 (reportée en P1.5). Aucun accès distant ou multi-utilisateur avant elle.
+- **Décisions ouvertes** : ADR-0021, rôle PostgreSQL séparé, fournisseur LLM du MVP (TS-030), licence du repo public.
 - **Détail et prochaines actions** : [PROGRESS.md](PROGRESS.md).
