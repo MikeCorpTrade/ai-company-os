@@ -57,15 +57,17 @@ Aucun statut, aucune priorité et aucune relation de projet/Epic n'ont été mod
 
 TASK-077 dépend des sources E2, E4, E5, E6 et E9. TS-042 ne dispose toujours pas de critères d'acceptation, DoR, DoD ni stratégie de test complets dans Notion. Ne pas simuler une source absente ; clarifier le contrat E6 avant de considérer TASK-077 faisable en intégration.
 
-## 4. Incohérences à arbitrer par le CEO
+## 4. Arbitrages CEO validés et appliqués — 2026-12-31
 
-Ces sujets ne sont pas modifiés dans Notion ni présentés comme décidés :
+Les cinq arbitrages ont été validés par le CEO et reportés dans Notion ainsi que dans ce miroir documentaire :
 
-1. **Relance TS-021** : la décision PO exige une action serveur explicite et une permission autorisée ; ADR-0021 / implémentation PR #77 restreignent l'action au CEO. Confirmer si la permission est dédiée ou CEO-only.
-2. **Business Units TS-021** : Notion décrit un rattachement possible ; ADR-0021 / PR #77 rendent le rattachement obligatoire. Confirmer obligatoire ou facultatif.
-3. **Audit US-012 / TS-072** : US-012 CA4 exige un audit avant/après ; la proposition ADR-0022 dans PR #78 propose de ne pas stocker les valeurs ni leurs empreintes. Confirmer la politique de conservation.
-4. **Cycle de vie E2/E3/E4** : réconcilier le mécanisme de demande durable décrit dans certains tickets avec la transaction coordonnée décrite par ADR-0021.
-5. **UI historique E34** : décider si le fallback « historique indisponible » reste dans TASK-063 ou passe à une tâche UI dédiée.
+1. **TS-021 — Retry :** permission dédiée `tasks.retry`, vérifiée côté serveur avec préconditions, sans restriction CEO-only ; acteur, motif, date et tentative tracés.
+2. **TS-021 — Business Unit :** rattachement facultatif ; une tâche sans BU est valide. Si une BU est renseignée, les contrôles d'accès et d'isolation restent obligatoires.
+3. **US-012 / TS-072 — Audit before/after :** conserver les valeurs des champs explicitement allowlistés et non sensibles ; masquer/expurger secrets, tokens, credentials, données personnelles sensibles, prompts/instructions bruts et payloads sensibles. La politique de redaction est testée.
+4. **E2/E3/E4 — Cycle de vie hybride :** transaction locale atomique pour la mutation et l'enregistrement de la demande durable (commande/outbox) ; traitements asynchrones et effets externes via consommateurs idempotents, corrélés, rejouables et à résultat persistant. E2, E3 et E4 conservent chacun la propriété de leurs états.
+5. **E34 — Historique indisponible :** comportement extrait dans TASK-142, tâche UI distincte dépendante de TASK-063 et TASK-077 ; TASK-063 reste centré sur la fiche et l'affichage des événements réellement disponibles.
+
+Ces décisions clarifient le backlog mais ne constituent ni une preuve d'implémentation, ni une acceptation de US/TS. Les statuts Notion restent inchangés.
 
 ## 5. GitHub — état vérifié pendant l'audit
 
