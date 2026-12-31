@@ -1,148 +1,93 @@
-# Vague 4 — Préparation
+# Vague 4 — Audit PO et plan de correction
 
-*Rédigé le 2026-12-31 par le CTO. L'[ADR-0021](adr/0021-task-run-llm-audit-contracts.md)
-est accepté. Feu vert du CEO le 2026-12-31 pour un démarrage contrôlé.*
+*État établi le 2026-12-31 à partir des pages Notion et des références GitHub consultées. Notion reste la source de vérité produit ; ce document est un miroir de travail et ne modifie aucun statut.*
 
-## 1. État du backlog
+## 1. Conclusion exécutive
 
-**Prêt pour TS-021, TS-031, TS-070 et TS-072, sous réserve des points « avant la vague 4 » ci-dessous.**
-TS-022 et TS-072 attendent en plus la tâche du rôle PostgreSQL séparé, accepté par le CEO le 2026-12-31.
+**La Vague 4 n'est pas déclarée prête ni clôturable.** Les statuts Notion sont conservés tels quels. La livraison d'une PR ou le succès de la CI ne vaut pas acceptation d'une US/TS.
 
-Vérifié dans Notion, en lecture seule :
+État Notion relevé pendant l'audit :
 
-| Contrôle | Résultat |
-|---|---|
-| Critères des 25 stories d'E3, E4, E5 et E9 | Tous remplis, globalement testables |
-| TASK-017 à TASK-030 rattachées | Oui : 017, 021 à 023 en E3 ; 018 à 020 en E34 ; 024 à 030 en E4 |
-| Tâches d'US-022 à US-026, E5 et E9 | Créées (TASK-130 à 140), sauf TS-030, US-030, US-031 et US-071 |
-| Doublon TASK-019 et 020 avec TASK-065 | Tranché : 019 et 020 bloquées, remplacées par TASK-065 |
-| Les 25 tâches d'E2 | Toutes Done |
-| Liens et corps des pages | Écarts ci-dessous |
-
-Corps de page lus : les six EPICs (E2, E3, E4, E5, E9, E34), TS-021, TS-022, TS-023, TS-026, TS-031, TS-034,
-TS-070, TS-072, US-013, US-022, TASK-023, TASK-045, TASK-063 et TASK-135. Les autres n'ont pas été lus.
-
-## 2. Écarts à transmettre au PO
-
-### Avant la vague 4
-
-1. **Corps périmés** : TS-021, TS-022, TS-031, TS-070 et TS-072 gardent un ancien texte, différent des
-   critères du champ dédié. Le remplacer, ou écrire que seul le champ fait foi.
-2. **TS-021** :
-   - CA4 : préciser que `cancelled` est définitif et que seul le CEO relance une tâche `failed` ;
-   - ajouter la table `business_units` minimale et le modèle de livrable, dont dépend le CA3.
-3. **TS-022** : reporter l'API et la lecture paginée à US-020 et US-021 ; la vague 4 n'a pas d'API publique.
-4. **TS-031 et TASK-135** :
-   - ajouter les appels d'outils (tool-calling) aux critères de TS-031, ils ne sont que dans la tâche ;
-   - déplacer `llm_calls` vers TS-032 : la table dépend de `task_runs`, créée en vague 5 ;
-   - CA5 : limiter le faux fournisseur aux tests, comme le code actuel ;
-   - dire si la mesure de RAM et de CPU est abandonnée.
-5. **Rôle PostgreSQL séparé** : TS-022 (CA4) et TS-072 (CA1) l'exigent, aucune tâche ne le porte. En créer une dans E9.
-6. **TS-072** :
-   - CA5 : une chaîne seule ne révèle pas la suppression de ses dernières lignes ; ajouter « avec une valeur de référence » ;
-   - CA6 : confirmer que l'avant/après du profil reste en clair, comme le demande US-012 (CA4).
-
-### Avant la vague 5
-
-7. **US-022 à US-026** : dépendances et DoR vides. La DoD est vide aussi sur US-022.
-8. **Liens** : relier TASK-130, 132 et 134 à TS-022.
-9. **US-021** : aucune tâche active ne porte l'API de lecture. En créer une.
-10. **US-020** : fixer les longueurs du titre et de la description.
-11. **US-022 (CA2)** : nommer la capacité requise ; proposition : `tasks.read` sur la Business Unit.
-12. **US-024** : confirmer qu'un prérequis annulé ne débloque pas la tâche.
-13. **TS-026** : corps et TASK-028 disent « bloque », le CA2 dit « termine » ; l'ADR propose `failed`. Les
-    limites de délégation, d'appels LLM, de messages, de sous-tâches et de tokens n'ont plus de story.
-14. **TS-027** : stratégie de test vide.
-
-### Plus tard
-
-15. **TASK-045** : encore reliée à TS-034 et US-013, à relier à E3. Son CA2 demande de « transmettre au
-    domaine E3 », dont elle fait maintenant partie.
-16. **Tâches manquantes** : TS-030, US-030, US-031, US-071, et l'écran d'US-070.
-17. **TASK-077** dépend aussi d'E6 (TS-042) : l'historique complet arrivera tard.
-18. **TS-085** est encore In Review ; la page du projet affiche encore « Planning / Phase 0 ».
-
-## 3. Clôture d'E2 et d'E34
-
-### E2 : nouveau CA5 proposé pour US-013 et TS-034
-
-> CA5 : dans une seule transaction, E2 enregistre sur l'agent le nouvel état, l'auteur, la date et le
-> motif de la désactivation ou de la suppression, et bloque aussitôt toute nouvelle assignation, même
-> concurrente. E2 ne modifie ni tâche ni run : leur traitement s'ajoute à cette même transaction avec
-> TASK-045 (E3, avec E4), selon l'ADR-0021.
-
-- Déplacer vers TASK-045 les tests « agent avec tâches actives » et la vérification des tâches et des runs.
-- Le code livré remplit ce texte. Le blocage d'une assignation concurrente est testé ; je n'ai pas trouvé
-  de test d'échec de la transaction, il est prévu avec TASK-045. Au PO de dire s'il l'exige avant.
-- Limite : réactiver un agent efface l'auteur et le motif de sa désactivation ; ils ne restent que dans
-  les logs d'audit, et ne seront durables qu'avec TS-072.
-- L'ADR est validé : une fois le texte adopté, le PO peut accepter US-013 et TS-034, puis clore E2.
-
-### E34 : reste ouverte, sans bloquer E3
-
-- Retirer de TASK-063 l'historique et la dépendance à TASK-077.
-- Créer une tâche d'interface « Afficher l'historique d'un agent » dans E34, dépendante de TASK-077.
-- TASK-063 demande aussi d'indiquer que l'historique est indisponible : ce n'est pas livré. Le mettre dans
-  la nouvelle tâche (recommandé) ou demander une petite PR.
-- Ne pas poser `qa:ok` sur la PR #58 avant ce changement.
-
-## 4. Plan de la vague 4
-
-Trois flux, une seule PR avec migration à la fois, une seule suite de tests lourde à la fois.
-
-### Ordre
-
-| Étape | Flux A (E3) | Flux B (E5) | Flux C (E9) |
-|---|---|---|---|
-| 1 | TS-021 (migration) | TS-031 | TS-070 |
-| 2 | — | TS-031 (fin) | Rôle applicatif (droits, migration) |
-| 3 | TS-022 (migration) | — | Préparation de TS-072, sans migration |
-| 4 | — | — | TS-072 (migration) |
-
-### Flux A : tâches
-
-| | TS-021 | TS-022 |
+| Élément | Statut Notion | État technique vérifié |
 |---|---|---|
-| **Branche** | `feature/TS-021_machine-etats-taches` | `feature/TS-022_historique-taches` |
-| **Fichiers** | `domain/tasks/` (nouveau), migration 0008 (`business_units`, `tasks`, `deliverables`), tests | `domain/tasks/`, migration `task_events`, tests |
-| **Risques** | Codes de Business Unit déjà utilisés dans les permissions ; matrice difficile à changer ensuite | Mutation sans événement ; donnée sensible dans un événement |
-| **Tests** | Toutes les paires d'états, livrable absent, versions concurrentes, migration aller et retour | Rollback commun, ordre, idempotence, refus de `UPDATE` et `DELETE` avec `aicos_app` |
+| TS-021 | In Progress | PR #77 ouverte ; les décisions de permission et BU restent à réconcilier avec ADR-0021 et le code |
+| TS-022 | Backlog | Périmètre Vague 4 transactionnel uniquement ; lecture/pagination/timeline en Vague 5 |
+| TS-031 | Backlog | Tool-calling inclus ; aucune table/persistance `llm_calls` en Vague 4 |
+| TS-070 | In Review | PR #75 fusionnée ; acceptation PO/CEO non constatée |
+| TS-072 | Backlog | Critères de checkpoint, troncature terminale et métadonnées minimales présents |
+| TASK-140 | Backlog | Réservée au journal d'audit append-only |
+| TASK-141 | Backlog | Séparation des rôles PostgreSQL runtime/migration ; dépendance de TS-022 et TS-072 |
 
-### Flux B : LLM
+## 2. Corrections de backlog appliquées
 
-- **Branche** : `feature/TS-031_llm-provider`. Aucune migration.
-- **Fichiers** : `llm/` (nouveau : interface, adaptateur, faux fournisseur), `config.py` (l'enum
-  `LLMProvider` change de nom), `pyproject.toml` et `uv.lock` (`httpx` passe en dépendance d'exécution), tests.
-- **Risques** : fuite de clé dans une erreur ou un log ; adresse de fournisseur non contrôlée ; réessais
-  multipliés avec ceux d'E4 ; appel réseau réel par erreur.
-- **Tests** : faux serveur HTTP local (401, 429, 5xx, délai dépassé, réponse invalide), réessais bornés,
-  masquage des clés, aucun accès réseau externe, faux fournisseur refusé hors `test`.
+Les corrections suivantes ont été appliquées dans Notion sans changer les statuts :
 
-### Flux C : logs et audit
+1. TASK-135 : suppression de la persistance `llm_calls` des critères Vague 4 ; stockage reporté à Vague 5. Tool-calling reste inclus.
+2. TASK-140 : l'identifiant TASK-140 reste affecté au journal d'audit.
+3. L'ancienne tâche de séparation des rôles PostgreSQL est renommée TASK-141, après vérification SQL du registre : aucun autre Canonical ID TASK-141 n'était présent.
+4. TASK-140 référence désormais TASK-141 comme dépendance.
+5. TASK-130, TASK-132 et TASK-134 sont reliées à TS-022, en complément de TS-021.
 
-| | TS-070 | Rôle applicatif | TS-072 |
-|---|---|---|---|
-| **Branche** | `feature/TS-070_logs-structures` | `feature/TASK-NNN_role-applicatif` (ID à créer par le PO) | `feature/TS-072_audit-chaine` |
-| **Fichiers** | Module de logs, `api/app.py`, `api/__main__.py`, `worker/`, `pyproject.toml` (structlog, licence à vérifier), tests | `compose.yaml`, `.env.example`, `config.py`, migration des droits, script pour les bases existantes, CI, `docs/security/strategy.md` | `governance/audit.py`, `api/services.py`, routes `agents`, `instructions`, `permissions` et `model_config`, migration `audit_log`, commande de vérification, tests |
-| **Risques** | Secret journalisé ; `correlation_id` perdu entre API et worker | API bloquée sur une base existante si le script n'est pas lancé ; droits oubliés sur une nouvelle table | Régression sur toutes les écritures d'E2 ; ajouts sérialisés |
-| **Tests** | Format JSON, propagation, masquage | Base neuve et base existante, refus de `UPDATE` et `DELETE`, stack Compose complète | Ajouts concurrents, ligne altérée ou supprimée, audit en échec = mutation annulée, restauration |
+Aucun statut, aucune priorité et aucune relation de projet/Epic n'ont été modifiés.
 
-### Conflits et conditions
+## 3. Dépendances et blocages connus
 
-- `config.py`, `pyproject.toml` et `uv.lock` sont touchés par les flux B et C : la seconde PR se remet à
-  jour depuis `develop` avant sa revue.
-- TS-070 et TS-072 touchent `api/services.py`, l'un après l'autre.
-- **Disque** : 2,7 Go libres, sous le seuil d'alerte de 3 Go. À dégager avant tout build Docker (cible : 5 Go).
-- **Fin de vague** : checks verts, migrations testées dans les deux sens, puis vérification du CEO. E4
-  démarre à la vague 5, sur un nouveau feu vert.
+### E3 / TS-021 et TS-022
 
-## 5. Décisions du CEO
+- TS-022 couvre en Vague 4 la persistance transactionnelle et l'émission de `task_events`, avec rollback conjoint et append-only.
+- L'API de lecture, la pagination et la timeline sont explicitement reportées en Vague 5.
+- TASK-141 doit livrer les rôles runtime/migration avant les travaux dépendant des privilèges append-only.
+- TASK-023 existe, mais ses critères restent plus génériques que le contrat TS-022 ; ils doivent être détaillés avant son exécution.
 
-1. **ADR-0021 : validé le 2026-12-31.** Le CEO valide chaque livrable avant qu'une tâche soit terminée.
-2. **Rôle PostgreSQL séparé : accepté le 2026-12-31.** Un second mot de passe dans `.env` et un script à lancer
-   une fois sur la base existante.
-3. **Feu vert de la vague 4 : donné le 2026-12-31, pour un démarrage contrôlé.** TS-070 part seule ; les flux A et B
-   suivent après son bilan et les corrections du PO.
+### E5 / TS-031
 
-4. **Fournisseur LLM (TS-030)** : Cloudflare Workers AI en principal, Groq en secours, choix révisable. À vérifier avant
-   l'activation : [comparaison des offres gratuites](llm-offres-gratuites.md).
+- Le tool-calling fait partie de la Vague 4 et doit utiliser le contrat d'exécution E6.
+- La persistance dans `llm_calls` est reportée en Vague 5.
+- Le faux provider est autorisé pour les tests et un environnement de développement explicitement configuré ; il ne doit jamais être le provider par défaut en production.
+- Le code de configuration consulté limite actuellement le provider fake à `AICOS_ENV=test`. Le CTO doit confirmer et implémenter l'écart pour le développement explicitement configuré sans ouvrir de fallback production.
+
+### E9 / TS-070 et TS-072
+
+- TS-070 : PR #75 fusionnée ; TS-070 demeure In Review dans Notion.
+- TS-072 : la chaîne doit détecter les altérations, suppressions intermédiaires et troncatures terminales via checkpoint/attestation.
+- Les métadonnées en clair sont strictement limitées aux identifiants techniques, type, timestamp, acteur, références/corrélation et empreintes nécessaires.
+- TASK-141 fournit les rôles PostgreSQL séparés ; TASK-140 porte le journal d'audit chaîné.
+
+### Historique unifié / TASK-077
+
+TASK-077 dépend des sources E2, E4, E5, E6 et E9. TS-042 ne dispose toujours pas de critères d'acceptation, DoR, DoD ni stratégie de test complets dans Notion. Ne pas simuler une source absente ; clarifier le contrat E6 avant de considérer TASK-077 faisable en intégration.
+
+## 4. Incohérences à arbitrer par le CEO
+
+Ces sujets ne sont pas modifiés dans Notion ni présentés comme décidés :
+
+1. **Relance TS-021** : la décision PO exige une action serveur explicite et une permission autorisée ; ADR-0021 / implémentation PR #77 restreignent l'action au CEO. Confirmer si la permission est dédiée ou CEO-only.
+2. **Business Units TS-021** : Notion décrit un rattachement possible ; ADR-0021 / PR #77 rendent le rattachement obligatoire. Confirmer obligatoire ou facultatif.
+3. **Audit US-012 / TS-072** : US-012 CA4 exige un audit avant/après ; la proposition ADR-0022 dans PR #78 propose de ne pas stocker les valeurs ni leurs empreintes. Confirmer la politique de conservation.
+4. **Cycle de vie E2/E3/E4** : réconcilier le mécanisme de demande durable décrit dans certains tickets avec la transaction coordonnée décrite par ADR-0021.
+5. **UI historique E34** : décider si le fallback « historique indisponible » reste dans TASK-063 ou passe à une tâche UI dédiée.
+
+## 5. GitHub — état vérifié pendant l'audit
+
+| PR | État | Observation |
+|---|---|---|
+| #75 | Fusionnée | Implémentation TS-070 ; TS-070 reste à accepter dans Notion |
+| #76 | Ouverte | PR documentaire ; check `branch-name` échoué ; contenu incomplet et assertions obsolètes |
+| #77 | Ouverte | Implémentation TS-021 ; contrôles consultés réussis |
+| #78 | Ouverte | Synchronisation documentaire et ADR-0022 proposées ; arbitrages non résolus |
+
+La branche de cette mise à jour documentaire est `docs/TS-021_vague-4-audit-corrections`. Cette modification est soumise en PR ; elle n'est pas fusionnée.
+
+## 6. Conditions de sortie Vague 4
+
+La Vague 4 ne peut être déclarée terminée qu'après :
+
+1. résolution des arbitrages CEO affectant les exigences ;
+2. TASK-141 livré et vérifié par tests PostgreSQL positifs/négatifs ;
+3. TS-021 et TS-022 implémentées avec migrations aller/retour, tests de concurrence, rollback et permissions ;
+4. TS-031 livré avec tool-calling conforme, faux provider correctement isolé et sans persistance `llm_calls` ;
+5. TS-070 et TS-072 vérifiées selon leurs critères, y compris checkpoint/troncature terminale ;
+6. CI requise verte, documentation alignée et revue technique terminée ;
+7. acceptation explicite PO/CEO des TS après vérification de chaque critère.
+
+**Règle de gouvernance :** aucune US/TS n'est clôturée automatiquement. Les statuts Notion ne changent qu'après instruction explicite et acceptation PO/CEO.
