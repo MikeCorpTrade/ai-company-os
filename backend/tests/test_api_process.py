@@ -69,8 +69,15 @@ async def test_audit_is_written_once_on_stdout(migrated_url: str, tmp_path: Path
     ]
     assert {event["target"]["id"] for event in events} == {created["id"]}
     assert events[1]["delta"] == {"job_title": {"before": "COO", "after": "CTO"}}
-    assert '"audit"' not in stderr.read_text()
-    assert "Application shutdown complete" in stderr.read_text()
+    logs = [json.loads(line) for line in stderr.read_text().splitlines()]
+    assert all(log["service"] == "api" and log.get("type") != "audit" for log in logs)
+    assert "Application shutdown complete." in [log.get("message") for log in logs]
+    # L'audit et le log de la requête portent le même identifiant (TS-070).
+    requests = [log for log in logs if log["event"] == "http.request"]
+    assert [log["status"] for log in requests] == [201, 200, 409]
+    assert [log["correlation_id"] for log in requests[:2]] == [
+        event["correlation_id"] for event in events
+    ]
 
 
 @pytest.mark.parametrize(

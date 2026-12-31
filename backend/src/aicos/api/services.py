@@ -38,7 +38,9 @@ class Services:
         except (OSError, SQLAlchemyError) as exc:
             # Le message contient le SQL et ses paramètres : seuls le type et le SQLSTATE sortent.
             sqlstate = _sqlstate(exc)
-            logger.error("Erreur de base de données : %s (%s)", type(exc).__name__, sqlstate)
+            logger.error(
+                "database.error", extra={"error_type": type(exc).__name__, "sqlstate": sqlstate}
+            )
             error = (
                 DatabaseUnavailableError if _is_unavailable(exc, sqlstate) else DatabaseFailureError
             )

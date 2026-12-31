@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from aicos import __version__
 from aicos.api.agents import router as agents_router
+from aicos.api.correlation import CorrelationMiddleware
 from aicos.api.errors import install_error_handlers
 from aicos.api.host_guard import HostGuardMiddleware
 from aicos.api.instructions import router as instructions_router
@@ -49,12 +50,13 @@ def create_app(settings: ApiSettings | None = None, audit: AuditSink | None = No
         lifespan=lifespan,
     )
     app.add_middleware(RequestGuardMiddleware, max_body_bytes=MAX_BODY_BYTES)
-    # Ajouté en dernier, donc exécuté en premier.
     app.add_middleware(
         HostGuardMiddleware,
         allowed_hosts=config.allowed_hosts,
         allowed_origins=config.allowed_origins,
     )
+    # Ajouté en dernier, donc exécuté en premier.
+    app.add_middleware(CorrelationMiddleware)
     install_error_handlers(app)
     app.include_router(agents_router)
     app.include_router(instructions_router)

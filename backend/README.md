@@ -11,6 +11,8 @@ Variables d'environnement préfixées `AICOS_` (ou fichier `.env`, jamais commit
 |---|---|---|
 | `AICOS_DATABASE_URL` | **aucun (obligatoire, secret)** | URL PostgreSQL |
 | `AICOS_ENV` | `dev` | `dev`, `test` ou `prod` |
+| `AICOS_LOG_LEVEL` | `info` | `debug`, `info`, `warning` ou `error` ; les erreurs sortent toujours |
+| `AICOS_LOG_STREAM` | `stderr` | Sortie des logs techniques : `stderr` ou `stdout` |
 | `AICOS_NETWORK_MODE` | **aucun (obligatoire pour l'API)** | `local` : écoute sur la boucle locale seulement. `container` : fixé par l'image Docker, écoute sur le réseau interne |
 | `AICOS_API_HOST` / `AICOS_API_PORT` | `127.0.0.1` / `8000` | Écoute de l'API |
 | `AICOS_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Noms acceptés dans l'en-tête `Host`, sans port ni joker |
@@ -31,6 +33,28 @@ l'adresse d'écoute sans passer par ce contrôle. De même, ne lancer l'image Do
 `AICOS_DATABASE_URL` est une URL PostgreSQL standard (`postgresql://user:motdepasse@hôte:5432/base`).
 Le driver est [asyncpg](https://github.com/MagicStack/asyncpg) (Apache-2.0), choisi dans
 `aicos.db` : psycopg et psycopg2 sont sous LGPL, refusée par défaut ([licences](../docs/licenses.md)).
+
+## Logs (TS-070)
+
+L'API et le worker écrivent une ligne JSON par événement (`aicos.logs`, avec structlog) :
+
+```bash
+docker compose logs --no-log-prefix api | grep '"correlation_id": "<identifiant>"'
+```
+
+- **Champs présents sur chaque ligne** : `timestamp` (UTC), `level`, `service`, `environment`, `event`
+  (code stable), `logger`, `correlation_id`, `run_id` et `agent_id` (`null` s'ils ne s'appliquent pas).
+- **Corrélation** : l'API crée un identifiant par requête, ignore celui du client et le renvoie dans
+  `X-Correlation-ID`. Les logs et l'audit de la requête le portent. Le worker ouvrira
+  `correlation_context` avec l'identifiant du run, quand les runs existeront (E4).
+- **Rien de sensible** : seuls les champs autorisés dans `aicos.logs` sont écrits, les autres sont
+  masqués. Une exception est réduite à son type et à ses emplacements, sans message. L'adresse demandée,
+  ses paramètres et l'adresse IP du client ne sont pas journalisés.
+- **Écrire un log** : `logger.error("database.error", extra={"sqlstate": code})`, jamais de donnée dans
+  le message.
+- **Hors format** : une erreur de configuration (avant la mise en place des logs) et Alembic (`migrate`)
+  restent en texte. L'audit garde son propre format, sur la sortie standard, jusqu'à TS-072 : il
+  contient l'avant/après du profil en clair.
 
 ## API agents (TS-029)
 

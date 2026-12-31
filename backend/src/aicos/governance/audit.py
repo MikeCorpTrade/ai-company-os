@@ -14,6 +14,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from aicos.logs import current_correlation_id
+
 # Pas d'authentification avant E1 : l'acteur est fixé ici, jamais lu dans la requête.
 LOCAL_ACTOR = "ceo-local"
 
@@ -38,6 +40,8 @@ class AuditEvent(_Frozen):
     type: Literal["audit"] = "audit"
     id: UUID = Field(default_factory=uuid4)
     occurred_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    # Même identifiant que les logs de la requête (TS-070).
+    correlation_id: UUID | None = Field(default_factory=current_correlation_id)
     actor: str
     action: str
     target: AuditTarget
