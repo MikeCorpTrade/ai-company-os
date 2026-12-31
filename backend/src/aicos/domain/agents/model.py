@@ -6,7 +6,6 @@ contourne l'application est refusée aussi. Toute évolution passe par une migra
 """
 
 from datetime import datetime
-from enum import StrEnum
 from uuid import UUID
 
 from sqlalchemy import (
@@ -15,7 +14,6 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     Double,
-    Enum,
     ForeignKey,
     ForeignKeyConstraint,
     Identity,
@@ -30,7 +28,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from aicos.db import Base
+from aicos.db import Base, in_enum, varchar_enum
 from aicos.domain.agents.enums import AgentLevel, AgentStatus, StatusSource
 from aicos.domain.agents.ids import uuid7
 from aicos.domain.llm_catalog import LlmModel
@@ -52,21 +50,6 @@ MAX_REASON_LENGTH = 500
 MAX_TEMPERATURE = 2
 
 
-def _varchar_enum(enum: type[StrEnum], length: int) -> Enum:
-    """Enum Python stockée en ``varchar`` ; le ``CHECK`` est déclaré avec la table."""
-    return Enum(
-        enum,
-        native_enum=False,
-        create_constraint=False,
-        length=length,
-        values_callable=lambda members: [member.value for member in members],
-    )
-
-
-def _in_enum(column: str, enum: type[StrEnum]) -> str:
-    return f"{column} IN ({', '.join(f"'{member.value}'" for member in enum)})"
-
-
 class Agent(Base):
     """Agent de l'organisation. Ne contient ni secret, ni permission."""
 
@@ -77,7 +60,7 @@ class Agent(Base):
     job_title: Mapped[str] = mapped_column(String(120))
     # Code libre tant que la table departments n'existe pas.
     department: Mapped[str | None] = mapped_column(String(64))
-    level: Mapped[AgentLevel] = mapped_column(_varchar_enum(AgentLevel, 20))
+    level: Mapped[AgentLevel] = mapped_column(varchar_enum(AgentLevel, 20))
     description: Mapped[str] = mapped_column(Text)
     responsibilities: Mapped[list[str]] = mapped_column(
         ARRAY(Text), default=list, server_default=text("'{}'")
@@ -101,7 +84,7 @@ class Agent(Base):
     # Dernier état écrit par le runtime. L'API lit l'état effectif (``repository.py``) : il devient
     # ``offline`` sans écriture quand plus aucun worker n'est vivant.
     status: Mapped[AgentStatus] = mapped_column(
-        _varchar_enum(AgentStatus, 16),
+        varchar_enum(AgentStatus, 16),
         default=AgentStatus.OFFLINE,
         server_default=text("'offline'"),
         index=True,
@@ -138,13 +121,13 @@ class Agent(Base):
         CheckConstraint(r"name ~ '\S'", name="name_not_blank"),
         CheckConstraint(r"job_title ~ '\S'", name="job_title_not_blank"),
         CheckConstraint(f"department ~ '{DEPARTMENT_PATTERN}'", name="department_format"),
-        CheckConstraint(_in_enum("level", AgentLevel), name="level"),
+        CheckConstraint(in_enum("level", AgentLevel), name="level"),
         CheckConstraint(
             r"description ~ '\S' AND char_length(description) <= 2000", name="description_length"
         ),
         CheckConstraint(f"avatar ~ '{AVATAR_PATTERN}'", name="avatar_internal"),
         CheckConstraint("supervisor_id <> id", name="supervisor_not_self"),
-        CheckConstraint(_in_enum("status", AgentStatus), name="status"),
+        CheckConstraint(in_enum("status", AgentStatus), name="status"),
         CheckConstraint("version >= 1", name="version_positive"),
         CheckConstraint("deleted_at >= created_at", name="deleted_after_created"),
         CheckConstraint(
@@ -175,9 +158,9 @@ class AgentStatusEvent(Base):
     # Compteur et non UUID : il donne l'ordre exact des événements d'un même agent.
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     agent_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="RESTRICT"))
-    from_status: Mapped[AgentStatus] = mapped_column(_varchar_enum(AgentStatus, 16))
-    to_status: Mapped[AgentStatus] = mapped_column(_varchar_enum(AgentStatus, 16))
-    source: Mapped[StatusSource] = mapped_column(_varchar_enum(StatusSource, 16))
+    from_status: Mapped[AgentStatus] = mapped_column(varchar_enum(AgentStatus, 16))
+    to_status: Mapped[AgentStatus] = mapped_column(varchar_enum(AgentStatus, 16))
+    source: Mapped[StatusSource] = mapped_column(varchar_enum(StatusSource, 16))
     # Code court et stable, jamais un message d'erreur brut.
     reason: Mapped[str] = mapped_column(String(64))
     correlation_id: Mapped[UUID] = mapped_column(Uuid)
@@ -187,10 +170,10 @@ class AgentStatusEvent(Base):
     )
 
     __table_args__ = (
-        CheckConstraint(_in_enum("from_status", AgentStatus), name="from_status"),
-        CheckConstraint(_in_enum("to_status", AgentStatus), name="to_status"),
+        CheckConstraint(in_enum("from_status", AgentStatus), name="from_status"),
+        CheckConstraint(in_enum("to_status", AgentStatus), name="to_status"),
         CheckConstraint("from_status <> to_status", name="status_changes"),
-        CheckConstraint(_in_enum("source", StatusSource), name="source"),
+        CheckConstraint(in_enum("source", StatusSource), name="source"),
         CheckConstraint("reason ~ '^[a-z][a-z0-9_]*$'", name="reason_code"),
         Index("ix_agent_status_events_agent_id_id", "agent_id", "id"),
     )
