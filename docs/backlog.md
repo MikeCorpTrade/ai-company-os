@@ -38,7 +38,7 @@ La story a des critères d'acceptation testables, ses dépendances sont livrées
 |---|---|---|---|
 | E0 | Fondations & DevOps | P0-P1 | TS-001 → TS-011 |
 | E1 | Authentification & sécurité de base | P1.5 (post-MVP) | US-001 → US-004, TS-012 → TS-013 |
-| E2 | Gestion des agents | P1 | US-010 → US-016, TS-020, TS-028, TS-029, TS-034 → TS-037, TASK-031 → TASK-038, TASK-044, TASK-046 → TASK-056, TASK-072 → TASK-076 |
+| E2 | Gestion des agents | P1 | US-010 → US-016, TS-020, TS-028, TS-029, TS-034 → TS-037, TASK-031 → TASK-038, TASK-044, TASK-046 → TASK-056, TASK-072 → TASK-076, TASK-143 |
 | E3 | Gestion des tâches | P1 | US-020 → US-026, TS-021 → TS-022, TASK-017, TASK-021 → TASK-023, TASK-045, TASK-130 → TASK-134, TASK-141 (rôles PostgreSQL, partagé E9) |
 | E4 | Moteur d'exécution | P1 | TS-023 → TS-027, TASK-024 → TASK-030 |
 | E5 | Fournisseurs LLM | P1 | TS-030 → TS-033, US-030 → US-031, TASK-135 → TASK-137 |
@@ -343,7 +343,8 @@ Les tâches sont ordonnées par dépendances. Chaque TASK est limitée à un ré
 **TS-034 — Cycle de vie**
 - TASK-076 : implémenter activation, désactivation et réactivation. CA : désactivé non assignable ; réactivation sans perte d'historique.
 - TASK-044 : implémenter suppression logique avec confirmation et motif. CA : confirmation, deleted_at/deleted_by/reason, idempotence.
-- TASK-045 (E3) : orchestration hybride du cycle de vie ; mutation locale et demande durable corrélée atomiques dans le domaine émetteur, puis traitements E3/E4 asynchrones, idempotents et rejouables ; E4 reste propriétaire des transitions de run.
+- TASK-045 (E3) : orchestration hybride du cycle de vie ; E3/E4 consomment la demande durable via leurs contrats, de façon asynchrone, idempotente et rejouable ; E4 reste propriétaire des transitions de run.
+- TASK-143 (E2) : persister atomiquement avec la mutation agent une demande durable de cycle de vie (commande/outbox) avec acteur, motif, corrélation, clé d'idempotence et état ; rollback conjoint, redelivery/reprise sans double effet.
 
 **TS-035 — Instructions**
 - TASK-046 : créer agent_instruction_versions et la migration associée. CA : numéro, contenu, hash, auteur, date, commentaire et FK agent ; sur l'agent, référence nullable vers la version active (FK vers `agent_instruction_versions`) ; absence de version active autorisée ; migration réversible.
