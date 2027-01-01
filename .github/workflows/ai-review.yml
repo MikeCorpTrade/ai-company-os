@@ -7,7 +7,7 @@ name: ai-review
 #   workflow poussé sur une autre branche ne peut pas le lire.
 # - Le checkout est celui de develop : aucun code de la PR n'est extrait. Consignes (.github/prompts)
 #   et configuration Claude (.claude/, CLAUDE.md) viennent donc de develop. L'agent lit la PR
-#   uniquement via `gh pr diff` / `gh pr view`.
+#   uniquement dans `pr.diff`, déposé par le workflow, et via `gh pr diff` / `gh pr view`.
 # - Anti-exfiltration (le contenu de la PR peut contenir une injection de prompt) : l'agent n'a ni
 #   `gh pr comment`, ni commentaires inline, ni `git diff`/`git log`, ni Grep/Glob. Seul Read lit
 #   des fichiers ; la lecture est interdite dans /proc, les fichiers temporaires du runner, /tmp, les
@@ -96,6 +96,20 @@ jobs:
           fi
           eof="BRIEF_EOF_$(openssl rand -hex 16)"  # délimiteur imprévisible
           { echo "text<<$eof"; cat "$f"; echo "$eof"; } >> "$GITHUB_OUTPUT"
+      - name: Déposer le diff de la PR
+        # Un gros diff dépasse la sortie d'une commande : l'agent le lit ici, par morceaux, avec Read.
+        # C'est une donnée, jamais exécutée ni appliquée au checkout.
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.gate.outputs.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! gh pr diff "$PR" --repo "$REPO" > pr.diff || [ ! -s pr.diff ]; then
+            echo "::error::Diff de la PR #$PR vide ou illisible : revue impossible."; exit 1
+          fi
+          echo "lines=$(wc -l < pr.diff)" >> "$GITHUB_OUTPUT"
       - id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
@@ -105,6 +119,7 @@ jobs:
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ needs.gate.outputs.number }}
             BASE: develop
+            DIFF: pr.diff (${{ steps.diff.outputs.lines }} lignes)
 
             ${{ steps.brief.outputs.text }}
           claude_args: |
@@ -176,6 +191,20 @@ jobs:
           fi
           eof="BRIEF_EOF_$(openssl rand -hex 16)"  # délimiteur imprévisible
           { echo "text<<$eof"; cat "$f"; echo "$eof"; } >> "$GITHUB_OUTPUT"
+      - name: Déposer le diff de la PR
+        # Un gros diff dépasse la sortie d'une commande : l'agent le lit ici, par morceaux, avec Read.
+        # C'est une donnée, jamais exécutée ni appliquée au checkout.
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.gate.outputs.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! gh pr diff "$PR" --repo "$REPO" > pr.diff || [ ! -s pr.diff ]; then
+            echo "::error::Diff de la PR #$PR vide ou illisible : revue impossible."; exit 1
+          fi
+          echo "lines=$(wc -l < pr.diff)" >> "$GITHUB_OUTPUT"
       - id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
@@ -185,6 +214,7 @@ jobs:
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ needs.gate.outputs.number }}
             BASE: develop
+            DIFF: pr.diff (${{ steps.diff.outputs.lines }} lignes)
 
             ${{ steps.brief.outputs.text }}
           claude_args: |
