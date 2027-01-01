@@ -73,7 +73,11 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-**TS-031 — Contrat LLM et adaptateur OpenAI-compatible** (E5, TASK-135), PR #82 : génération, flux, outils typés, réessais bornés, erreurs normalisées. Aucun fournisseur branché avant TS-030 et TS-032.
+**TS-022 — Historique des tâches** (E3, TASK-023), en cours : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. Sans API de lecture (vague 5).
+
+**Revues IA** : PR #83, le workflow donne aux agents le diff complet dans un fichier. À vérifier sur la première revue après son merge.
+
+**TS-031 — Contrat LLM et adaptateur OpenAI-compatible** (E5, TASK-135), PR #82 mergée dans `develop` le 2027-01-01 : génération, flux, outils typés, réessais bornés, erreurs normalisées. Aucun fournisseur branché avant TS-030 et TS-032.
 
 **TASK-141 — Rôle PostgreSQL applicatif** (E9), PR #81 mergée dans `develop` le 2027-01-01 : l'API et le worker se connectent en `aicos_app`, sans DDL ni `DELETE` ; migration 0009 et commande `aicos-db-role`, lancées par `migrate`. Avant le prochain `make up`, ajouter `POSTGRES_APP_PASSWORD` au `.env`.
 
@@ -106,7 +110,7 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 
 ## Prochaine tâche à réaliser
 
-1. **Claude** : finir TS-031 (PR #82) ; ensuite, sur accord du CEO, TS-022 (E3), puis TS-072 (E9). E4 suit en vague 5.
+1. **Claude** : finir TS-022 (E3) ; ensuite, sur accord du CEO, TS-072 (E9). E4 suit en vague 5.
 2. **PO** : accepter US-013 et TS-034 ; répondre aux questions ouvertes de [docs/vague-4.md](docs/vague-4.md).
 3. **PO, questions plus anciennes** : critères absents du miroir (US-072 à 077, TS-078 à 084), `responsibilities` dans le CA1 de TS-028, thème présent dans TS-062 et TS-078, rattachement d'un agent à une Business Unit, autres écarts de l'audit d'interface, story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).

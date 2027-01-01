@@ -1,4 +1,4 @@
-"""Migrations ``0002`` à ``0008`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0010`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -210,7 +210,7 @@ def test_0008_takes_over_the_business_units_of_permissions(empty_url: str) -> No
     )
 
     migrate(empty_url, "downgrade", "0007")
-    assert not {"business_units", "tasks", "deliverables"} & tables(empty_url)
+    assert not {"business_units", "tasks", "deliverables", "task_events"} & tables(empty_url)
     assert run(empty_url, "SELECT * FROM agent_permissions ORDER BY id") == permissions
     migrate(empty_url, "upgrade", "head")
 
@@ -264,6 +264,7 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
         ("business_units", 3, 1, 2),
         ("tasks", 14, 9, 4),
         ("deliverables", 12, 9, 4),
+        ("task_events", 15, 10, 2),
     ],
 )
 async def test_model_and_migration_define_the_same_table(

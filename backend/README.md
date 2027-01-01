@@ -210,7 +210,7 @@ devront précéder tout appel, et l'activation attend TS-030.
 La distinction entre quota et débit repose sur le code d'erreur du fournisseur : à vérifier avec
 Cloudflare et Groq lors de TS-030.
 
-## Tâches (TS-021)
+## Tâches (TS-021, TS-022)
 
 Domaine seulement : l'API arrive avec US-020. `aicos.domain.tasks.TaskRepository` est la seule porte
 d'écriture ; la matrice complète est dans l'[ADR-0021 §2](../docs/adr/0021-task-run-llm-audit-contracts.md),
@@ -232,6 +232,22 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
 - **Business Unit** : facultative à la création ; sans choix, la tâche est rattachée à `hq`.
 - **Business Units** : `hq` et les codes déjà présents dans les permissions, repris par la migration
   `0008`. Aucun écran ne permet encore d'en ajouter.
+
+### Historique (`task_events`)
+
+- Chaque mutation du repository écrit son événement dans la même transaction : les deux sont validés ou
+  annulés ensemble. Une commande refusée n'en écrit aucun.
+- **Types** : `created`, `assigned`, `cancelled`, `relaunched`, `status_changed` (toute autre
+  transition), `deliverable_submitted`, `deliverable_approved` et `deliverable_rejected`. Approuver ou
+  rejeter un livrable écrit deux événements : la décision, puis la transition.
+- **Contenu** : auteur, demandeur, statut et agent avant/après, livrable, version et relances de la
+  tâche après la mutation, `correlation_id` s'il existe, heure UTC. L'ordre d'une tâche est celui de `id`.
+- **Données sensibles** : ni titre, ni description, ni contenu de livrable. Le motif passe par
+  `aicos.logs.mask_secrets` ; un secret écrit sans libellé ni format connu n'est pas détecté.
+- **Ajout seul** : `aicos_app` n'a que `SELECT` et `INSERT`, et un trigger refuse aussi les modifications
+  du propriétaire. Les tâches créées avant la migration `0010` n'ont pas d'événement pour leur passé.
+- **Nouvelle mutation** : sa story ajoute l'écriture de son événement, et son type si besoin (migration).
+  La référence du run arrivera avec E4, et l'API de lecture en vague 5.
 
 ## Migrations (Alembic)
 
@@ -264,7 +280,7 @@ l'API et le worker.
 | `agents`, `tasks`, `workers` | Lecture, ajout, modification |
 | `agent_permissions` | Lecture, ajout ; modification des seules colonnes de révocation |
 | `deliverables` | Lecture, ajout ; modification des seules colonnes de validation |
-| `agent_instruction_versions`, `agent_model_configs`, `agent_status_events` | Lecture, ajout |
+| `agent_instruction_versions`, `agent_model_configs`, `agent_status_events`, `task_events` | Lecture, ajout |
 | `business_units`, `llm_models`, `llm_providers` | Lecture |
 | `alembic_version`, `schema_info` | Aucun |
 

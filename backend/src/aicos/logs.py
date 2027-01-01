@@ -61,8 +61,10 @@ _STANDARD_ATTRIBUTES = frozenset(vars(logging.makeLogRecord({}))) | {"message", 
 
 _URL_CREDENTIALS = re.compile(r"(?<=://)[^/\s]*@")
 _TRACEBACK_PARTS = re.compile(r'(?m)^ +File ".*|^[\w.]+(?=:|$)')
+_TOKENS = re.compile(r"\b(?:gh[oprsu]_|github_pat_|gsk_|sk-)[A-Za-z0-9_-]{10,}")
 _CREDENTIALS = re.compile(
-    r"(?i)((?:api[_-]?key|authorization|password|secret|token)\s*[=:]\s*(?:bearer\s+)?|\bbearer\s+)"
+    r"(?i)((?:api[_-]?key|cl[ée] api|authorization|password|mot de passe|secret|token)"
+    r"\s*[=:]\s*(?:bearer\s+)?|\bbearer\s+)"
     r"[^\s,;&]+"
 )
 
@@ -162,8 +164,15 @@ def _redact(text: str) -> str:
     if text.startswith("Traceback"):
         # Uvicorn transmet ainsi un échec du démarrage : types et emplacements seulement.
         text = "\n".join(match[0].strip() for match in _TRACEBACK_PARTS.finditer(text))
+    return mask_secrets(text)[:_MAX_TEXT]
+
+
+def mask_secrets(text: str) -> str:
+    """Masque les secrets reconnaissables à leur forme ou à leur libellé. Filet de sécurité : un
+    secret écrit sans libellé ni format connu n'est pas détecté."""
     text = _URL_CREDENTIALS.sub(f"{MASK}@", text)
-    return _CREDENTIALS.sub(rf"\g<1>{MASK}", text)[:_MAX_TEXT]
+    text = _CREDENTIALS.sub(rf"\g<1>{MASK}", text)
+    return _TOKENS.sub(MASK, text)
 
 
 def _exception(exc: BaseException) -> list[dict[str, object]]:

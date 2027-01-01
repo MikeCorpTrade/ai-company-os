@@ -28,6 +28,22 @@ class TransitionSource(StrEnum):
     RUNTIME = "runtime"
 
 
+class TaskEventType(StrEnum):
+    """Mutations enregistrées dans ``task_events`` (TS-022). Une story qui en ajoute une complète
+    cette liste."""
+
+    CREATED = "created"
+    # Assignation et réassignation.
+    ASSIGNED = "assigned"
+    CANCELLED = "cancelled"
+    RELAUNCHED = "relaunched"
+    # Toute autre transition.
+    STATUS_CHANGED = "status_changed"
+    DELIVERABLE_SUBMITTED = "deliverable_submitted"
+    DELIVERABLE_APPROVED = "deliverable_approved"
+    DELIVERABLE_REJECTED = "deliverable_rejected"
+
+
 class DeliverableKind(StrEnum):
     # Résultat documenté : son résumé suffit.
     RESULT = "result"

@@ -472,7 +472,7 @@ Statuts `backlog → pending → assigned → in_progress → waiting_approval/b
 - *Dépend de* : E2 fournit identité/permissions et Business Unit par défaut `hq` ; E3 propriétaire des transitions ; E4 crée le nouveau run en vague 5 ; E7 contrat d'approbation.
 - *Tâches* : TASK-021, TASK-022.
 
-### TS-022 — Historique des tâches · M · S · ⬜
+### TS-022 — Historique des tâches · M · S · 🟦 PR #84
 Chaque transition, assignation ou modification produit un `task_event` (acteur, avant/après).
 - **CA1** : chaque mutation existante à la livraison (création, assignation, statut, livrable, validation, rejet, annulation, relance) produit un `task_event`. Les mutations ajoutées plus tard écrivent le leur dans leur propre story.
 - **CA2** : `task_id`, type, acteur, timestamp UTC, valeurs avant/après utiles, `correlation_id` si disponible et références de tentative/livrable pertinentes.
