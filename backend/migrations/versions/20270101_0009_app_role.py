@@ -50,7 +50,6 @@ def upgrade() -> None:
         END $$
         """
     )
-    op.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
     for grant in _GRANTS:
         op.execute(grant)
 
