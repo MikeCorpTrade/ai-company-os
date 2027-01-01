@@ -1,4 +1,4 @@
-"""Migrations ``0002`` à ``0010`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0011`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -13,7 +13,8 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-import aicos.domain.tasks.model  # noqa: F401 (remplit ``metadata``)
+import aicos.domain.tasks.model
+import aicos.governance.audit_chain  # noqa: F401 (remplit ``metadata``)
 from aicos.db import create_engine, metadata
 from aicos.domain.agents.ids import uuid7
 from tests.postgres import BACKEND, alembic, disposable_database, migrate, server_url
@@ -265,6 +266,7 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
         ("tasks", 14, 9, 4),
         ("deliverables", 12, 9, 4),
         ("task_events", 15, 10, 2),
+        ("audit_log", 5, 4, 1),
     ],
 )
 async def test_model_and_migration_define_the_same_table(

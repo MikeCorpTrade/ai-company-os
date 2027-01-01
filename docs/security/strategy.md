@@ -43,9 +43,9 @@ Livrée par l'EPIC E1 en **P1.5**, après le MVP fonctionnel et avant toute expo
 ### Rôles PostgreSQL (TASK-141)
 
 - L'API et le worker se connectent avec `aicos_app` : ni superutilisateur, ni propriétaire, sans DDL ni `DELETE`. Seul le service `migrate` reçoit les identifiants du propriétaire.
-- Les historiques (`agent_status_events`, instructions, modèles) n'acceptent que lecture et ajout ; les triggers restent une seconde barrière, que ce rôle ne peut pas désactiver.
+- Les historiques (`agent_status_events`, `task_events`, `audit_log`, instructions, modèles) n'acceptent que lecture et ajout ; les triggers restent une seconde barrière, que ce rôle ne peut pas désactiver.
 - Droits par table et règle pour une nouvelle table : [backend/README.md](../../backend/README.md#rôles-postgresql-task-141).
-- **Limite** : ce rôle peut encore ajouter de fausses lignes d'historique. Le chaînage de l'audit (TS-072) rendra une altération détectable.
+- **Limite** : ce rôle peut encore ajouter de fausses lignes d'historique, y compris dans l'audit.
 
 ### Approbations
 
@@ -78,8 +78,10 @@ Actions qui exigent une approbation : paiements, dépenses, abonnements, publica
 
 ### Audit
 
-- Journal append-only, chaîné par hash.
-- On y trace toutes les mutations et toutes les décisions de politique (y compris les refus).
+- Journal `audit_log` en ajout seul, chaîné par hash, écrit dans la transaction de la commande (TS-072).
+- Avant/après limité à une liste de champs ; des autres, seul le nom du champ. Motifs gardés, secrets masqués.
+- `make audit` vérifie la chaîne. Une fin de chaîne supprimée ne se voit qu'avec un checkpoint noté hors de la base : [backend/README.md](../../backend/README.md#audit-ts-072).
+- Aujourd'hui : toutes les commandes de l'API agents. À venir avec leurs stories : commandes sur les tâches (US-020 à US-022), refus de capacité (E6), échecs définitifs de run (E4).
 
 ### Sauvegardes
 

@@ -1,4 +1,4 @@
-"""API lancée comme en production (``aicos-api``, donc uvicorn) : sortie réelle de l'audit."""
+"""API lancée comme en production (``aicos-api``, donc uvicorn) : audit en base et logs réels."""
 
 import json
 import os
@@ -10,7 +10,9 @@ from pathlib import Path
 
 import httpx
 import pytest
+from sqlalchemy import text
 
+from aicos.db import create_engine
 from tests.api_client import ALL_INTERFACES, payload
 
 
@@ -34,7 +36,7 @@ def _wait_until_ready(base_url: str) -> None:
 
 @pytest.mark.usefixtures("committing_engine")
 @pytest.mark.anyio
-async def test_audit_is_written_once_on_stdout(app_url: str, tmp_path: Path) -> None:
+async def test_audit_goes_to_the_database_and_not_to_the_logs(app_url: str, tmp_path: Path) -> None:
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
     stdout, stderr = tmp_path / "stdout", tmp_path / "stderr"
@@ -61,16 +63,18 @@ async def test_audit_is_written_once_on_stdout(app_url: str, tmp_path: Path) -> 
             process.terminate()
             process.wait(timeout=10)
 
-    lines = [line for line in stdout.read_text().splitlines() if '"audit"' in line]
-    events = [json.loads(line) for line in lines]
+    engine = create_engine(app_url, pooled=False)
+    async with engine.connect() as connection:
+        events = list(await connection.scalars(text("SELECT event FROM audit_log ORDER BY seq")))
+    await engine.dispose()
     assert [(event["action"], event["version"]) for event in events] == [
         ("agent.created", 1),
         ("agent.updated", 2),
     ]
     assert {event["target"]["id"] for event in events} == {created["id"]}
-    assert events[1]["delta"] == {"job_title": {"before": "COO", "after": "CTO"}}
+    assert stdout.read_text() == ""
     logs = [json.loads(line) for line in stderr.read_text().splitlines()]
-    assert all(log["service"] == "api" and log.get("type") != "audit" for log in logs)
+    assert all(log["service"] == "api" for log in logs)
     assert "Application shutdown complete." in [log.get("message") for log in logs]
     # L'audit et le log de la requête portent le même identifiant (TS-070).
     requests = [log for log in logs if log["event"] == "http.request"]

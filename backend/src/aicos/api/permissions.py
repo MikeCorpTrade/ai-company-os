@@ -29,26 +29,34 @@ from aicos.domain.agents.permissions import (
     authorize,
     list_permissions,
 )
+from aicos.governance import audit
 from aicos.governance.audit import LOCAL_ACTOR, AuditEvent, AuditTarget, field_changes
 from aicos.governance.capabilities import CATALOG
 
 router = APIRouter(tags=["permissions"], responses=COMMON_ERRORS)
 
-_REVOCATION = {"revoked_by", "revoked_at", "revoke_reason"}
 
-
-def _event(action: str, version: int, after: PermissionRecord) -> AuditEvent:
+def _event(action: str, after: PermissionRecord) -> AuditEvent:
     """``version`` : 1 à l'attribution, 2 à la révocation, seuls états d'une permission."""
-    values = after.model_dump(mode="json", exclude={"id"})
-    before = None if version == 1 else {**values, **dict.fromkeys(_REVOCATION)}
+    granted = {
+        "state": "granted",
+        "capability": after.capability,
+        "business_unit": after.business_unit,
+    }
+    revoking = after.revoked_at is not None
     return AuditEvent(
         actor=LOCAL_ACTOR,
         action=action,
         target=AuditTarget(type="agent_permission", id=after.id),
-        version=version,
+        version=2 if revoking else 1,
+        reason=after.revoke_reason if revoking else after.grant_reason,
         # L'agent, la capacité et la Business Unit figurent aussi dans une révocation, inchangés.
-        context={key: values[key] for key in ("agent_id", "capability", "business_unit")},
-        delta=field_changes(before, values),
+        context={
+            "agent_id": str(after.agent_id),
+            "capability": str(after.capability),
+            "business_unit": after.business_unit,
+        },
+        delta=field_changes(*((granted, {"state": "revoked"}) if revoking else (None, granted))),
     )
 
 
@@ -104,7 +112,7 @@ async def grant_agent_permission(
             actor=LOCAL_ACTOR,
             reason=payload.reason,
         )
-    services.audit.record(_event("agent.permission_granted", 1, permission))
+        await audit.append(session, _event("agent.permission_granted", permission))
     return permission
 
 
@@ -139,5 +147,5 @@ async def revoke_agent_permission(
         permission = await revoke_permission(
             session, agent_id, permission_id, actor=LOCAL_ACTOR, reason=payload.reason
         )
-    services.audit.record(_event("agent.permission_revoked", 2, permission))
+        await audit.append(session, _event("agent.permission_revoked", permission))
     return permission

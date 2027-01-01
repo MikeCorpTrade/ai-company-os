@@ -17,7 +17,7 @@ from fastapi import FastAPI
 
 from aicos.api import create_app
 from aicos.logs import MASK, configure_logging, correlation_context, current_correlation_id
-from tests.api_client import RecordingAudit, api_settings
+from tests.api_client import api_settings
 
 SENTINEL = "s3cr3t-pw"
 FIELDS = {
@@ -223,7 +223,7 @@ def _client(app: FastAPI) -> httpx.AsyncClient:
 
 @pytest.fixture
 def app() -> FastAPI:
-    app = create_app(api_settings(), RecordingAudit())
+    app = create_app(api_settings())
 
     @app.get("/agents/{agent_id}/test")
     async def echo(agent_id: str) -> str:

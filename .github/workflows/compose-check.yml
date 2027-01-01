@@ -151,6 +151,22 @@ jobs:
           done
           others="$(sql "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND usename <> 'aicos_app'")"
           [ "$others" = "0" ] || { echo "::error::Une connexion n'utilise pas aicos_app."; exit 1; }
+          # Audit : chaîne contrôlée, puis retrouvée intacte dans une copie restaurée par pg_dump (TS-072).
+          for name in Ada Bob; do
+            curl -fsS -o /dev/null -H 'Content-Type: application/json' \
+              -d "{\"name\":\"$name\",\"job_title\":\"COO\",\"level\":\"lead\",\"description\":\"CI\"}" \
+              http://127.0.0.1:8000/agents
+          done
+          make audit
+          checkpoint="$(sql "SELECT seq || ':' || hash FROM audit_log ORDER BY seq DESC LIMIT 1")"
+          [ "${checkpoint%%:*}" = "2" ] || { echo "::error::Audit attendu : 2 lignes."; exit 1; }
+          make audit CHECKPOINT="$checkpoint"
+          docker compose exec -T db sh -euc \
+            'createdb -U "$POSTGRES_USER" copie; pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" > /tmp/copie.sql
+             psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d copie -f /tmp/copie.sql > /dev/null'
+          docker compose exec -T api sh -euc \
+            'AICOS_DATABASE_URL="${AICOS_DATABASE_URL%/*}/copie" aicos-audit-verify --checkpoint "$1"' _ "$checkpoint"
+          docker compose exec -T db sh -euc 'dropdb -U "$POSTGRES_USER" copie; rm /tmp/copie.sql'
           # Base d'avant TASK-141 : sans droits ni connexion pour le rôle, puis `up` la met à niveau.
           docker compose --profile core stop api worker
           docker compose --profile core run --rm --no-deps migrate alembic downgrade 0008

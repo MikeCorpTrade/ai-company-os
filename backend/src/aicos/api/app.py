@@ -19,7 +19,6 @@ from aicos.api.request_guard import RequestGuardMiddleware
 from aicos.api.services import Services
 from aicos.config import ApiSettings, get_api_settings
 from aicos.db import create_engine
-from aicos.governance.audit import AuditSink, JsonLogAuditSink
 
 # Au-delà du plus grand profil valide (environ 52 500 caractères, 12 octets au plus par caractère
 # échappé en JSON).
@@ -30,7 +29,7 @@ class Health(BaseModel):
     status: Literal["ok"]
 
 
-def create_app(settings: ApiSettings | None = None, audit: AuditSink | None = None) -> FastAPI:
+def create_app(settings: ApiSettings | None = None) -> FastAPI:
     """Crée l'application ; lève ``ValidationError`` si la configuration est invalide."""
     config = settings or get_api_settings()
 
@@ -38,7 +37,7 @@ def create_app(settings: ApiSettings | None = None, audit: AuditSink | None = No
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Aucune connexion ici : l'API démarre et répond à /healthz même si la base est arrêtée.
         engine = create_engine(config.database_url.get_secret_value())
-        app.state.services = Services(engine=engine, audit=audit or JsonLogAuditSink())
+        app.state.services = Services(engine=engine)
         try:
             yield
         finally:

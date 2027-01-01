@@ -15,8 +15,8 @@ pour les stories de la vague 4, US-012, US-013, US-070 et TS-034. Les règles re
 | TS-021 | Mergée dans `develop` (PR #77) ; reste `qa:ok` |
 | TASK-141 | Mergée dans `develop` (PR #81) ; reste `qa:ok` |
 | TS-031 | Mergée dans `develop` (PR #82) ; reste `qa:ok` |
-| TS-022 | En cours depuis le 2027-01-01, à la demande du CEO (PR #84) |
-| TS-072 | Non lancée ; attend un accord du CEO |
+| TS-022 | Mergée dans `develop` (PR #84) ; reste `qa:ok` |
+| TS-072 | En cours depuis le 2027-01-01, à la demande du CEO (PR #85) |
 
 ## 2. Questions encore ouvertes pour le PO
 
@@ -30,8 +30,8 @@ pour les stories de la vague 4, US-012, US-013, US-070 et TS-034. Les règles re
 
 - **E2** : US-013 et TS-034 ont leur nouveau CA5 et n'attendent plus TASK-045. Le code livré le remplit ; le blocage
   d'une assignation concurrente est testé. Le PO peut les accepter, puis clore E2.
-- **Limite** : réactiver un agent efface l'auteur et le motif de sa désactivation ; ils ne restent que dans les logs
-  d'audit, et ne seront durables qu'avec TS-072.
+- **Limite** : réactiver un agent efface l'auteur et le motif de sa désactivation ; ils restent
+  dans `audit_log` pour les désactivations faites depuis TS-072.
 - **E34** reste ouverte, sans bloquer E3. L'historique est porté par TASK-142, après TASK-077. TASK-063 ne
   l'exige plus : `qa:ok` peut être posé sur la PR #58 après un test du CEO.
 

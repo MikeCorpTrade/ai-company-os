@@ -55,8 +55,7 @@ docker compose logs --no-log-prefix api | grep '"correlation_id": "<identifiant>
 - **Écrire un log** : `logger.error("database.error", extra={"sqlstate": code})`, jamais de donnée dans
   le message (Ruff refuse un message construit avec une donnée).
 - **Hors format** : une erreur de configuration (avant la mise en place des logs) et Alembic (`migrate`)
-  restent en texte. L'audit garde son propre format, sur la sortie standard, jusqu'à TS-072 : il
-  contient l'avant/après du profil en clair.
+  restent en texte. L'audit n'est pas dans les logs : il est en base (`audit_log`).
 
 ## API agents (TS-029)
 
@@ -168,15 +167,48 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
 - **Budget externe** : `external_budget_cents` de l'agent, 0 au départ et jamais `null`. Aucune route
   ne le modifie.
 
-### Audit
+### Audit (TS-072)
 
-Chaque création ou modification validée écrit une ligne JSON sur la sortie standard de l'API
-(`docker compose logs api`) : `type` (`audit`), `id`, `occurred_at`, `actor`, `action`
-(`agent.created`, `agent.updated`), `target`, `version`, `context` (repères inchangés,
-comme l'agent d'une permission) et `delta` (avant et après, champs modifiés seulement). Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
+Chaque commande qui change quelque chose ajoute une ligne à `audit_log`, **dans la même transaction** : si
+l'audit échoue, la commande est annulée. Une commande refusée ou sans effet n'écrit rien.
 
-Limite jusqu'à TS-072 (`audit_log` en base) : l'événement est écrit juste après le commit ; un arrêt
-du processus entre les deux le perd, et la conservation est celle des logs du conteneur.
+- **Écrire** : `await audit.append(session, event)`, en dernier dans la transaction (le verrou de la chaîne
+  est le dernier pris, ADR-0021 §9). Toute nouvelle commande du CEO ajoute le sien dans sa story.
+- **Conservé** : `id`, `occurred_at`, `correlation_id`, `actor`, `action`, `target`, `version`, `reason`,
+  `context` (repères inchangés) et `changes` (avant/après).
+- **Valeurs** : seuls les champs de `KEPT_FIELDS` (`governance/audit.py`) gardent leur avant/après. De tout
+  autre champ, même futur, seul le nom est écrit, dans `changed_without_value` : nom, poste, description,
+  responsabilités, objectifs, avatar, commentaire d'instructions.
+- **Motif** : gardé, avec les secrets reconnaissables masqués, comme dans `task_events`. Ne jamais y saisir de secret.
+- **Ajout seul** : `aicos_app` n'a que `SELECT` et `INSERT` ; un trigger refuse `UPDATE` et `DELETE` à tous.
+
+**Chaîne, format 1** : `hash = SHA-256(hash précédent ‖ JSON canonique)`.
+
+- Hash précédent : ses 32 octets. Pour la première ligne (genèse), 32 octets nuls.
+- JSON canonique : objet `{"event":…,"format":1,"seq":…}` en UTF-8, clés triées à tous les niveaux, sans
+  espace, caractères non ASCII tels quels. Aucun nombre flottant : une température est écrite en texte (`"0.7"`).
+  Dates en UTC.
+- `seq` commence à 1 et augmente de 1, sans trou : il est attribué sous un verrou consultatif, qui
+  sérialise les ajouts jusqu'à la fin de chaque transaction.
+
+**Vérifier** (stack démarrée, lecture seule) :
+
+```bash
+make audit                            # contrôle la chaîne, puis affiche sa fin : numéro:hash
+make audit CHECKPOINT=42:3f1c…        # compare aussi à une fin de chaîne notée auparavant
+```
+
+La commande (`aicos-audit-verify`) s'arrête au premier écart et donne sa ligne. Codes de sortie : 0 intacte,
+1 écart, 2 contrôle impossible.
+
+- **Checkpoint** : noter la valeur affichée **hors de la base** (carnet, gestionnaire de mots de passe), après
+  une décision importante et avant chaque sauvegarde. Sans elle, la suppression des dernières lignes, ou une chaîne
+  entièrement refaite par le propriétaire de la base, ne se voit pas.
+- **Restauration** : après avoir restauré une sauvegarde, lancer la commande avec le dernier checkpoint noté
+  avant elle. Un checkpoint plus récent que la sauvegarde signale une fin de chaîne supprimée : c'est attendu.
+- **Limite** : `aicos_app` peut ajouter une fausse ligne correctement chaînée. La chaîne prouve que le passé n'a pas
+  changé, pas que chaque ligne est vraie.
+- Les lignes d'audit d'avant TS-072, écrites dans les logs de l'API, ne sont pas reprises.
 
 ## Fournisseurs LLM (TS-031)
 
@@ -280,7 +312,7 @@ l'API et le worker.
 | `agents`, `tasks`, `workers` | Lecture, ajout, modification |
 | `agent_permissions` | Lecture, ajout ; modification des seules colonnes de révocation |
 | `deliverables` | Lecture, ajout ; modification des seules colonnes de validation |
-| `agent_instruction_versions`, `agent_model_configs`, `agent_status_events`, `task_events` | Lecture, ajout |
+| `agent_instruction_versions`, `agent_model_configs`, `agent_status_events`, `audit_log`, `task_events` | Lecture, ajout |
 | `business_units`, `llm_models`, `llm_providers` | Lecture |
 | `alembic_version`, `schema_info` | Aucun |
 

@@ -160,14 +160,14 @@ async def test_lifecycle_through_the_api(api: Api) -> None:
 
     # Une ligne d'audit par changement réel, aucune pour les répétitions.
     trail = [
-        (event.action, event.delta["state"].before, event.delta["state"].after, event.context)
+        (event.action, event.delta["state"].before, event.delta["state"].after, event.reason)
         for event in api.audit.events
     ]
     assert trail == [
-        ("agent.disabled", "active", "disabled", REASON),
-        ("agent.enabled", "disabled", "active", {"reason": "Reprise."}),
-        ("agent.disabled", "active", "disabled", REASON),
-        ("agent.deleted", "disabled", "deleted", {"reason": "Plus utile."}),
+        ("agent.disabled", "active", "disabled", REASON["reason"]),
+        ("agent.enabled", "disabled", "active", "Reprise."),
+        ("agent.disabled", "active", "disabled", REASON["reason"]),
+        ("agent.deleted", "disabled", "deleted", "Plus utile."),
     ]
 
 

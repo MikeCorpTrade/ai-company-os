@@ -18,15 +18,16 @@ from aicos.domain.agents.model_config import (
     list_model_configs,
 )
 from aicos.domain.llm_catalog import CatalogModel, ModelState, list_models
+from aicos.governance import audit
 from aicos.governance.audit import LOCAL_ACTOR, AuditEvent, AuditTarget, field_changes
 
 router = APIRouter(tags=["models"], responses=COMMON_ERRORS)
 
-_AUDITED = {"id", "provider", "model", "model_id", "temperature", "max_output_tokens"}
+_AUDITED = {"provider", "model", "model_id", "temperature", "max_output_tokens"}
 
 
 def _facts(config: ModelConfigRecord) -> dict[str, object]:
-    return config.model_dump(mode="json", include=_AUDITED)
+    return {"model_config_id": config.id, **config.model_dump(include=_AUDITED)}
 
 
 @router.get("/models", summary="Lister les modèles du catalogue")
@@ -63,9 +64,8 @@ async def put_model(agent_id: UUID, payload: ModelChoice, services: ServicesDep)
     """Crée une configuration et l'active. Les précédentes restent dans l'historique."""
     async with services.transaction() as session:
         previous, current = await choose_model(session, agent_id, payload, author=LOCAL_ACTOR)
-    if previous is None or previous.id != current.id:
-        services.audit.record(
-            AuditEvent(
+        if previous is None or previous.id != current.id:
+            event = AuditEvent(
                 actor=LOCAL_ACTOR,
                 action="agent.model_changed",
                 target=AuditTarget(type="agent", id=agent_id),
@@ -74,7 +74,7 @@ async def put_model(agent_id: UUID, payload: ModelChoice, services: ServicesDep)
                     None if previous is None else _facts(previous), _facts(current)
                 ),
             )
-        )
+            await audit.append(session, event)
     return AgentModel(config=current, state=ModelState.AVAILABLE)
 
 
