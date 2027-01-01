@@ -180,7 +180,7 @@ du processus entre les deux le perd, et la conservation est celle des logs du co
 
 Domaine seulement : l'API arrive avec US-020. `aicos.domain.tasks.TaskRepository` est la seule porte
 d'écriture ; la matrice complète est dans l'[ADR-0021 §2](../docs/adr/0021-task-run-llm-audit-contracts.md),
-complétée par l'ADR-0023 §1 pour la relance, et un test la compare au code (`transitions.py`).
+complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pour la relance, et un test la compare au code (`transitions.py`).
 
 - **Demandeur** : `ceo` (commande de l'API), `agent` (relance seulement), `rule` (règle interne) ou `runtime` (moteur, E4). Toute
   transition absente de la matrice est refusée sans rien modifier.
