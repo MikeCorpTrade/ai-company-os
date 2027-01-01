@@ -244,8 +244,8 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
   tâche après la mutation, `correlation_id` s'il existe, heure UTC. L'ordre d'une tâche est celui de `id`.
 - **Données sensibles** : ni titre, ni description, ni contenu de livrable. Le motif passe par
   `aicos.logs.mask_secrets` ; un secret écrit sans libellé ni format connu n'est pas détecté.
-- **Ajout seul** : `aicos_app` n'a que `SELECT` et `INSERT`, et un trigger refuse aussi les modifications
-  du propriétaire. Les tâches créées avant la migration `0010` n'ont pas d'événement pour leur passé.
+- **Ajout seul** : `aicos_app` n'a que `SELECT` et `INSERT`, et un trigger refuse aussi `UPDATE` et
+  `DELETE` au propriétaire. Celui-ci, réservé aux migrations, peut encore vider la table ou retirer le trigger. Les tâches créées avant la migration `0010` n'ont pas d'événement pour leur passé.
 - **Nouvelle mutation** : sa story ajoute l'écriture de son événement, et son type si besoin (migration).
   La référence du run arrivera avec E4, et l'API de lecture en vague 5.
 

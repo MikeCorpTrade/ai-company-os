@@ -73,9 +73,9 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-**TS-022 — Historique des tâches** (E3, TASK-023), en cours : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. Sans API de lecture (vague 5).
+**TS-022 — Historique des tâches** (E3, TASK-023), PR #84 : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. Sans API de lecture (vague 5).
 
-**Revues IA** : PR #83, le workflow donne aux agents le diff complet dans un fichier. À vérifier sur la première revue après son merge.
+**Revues IA** : PR #83 mergée dans `develop` le 2027-01-01, le workflow donne aux agents le diff complet dans un fichier. Vérifié sur la PR #84.
 
 **TS-031 — Contrat LLM et adaptateur OpenAI-compatible** (E5, TASK-135), PR #82 mergée dans `develop` le 2027-01-01 : génération, flux, outils typés, réessais bornés, erreurs normalisées. Aucun fournisseur branché avant TS-030 et TS-032.
 
