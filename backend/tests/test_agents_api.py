@@ -25,8 +25,8 @@ ERROR_KEYS = {"code", "message", "fields", "current_version"}
 
 
 @pytest.fixture
-async def api(committing_engine: AsyncEngine, migrated_url: str) -> AsyncIterator[Api]:
-    async with running_api(migrated_url) as running:
+async def api(committing_engine: AsyncEngine, app_url: str) -> AsyncIterator[Api]:
+    async with running_api(app_url) as running:
         yield running
 
 
@@ -643,9 +643,9 @@ async def test_event_is_recorded_after_the_commit(
 
 @pytest.mark.parametrize("failure", ["port", "mot de passe", "base", "hôte"])
 async def test_unavailable_database_is_503_without_leak(
-    anyio_backend: str, migrated_url: str, failure: str, caplog: pytest.LogCaptureFixture
+    anyio_backend: str, app_url: str, failure: str, caplog: pytest.LogCaptureFixture
 ) -> None:
-    url = make_url(migrated_url)
+    url = make_url(app_url)
     url = {
         "port": url.set(port=1),
         "mot de passe": url.set(password=SENTINEL),

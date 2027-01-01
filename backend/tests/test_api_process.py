@@ -34,7 +34,7 @@ def _wait_until_ready(base_url: str) -> None:
 
 @pytest.mark.usefixtures("committing_engine")
 @pytest.mark.anyio
-async def test_audit_is_written_once_on_stdout(migrated_url: str, tmp_path: Path) -> None:
+async def test_audit_is_written_once_on_stdout(app_url: str, tmp_path: Path) -> None:
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
     stdout, stderr = tmp_path / "stdout", tmp_path / "stderr"
@@ -44,7 +44,7 @@ async def test_audit_is_written_once_on_stdout(migrated_url: str, tmp_path: Path
             env={
                 **os.environ,
                 "AICOS_NETWORK_MODE": "local",
-                "AICOS_DATABASE_URL": migrated_url,
+                "AICOS_DATABASE_URL": app_url,
                 "AICOS_API_PORT": str(port),
             },
             stdout=out,

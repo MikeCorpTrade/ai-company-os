@@ -12,8 +12,9 @@ pour les stories de la vague 4, US-012, US-013, US-070 et TS-034. Les règles re
 | Story | État |
 |---|---|
 | TS-070 | Mergée dans `develop` (PR #75) ; reste le test du CEO et `qa:ok` |
-| TS-021 | En cours (PR #77) |
-| TASK-141, TS-022, TS-072, TS-031 | Non lancées ; chacune attend un accord du CEO |
+| TS-021 | Mergée dans `develop` (PR #77) ; reste `qa:ok` |
+| TASK-141 | En cours depuis le 2027-01-01, à la demande du CEO |
+| TS-022, TS-072, TS-031 | Non lancées ; chacune attend un accord du CEO |
 
 ## 2. Questions encore ouvertes pour le PO
 
@@ -85,8 +86,8 @@ Trois flux, une seule PR avec migration à la fois, une seule suite de tests lou
 ## 5. Décisions du CEO
 
 1. **ADR-0021 : validé le 2026-12-31.** Le CEO valide chaque livrable avant qu'une tâche soit terminée.
-2. **Rôle PostgreSQL séparé : accepté le 2026-12-31.** Un second mot de passe dans `.env` et un script à lancer
-   une fois sur la base existante.
+2. **Rôle PostgreSQL séparé : accepté le 2026-12-31.** Un second mot de passe dans `.env`. La
+   mise à niveau d'une base existante est automatique au prochain `make up` : aucun script à lancer à la main.
 3. **Feu vert de la vague 4 : donné le 2026-12-31, pour un démarrage contrôlé.** TS-070 part seule ; les flux A et B
    suivent après son bilan et les corrections du PO.
 
@@ -95,4 +96,4 @@ Trois flux, une seule PR avec migration à la fois, une seule suite de tests lou
 5. **Arbitrages du 2027-01-01** (ADR-0023) : relance par le CEO, ou par un agent qui a `tasks.retry` sur la Business
    Unit ; `hq` par défaut ; audit avant/après limité à une liste de champs ; désactivation en une seule transaction,
    sans file (TASK-143 annulée).
-6. **TS-021 : démarrée le 2026-12-31** à la demande du CEO (PR #77), après le merge de TS-070.
+6. **TS-021 : démarrée le 2026-12-31** à la demande du CEO (PR #77), après le merge de TS-070 ; mergée le 2027-01-01.

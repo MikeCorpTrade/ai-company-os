@@ -46,8 +46,8 @@ def worker_rows(url: str) -> list[tuple[UUID, datetime]]:
 
 
 @pytest.fixture
-def clean_url(committing_engine: AsyncEngine, migrated_url: str) -> str:
-    return migrated_url
+def clean_url(committing_engine: AsyncEngine, app_url: str) -> str:
+    return app_url
 
 
 def test_heartbeat_renews_a_single_row_and_touches_the_file(clean_url: str, tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ dependencies = [
 
 [project.scripts]
 aicos-api = "aicos.api.__main__:main"
+aicos-db-role = "aicos.db_role:main"
 aicos-worker = "aicos.worker.__main__:main"
 
 [dependency-groups]
