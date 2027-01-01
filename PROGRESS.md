@@ -70,22 +70,18 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - `make up` reconstruit les images (PR #61).
 - **Maintenance** (2026-12-31), livrée sur `main` (releases PR #70 et #72) : suivi d'avancement (PR #68 et #71) ; `minimatch` 11.0.31 (PR #69, Dependabot), qui corrige GHSA-p9q2-3w37-w9wr. Ce paquet ne sert qu'à ESLint.
 - **Verdict QA d'E2 et E34** (2026-12-31) : `qa:ok` posé sur les PR #61 à #66 après test du CEO sur `develop` ; TASK-044, TASK-050 à 056, TASK-064 et TASK-076 sont Done dans Notion. Contrôle rejoué par Claude le 2026-12-30 : 674 tests backend, 364 tests Vitest, 61 E2E et 30 tests de primitives verts, plus un contrôle de l'API réelle avec arrêt et relance du worker. Dashboard testé hors Docker, faute de disque.
+- **Vague 4 (E3, E5, E9)** (2026-12-31 au 2027-01-01), `qa:ok` posé à la demande du CEO le 2027-01-01, release vers `main` : PR #87.
+  - **TS-070 — Logs structurés** (PR #75, TASK-138) : JSON, `correlation_id` par requête, secrets masqués.
+  - **TS-021 — Machine à états des tâches** (PR #77, TASK-021 et 022) : matrice de l'ADR-0021, migration 0008 (`business_units`, `tasks`, `deliverables`), livrables, relance par le CEO ou par un agent qui a `tasks.retry`. Sans API ni écran.
+  - **TASK-141 — Rôle PostgreSQL applicatif** (PR #81) : l'API et le worker se connectent en `aicos_app`, sans DDL ni `DELETE` ; migration 0009, commande `aicos-db-role`. Une installation antérieure doit ajouter `POSTGRES_APP_PASSWORD` à son `.env`.
+  - **TS-031 — Contrat LLM et adaptateur OpenAI-compatible** (PR #82, TASK-135) : génération, flux, outils typés, réessais bornés, erreurs normalisées. Aucun fournisseur branché avant TS-030 et TS-032.
+  - **TS-022 — Historique des tâches** (PR #84, TASK-023) : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. API de lecture en vague 5.
+  - **TS-072 — Journal d'audit chaîné** (PR #85, TASK-140) : table `audit_log` (migration 0011) écrite dans la transaction de chaque commande ; `make audit` la vérifie. L'audit a quitté la sortie standard de l'API.
+  - **Revues IA** (PR #83) : le workflow donne aux agents le diff complet dans un fichier. Vérifié sur les PR #84 et #85.
 
 ## Fonctionnalités en cours
 
-**TS-072 — Journal d'audit chaîné** (E9, TASK-140), PR #85 : table `audit_log` (migration 0011) écrite dans la transaction de chaque commande, hash chaîné, `make audit` pour la vérifier. L'audit quitte la sortie standard de l'API.
-
-**TS-022 — Historique des tâches** (E3, TASK-023), PR #84 mergée dans `develop` le 2027-01-01 : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. Sans API de lecture (vague 5).
-
-**Revues IA** : PR #83 mergée dans `develop` le 2027-01-01, le workflow donne aux agents le diff complet dans un fichier. Vérifié sur la PR #84.
-
-**TS-031 — Contrat LLM et adaptateur OpenAI-compatible** (E5, TASK-135), PR #82 mergée dans `develop` le 2027-01-01 : génération, flux, outils typés, réessais bornés, erreurs normalisées. Aucun fournisseur branché avant TS-030 et TS-032.
-
-**TASK-141 — Rôle PostgreSQL applicatif** (E9), PR #81 mergée dans `develop` le 2027-01-01 : l'API et le worker se connectent en `aicos_app`, sans DDL ni `DELETE` ; migration 0009 et commande `aicos-db-role`, lancées par `migrate`. Avant le prochain `make up`, ajouter `POSTGRES_APP_PASSWORD` au `.env`.
-
-**TS-021 — Machine à états des tâches** (E3), PR #77 mergée dans `develop` le 2027-01-01 : matrice de l'ADR-0021, migration 0008 (`business_units`, `tasks`, `deliverables`), livrables, relance par le CEO ou par un agent qui a `tasks.retry`. Domaine seulement, sans API ni écran. 755 tests backend verts le 2027-01-01. Reste : `qa:ok`, puis la release vers `main`.
-
-**TS-070 — Logs structurés** (E9), PR #75 mergée dans `develop` le 2026-12-31. Reste : test du CEO et `qa:ok`, puis la release vers `main`.
+Aucun développement en cours. La vague 5 (E4, puis API et écrans des tâches) attend le feu vert du CEO.
 
 **Vague 4** : contrats dans l'[ADR-0021](docs/adr/0021-task-run-llm-audit-contracts.md), précisés par l'[ADR-0023](docs/adr/0023-po-backlog-corrections.md) ; état, questions au PO et plan dans [docs/vague-4.md](docs/vague-4.md). Comparaison des offres LLM gratuites pour TS-030 : [docs/llm-offres-gratuites.md](docs/llm-offres-gratuites.md).
 
@@ -112,8 +108,8 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 
 ## Prochaine tâche à réaliser
 
-1. **Claude** : finir TS-072 (E9, PR #85), dernière story de la vague 4. E4 suit en vague 5, sur un nouveau feu vert.
-2. **PO** : accepter US-013 et TS-034 ; répondre aux questions ouvertes de [docs/vague-4.md](docs/vague-4.md).
+1. **Claude** : préparer la vague 5 (TS-023 et TS-024 en premier), sur un nouveau feu vert du CEO.
+2. **PO** : accepter US-013, TS-034 et les stories de la vague 4 (TS-021, TS-022, TS-031, TS-070, TS-072) ; répondre aux questions ouvertes de [docs/vague-4.md](docs/vague-4.md).
 3. **PO, questions plus anciennes** : critères absents du miroir (US-072 à 077, TS-078 à 084), `responsibilities` dans le CA1 de TS-028, thème présent dans TS-062 et TS-078, rattachement d'un agent à une Business Unit, autres écarts de l'audit d'interface, story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).
 5. **TS-030** : avant l'activation, confirmer les quotas et les conditions de Cloudflare et de Groq ([liste](docs/llm-offres-gratuites.md)).

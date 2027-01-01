@@ -11,12 +11,14 @@ pour les stories de la vague 4, US-012, US-013, US-070 et TS-034. Les règles re
 
 | Story | État |
 |---|---|
-| TS-070 | Mergée dans `develop` (PR #75) ; reste le test du CEO et `qa:ok` |
-| TS-021 | Mergée dans `develop` (PR #77) ; reste `qa:ok` |
-| TASK-141 | Mergée dans `develop` (PR #81) ; reste `qa:ok` |
-| TS-031 | Mergée dans `develop` (PR #82) ; reste `qa:ok` |
-| TS-022 | Mergée dans `develop` (PR #84) ; reste `qa:ok` |
-| TS-072 | En cours depuis le 2027-01-01, à la demande du CEO (PR #85) |
+| TS-070 | Mergée dans `develop` (PR #75) ; `qa:ok` posé |
+| TS-021 | Mergée dans `develop` (PR #77) ; `qa:ok` posé |
+| TASK-141 | Mergée dans `develop` (PR #81) ; `qa:ok` posé |
+| TS-031 | Mergée dans `develop` (PR #82) ; `qa:ok` posé |
+| TS-022 | Mergée dans `develop` (PR #84) ; `qa:ok` posé |
+| TS-072 | Mergée dans `develop` (PR #85) ; `qa:ok` posé |
+
+Développement terminé. Release vers `main` : PR #87. Reste l'acceptation des stories par le PO.
 
 ## 2. Questions encore ouvertes pour le PO
 
