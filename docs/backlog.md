@@ -666,7 +666,7 @@ Réveil du worker et diffusion des événements vers le SSE.
 - TASK-025 : Ajouter leases et heartbeats des workers. CA : Heartbeat renouvelle le bail ; bail expiré détecté et historisé.
 - TASK-026 : Reprendre les runs après crash avec backoff et plafond de tentatives. CA : Test kill -9 ; reprise sans double effet de bord.
 - TASK-027 : Ajouter des clés d'idempotence aux tâches et outils. CA : Même clé produit un seul effet ; réutilisation incohérente refusée.
-- TASK-028 : Appliquer les limites d'exécution côté backend. CA : Dépassement bloque le run avec raison et audit.
+- TASK-028 : Appliquer les limites d'exécution côté backend. CA : Dépassement passe le run à `failed` avec une raison explicite et une trace d'audit.
 - TASK-029 : Diffuser les changements via PostgreSQL LISTEN/NOTIFY. CA : Notification reçue ; reconnexion gérée ; état récupérable.
 - TASK-030 : Tester l'intégration LISTEN/NOTIFY et la reconnexion SSE. CA : Tests stables en CI ; pas de doublon après reconnexion.
 
@@ -826,7 +826,7 @@ E9 possède les logs, les health checks, le journal d'audit et la lecture agrég
 ### TS-070 — Logs structurés · M · S · 🟦 PR #75
 structlog JSON, identifiant de corrélation par requête et par run, aucun secret ni contenu sensible dans les logs.
 - **CA1** : les logs sont structurés en JSON avec schéma stable et champs timestamp, level, service, environment, event, `correlation_id` et, lorsqu'applicable, `run_id/agent_id`.
-- **CA2** : les requêtes entrantes et les runs disposent d'identifiants de corrélation propagés entre API, worker et adaptateurs.
+- **CA2** : les adaptateurs LLM et outils propagent l'identifiant dans TS-031 et E6.
 - **CA3** : aucun secret, credential, token, contenu brut d'instruction ou donnée personnelle sensible n'est journalisé ; les champs sensibles sont masqués avant émission.
 - **CA4** : niveaux et destinations sont configurables sans perdre les erreurs ; les logs sont exploitables dans Docker Compose.
 - **CA5** : tests vérifient structure, propagation de corrélation et redaction.
@@ -856,7 +856,7 @@ structlog JSON, identifiant de corrélation par requête et par run, aucun secre
 
 ### US-070 — Historique d'exécution · M · S · ⬜
 En tant que CEO, je veux voir les runs d'un agent ou d'une tâche (durée, appels LLM, tokens, outils, erreurs), afin de diagnostiquer.
-- **CA1** : timeline agrège les événements persistés agent (E2), tâches pertinentes (E3 si exposées), runs/résultats (E4), usage LLM (E5), actions outils (E6) et audit (E9) avec source/type explicites ; aucun `task_id` requis dans le schéma de log.
+- **CA1** : timeline agrège les événements persistés agent (E2), tâches pertinentes (E3 si exposées), runs/résultats (E4), usage LLM (E5), actions outils (E6) et audit (E9) avec source/type explicites.
 - **CA2** : les adaptateurs LLM et outils propagent l'identifiant dans TS-031 et E6.
 - **CA3** : tri récent d'abord déterministe, pagination stable et filtres par type/période.
 - **CA4** : isolation agent et permissions serveur.
