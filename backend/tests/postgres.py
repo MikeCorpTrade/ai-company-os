@@ -14,12 +14,13 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
-from aicos.config import get_settings
+from aicos.config import MigrationSettings, get_settings
 from aicos.db import create_engine
+from aicos.db_role import APP_ROLE, configure_role
 
 BACKEND = Path(__file__).resolve().parents[1]
 CONNECT_TIMEOUT_SECONDS = 10
@@ -67,6 +68,28 @@ def disposable_database() -> Iterator[str]:
         yield make_url(server).set(database=name).render_as_string(hide_password=False)
     finally:
         asyncio.run(_execute(server, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+
+
+@contextmanager
+def app_role_url(owner_url: str) -> Iterator[str]:
+    """Rôle de connexion jetable, membre de ``aicos_app`` : il n'a que ses droits.
+
+    ``aicos_app`` est commun au serveur : les tests ne changent ni sa connexion ni son mot de passe.
+    """
+    role, password = f"aicos_pytest_app_{uuid4().hex}", uuid4().hex
+    asyncio.run(_execute(owner_url, f'CREATE ROLE "{role}" IN ROLE {APP_ROLE}'))
+    try:
+        settings = MigrationSettings(
+            database_url=SecretStr(owner_url), app_database_password=SecretStr(password)
+        )
+        asyncio.run(configure_role(settings, role))
+        yield (
+            make_url(owner_url)
+            .set(username=role, password=password)
+            .render_as_string(hide_password=False)
+        )
+    finally:
+        asyncio.run(_execute(owner_url, f'DROP ROLE "{role}"'))
 
 
 def alembic(url: str, *args: str) -> subprocess.CompletedProcess[str]:

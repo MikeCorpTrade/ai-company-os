@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aicos.db import create_engine
 from aicos.domain.agents import AgentRepository
-from tests.postgres import disposable_database, migrate
+from tests.postgres import app_role_url, disposable_database, migrate
 
 
 @pytest.fixture(scope="session")
@@ -20,6 +20,13 @@ def anyio_backend() -> str:
 def migrated_url() -> Iterator[str]:
     with disposable_database() as url:
         migrate(url, "upgrade", "head")
+        yield url
+
+
+@pytest.fixture(scope="session")
+def app_url(migrated_url: str) -> Iterator[str]:
+    """La même base, avec les seuls droits de l'API et du worker (TASK-141)."""
+    with app_role_url(migrated_url) as url:
         yield url
 
 

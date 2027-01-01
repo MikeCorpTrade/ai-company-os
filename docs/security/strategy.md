@@ -38,7 +38,14 @@ Livrée par l'EPIC E1 en **P1.5**, après le MVP fonctionnel et avant toute expo
 - Les outils de gouvernance (permissions, sécurité, budgets) **n'existent pas côté agent**. Le seul outil disponible est la demande d'approbation.
 - Un agent ne peut donc jamais modifier ses propres permissions, ni celles d'un autre.
 - **Permissions (TS-036)** : aucune par défaut ; catalogue fermé dans le code ; chaque attribution vise une seule BU, avec acteur, date et motif. `authorize` est appelé avant chaque action, sans mémoriser le résultat.
-- **Limites** : jusqu'à E1, toute personne ou tout programme qui atteint l'API locale peut accorder une permission. L'API et le worker partagent le même rôle PostgreSQL : c'est le code, vérifié par un test, qui prive le worker de l'écriture.
+- **Limites** : jusqu'à E1, toute personne ou tout programme qui atteint l'API locale peut accorder une permission. L'API et le worker partagent le rôle PostgreSQL `aicos_app` : c'est le code, vérifié par un test, qui prive le worker de l'écriture des permissions.
+
+### Rôles PostgreSQL (TASK-141)
+
+- L'API et le worker se connectent avec `aicos_app` : ni superutilisateur, ni propriétaire, sans DDL ni `DELETE`. Seul le service `migrate` reçoit les identifiants du propriétaire.
+- Les historiques (`agent_status_events`, instructions, modèles) n'acceptent que lecture et ajout ; les triggers restent une seconde barrière, que ce rôle ne peut pas désactiver.
+- Droits par table et règle pour une nouvelle table : [backend/README.md](../../backend/README.md#rôles-postgresql-task-141).
+- **Limite** : ce rôle peut encore ajouter de fausses lignes d'historique. Le chaînage de l'audit (TS-072) rendra une altération détectable.
 
 ### Approbations
 
