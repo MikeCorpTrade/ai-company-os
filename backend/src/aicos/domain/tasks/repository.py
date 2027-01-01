@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from aicos.domain.agents import AgentRepository
 from aicos.domain.agents.model import MAX_REASON_LENGTH, AgentPermission
+from aicos.domain.agents.permissions import authorize
 from aicos.domain.tasks.enums import DeliverableKind, ReviewStatus, TaskStatus, TransitionSource
 from aicos.domain.tasks.errors import (
     AgentNotAuthorizedError,
@@ -162,6 +163,58 @@ class TaskRepository:
         le dernier livrable ; passer de ``waiting_approval`` à ``assigned`` ou ``blocked`` le
         rejette.
         """
+        if source is TransitionSource.AGENT:
+            raise ValueError("un agent passe par retry_as_agent, qui contrôle ses droits")
+        return await self._change_status(
+            task_id,
+            to,
+            source=source,
+            actor=actor,
+            expected_version=expected_version,
+            reason=reason,
+            agent_id=agent_id,
+        )
+
+    async def retry_as_agent(
+        self, task_id: UUID, requester_id: UUID, *, expected_version: int, reason: str
+    ) -> TaskRecord:
+        """Relance une tâche ``failed`` à la demande d'un agent (ADR-0023 §1).
+
+        L'agent doit être en train d'agir et posséder ``tasks.retry`` sur la Business Unit de la
+        tâche. Elle revient en ``pending``, sans agent : seul le CEO peut ensuite l'assigner.
+        """
+        # Agent avant tâche. Le verrou retient aussi une désactivation ou une révocation.
+        await AgentRepository(self._session).lock_assignable(requester_id)
+        # La Business Unit d'une tâche ne change jamais : la lire sans verrou suffit.
+        task = await self._read(task_id)
+        unit = await self._session.scalar(
+            select(_units.c.code).where(_units.c.id == task.business_unit_id)
+        )
+        decision = await authorize(
+            self._session, requester_id, Capability.TASKS_RETRY, cast(str, unit)
+        )
+        if not decision.allowed:
+            raise AgentNotAuthorizedError(requester_id)
+        return await self._change_status(
+            task_id,
+            TaskStatus.PENDING,
+            source=TransitionSource.AGENT,
+            actor=f"agent:{requester_id}",
+            expected_version=expected_version,
+            reason=reason,
+        )
+
+    async def _change_status(
+        self,
+        task_id: UUID,
+        to: TaskStatus,
+        *,
+        source: TransitionSource,
+        actor: str,
+        expected_version: int | None,
+        reason: str | None,
+        agent_id: UUID | None = None,
+    ) -> TaskRecord:
         assigning = to is TaskStatus.ASSIGNED
         assignee = agent_id
         if assigning:
@@ -171,8 +224,9 @@ class TaskRepository:
                 await AgentRepository(self._session).lock_assignable(assignee)
 
         task = await self._read(task_id, lock=True)
-        by_ceo = source is TransitionSource.CEO
-        if (by_ceo or expected_version is not None) and expected_version != task.version:
+        # CEO et agent décident d'après ce qu'ils ont lu.
+        decided = source in {TransitionSource.CEO, TransitionSource.AGENT}
+        if (decided or expected_version is not None) and expected_version != task.version:
             raise TaskVersionConflictError(task_id, expected=expected_version, current=task.version)
         if not is_allowed(task.status, to, source):
             raise InvalidTaskTransitionError(task_id, current=task.status, to=to, source=source)

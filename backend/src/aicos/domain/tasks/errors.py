@@ -71,8 +71,8 @@ class DeliverablePendingError(TaskError):
 
 
 class AgentNotAuthorizedError(TaskError):
-    """L'agent n'a pas ``tasks.read`` dans la Business Unit de la tâche."""
+    """L'agent n'a pas la capacité exigée dans la Business Unit de la tâche."""
 
     def __init__(self, agent_id: UUID) -> None:
         self.agent_id = agent_id
-        super().__init__(f"Agent sans accès à la Business Unit de la tâche : {agent_id}")
+        super().__init__(f"Agent non autorisé dans la Business Unit de la tâche : {agent_id}")

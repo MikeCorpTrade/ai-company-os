@@ -75,7 +75,7 @@ class Task(Base):
     status_changed_by: Mapped[str] = mapped_column(String(120))
     status_source: Mapped[TransitionSource] = mapped_column(varchar_enum(TransitionSource, 16))
     status_reason: Mapped[str | None] = mapped_column(String(MAX_REASON_LENGTH))
-    # Relances du CEO après un échec. Distinct des tentatives d'un run (ADR-0020).
+    # Relances après un échec, par le CEO ou un agent. Distinct des tentatives d'un run (ADR-0020).
     relaunch_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     version: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
     created_by: Mapped[str] = mapped_column(String(120))

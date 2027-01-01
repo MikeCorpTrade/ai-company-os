@@ -96,6 +96,7 @@ def test_catalog_is_exactly_the_approved_one() -> None:
     assert {item.value: info.risk.value for item, info in CATALOG.items()} == {
         "tasks.read": "low",
         "tasks.create": "medium",
+        "tasks.retry": "medium",
         "memory.read": "low",
         "approvals.request": "low",
     }

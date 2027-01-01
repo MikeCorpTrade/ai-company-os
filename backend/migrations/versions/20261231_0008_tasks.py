@@ -83,7 +83,8 @@ def upgrade() -> None:
             name=op.f("ck_tasks_status"),
         ),
         sa.CheckConstraint(
-            "status_source IN ('ceo', 'rule', 'runtime')", name=op.f("ck_tasks_status_source")
+            "status_source IN ('ceo', 'agent', 'rule', 'runtime')",
+            name=op.f("ck_tasks_status_source"),
         ),
         sa.CheckConstraint(r"status_reason ~ '\S'", name=op.f("ck_tasks_status_reason_not_blank")),
         sa.CheckConstraint(

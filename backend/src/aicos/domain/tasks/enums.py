@@ -16,10 +16,12 @@ class TaskStatus(StrEnum):
 
 
 class TransitionSource(StrEnum):
-    """Qui demande la transition (ADR-0021 §2)."""
+    """Qui demande la transition (ADR-0021 §2, ADR-0023 §1)."""
 
     # Commande du CEO, par l'API. Un outil d'agent n'utilise jamais cette valeur.
     CEO = "ceo"
+    # Agent qui relance une tâche en échec, par ``TaskRepository.retry_as_agent`` seulement.
+    AGENT = "agent"
     # Règle interne d'E3, par exemple l'agent désactivé (TASK-045).
     RULE = "rule"
     # Moteur d'exécution (E4).

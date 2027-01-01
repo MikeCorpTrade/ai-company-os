@@ -180,19 +180,22 @@ du processus entre les deux le perd, et la conservation est celle des logs du co
 
 Domaine seulement : l'API arrive avec US-020. `aicos.domain.tasks.TaskRepository` est la seule porte
 d'écriture ; la matrice complète est dans l'[ADR-0021 §2](../docs/adr/0021-task-run-llm-audit-contracts.md),
-et un test la compare au code (`transitions.py`).
+complétée par l'ADR-0023 §1 pour la relance, et un test la compare au code (`transitions.py`).
 
-- **Demandeur** : `ceo` (commande de l'API), `rule` (règle interne) ou `runtime` (moteur, E4). Toute
+- **Demandeur** : `ceo` (commande de l'API), `agent` (relance seulement), `rule` (règle interne) ou `runtime` (moteur, E4). Toute
   transition absente de la matrice est refusée sans rien modifier.
 - **`blocked → in_progress`** : réservé au moteur, pour reprendre un run lui-même `blocked`. Sinon,
   la tâche repasse par `assigned`. La présence de ce run sera vérifiée avec TS-023.
-- **Version** : obligatoire pour le CEO ; une version périmée lève `TaskVersionConflictError`.
+- **Version** : obligatoire pour le CEO et pour un agent ; une version périmée lève `TaskVersionConflictError`.
 - **Motif** : obligatoire pour bloquer, échouer, annuler, rejeter un livrable et relancer.
 - **Assignation** : agent actif, avec `tasks.read` sur la Business Unit de la tâche. Une
   désactivation ou une révocation simultanée attend la fin de l'assignation.
 - **Livrable** : `result` (résumé) ou `document` (résumé et référence `https://` ou chemin relatif).
   Un seul attend une décision à la fois ; `completed` l'approuve, une nouvelle assignation le rejette.
-- **Relance** : `failed → pending`, par le CEO seul ; l'agent est retiré et `relaunch_count` augmente.
+- **Relance** : `failed → pending` ; l'agent assigné est retiré et `relaunch_count` augmente. Le CEO peut
+  toujours relancer. Un agent passe par `retry_as_agent` : il doit être en train d'agir et avoir
+  `tasks.retry` sur la Business Unit de la tâche. Il ne peut pas l'assigner : elle attend le CEO.
+- **Business Unit** : facultative à la création ; sans choix, la tâche est rattachée à `hq`.
 - **Business Units** : `hq` et les codes déjà présents dans les permissions, repris par la migration
   `0008`. Aucun écran ne permet encore d'en ajouter.
 

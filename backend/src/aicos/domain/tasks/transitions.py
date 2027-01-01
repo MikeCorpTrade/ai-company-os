@@ -1,4 +1,4 @@
-"""Matrice des transitions d'une tâche (ADR-0021 §2). Toute paire absente est refusée.
+"""Matrice des transitions d'une tâche (ADR-0021 §2, ADR-0023 §1). Toute paire absente est refusée.
 
 ``blocked → in_progress`` ne sert qu'au moteur, pour reprendre un run lui-même ``blocked``. Une
 tâche bloquée par le CEO ou par une règle n'a plus de run : elle repasse par ``assigned``.
@@ -10,6 +10,7 @@ from aicos.domain.tasks.enums import TaskStatus as S
 from aicos.domain.tasks.enums import TransitionSource
 
 _CEO = TransitionSource.CEO
+_AGENT = TransitionSource.AGENT
 _RULE = TransitionSource.RULE
 _RUNTIME = TransitionSource.RUNTIME
 
@@ -35,7 +36,7 @@ TRANSITIONS: Mapping[tuple[S, S], frozenset[TransitionSource]] = {
     (S.BLOCKED, S.ASSIGNED): frozenset({_CEO}),
     (S.BLOCKED, S.IN_PROGRESS): frozenset({_RUNTIME}),
     (S.BLOCKED, S.CANCELLED): frozenset({_CEO, _RUNTIME}),
-    (S.FAILED, S.PENDING): frozenset({_CEO}),
+    (S.FAILED, S.PENDING): frozenset({_CEO, _AGENT}),
 }
 
 

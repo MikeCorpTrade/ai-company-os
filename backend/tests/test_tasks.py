@@ -35,9 +35,10 @@ from aicos.domain.tasks import (
 from aicos.domain.tasks.transitions import TRANSITIONS, is_allowed
 from aicos.governance.capabilities import Capability
 from tests.api_client import payload
+from tests.postgres import LIVE_WORKER
 
 S = TaskStatus
-CEO, RULE, RUNTIME = TransitionSource
+CEO, AGENT, RULE, RUNTIME = TransitionSource
 ADR = Path(__file__).resolve().parents[2] / "docs/adr/0021-task-run-llm-audit-contracts.md"
 RESULT = NewDeliverable(kind=DeliverableKind.RESULT, summary="Trois prospects qualifiés.")
 
@@ -126,6 +127,9 @@ def test_matrix_is_the_one_of_the_adr() -> None:
                     names[name] for name in cell.split(", ")
                 )
 
+    # Seul ajout de l'ADR-0023 §1 : la relance par un agent.
+    documented[S.FAILED, S.PENDING] |= {AGENT}
+
     assert set(targets) == set(TaskStatus)
     assert documented == TRANSITIONS
 
@@ -141,7 +145,8 @@ async def test_every_pair_and_every_source(
         await tasks.add_deliverable(task.id, RESULT)
     before = await reviews(session)
 
-    for to, source in itertools.product(TaskStatus, TransitionSource):
+    # La source ``agent`` a sa propre méthode, testée plus bas.
+    for to, source in itertools.product(TaskStatus, (CEO, RULE, RUNTIME)):
         agent = agent_id if to is S.ASSIGNED else None
         savepoint = await session.begin_nested()
         if is_allowed(current, to, source):
@@ -286,6 +291,101 @@ async def test_relaunch_is_traced_and_forgets_the_failed_execution(
     assert await reviews(session) == [(1, "rejected", "Exécution précédente abandonnée.")]
 
 
+async def make_retrier(session: AsyncSession, unit: str | None = "hq") -> UUID:
+    """Agent en train d'agir, avec ``tasks.retry`` dans ``unit``."""
+    agent_id = await make_agent(session, "Rita")
+    if unit is not None:
+        await grant_permission(
+            session, agent_id, Capability.TASKS_RETRY, unit, actor="ceo-local", reason="Besoin."
+        )
+    await session.execute(LIVE_WORKER)
+    await session.execute(
+        text("UPDATE agents SET status = 'working' WHERE id = :id"), {"id": agent_id}
+    )
+    return agent_id
+
+
+async def retry(tasks: TaskRepository, task: TaskRecord, requester: UUID) -> TaskRecord:
+    return await tasks.retry_as_agent(
+        task.id, requester, expected_version=task.version, reason="Panne passée."
+    )
+
+
+@pytest.mark.anyio
+async def test_authorized_agent_relaunches_the_same_task(
+    tasks: TaskRepository, session: AsyncSession
+) -> None:
+    failed = await task_in(tasks, S.FAILED, await make_agent(session))
+    requester = await make_retrier(session)
+
+    task = await retry(tasks, failed, requester)
+
+    assert (task.id, task.status, task.assignee_id) == (failed.id, S.PENDING, None)
+    assert (task.relaunch_count, task.version) == (1, failed.version + 1)
+    assert (task.status_source, task.status_changed_by) == (AGENT, f"agent:{requester}")
+    assert task.status_reason == "Panne passée."
+    assert task.status_changed_at > failed.status_changed_at
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", ["none", "other_unit", "revoked", "idle", "disabled", "unknown"])
+async def test_agent_without_the_right_cannot_relaunch(
+    tasks: TaskRepository, session: AsyncSession, case: str
+) -> None:
+    failed = await task_in(tasks, S.FAILED, await make_agent(session))
+    unit = {"none": None, "other_unit": "sales"}.get(case, "hq")
+    requester = await make_retrier(session, unit)
+    expected: type[Exception] = AgentNotAuthorizedError
+    if case == "revoked":
+        permission_id = await session.scalar(
+            text("SELECT id FROM agent_permissions WHERE capability = 'tasks.retry'")
+        )
+        assert permission_id is not None
+        await revoke_permission(session, requester, permission_id, actor="x", reason="Fin.")
+    elif case == "idle":
+        await session.execute(text("UPDATE agents SET status = 'idle'"))
+    elif case == "disabled":
+        await AgentRepository(session).disable(requester, actor="x", reason="Pause.")
+        expected = AgentDisabledError
+    elif case == "unknown":
+        requester, expected = uuid7(), AgentNotFoundError
+
+    with pytest.raises(expected):
+        await retry(tasks, failed, requester)
+    assert await tasks.get(failed.id) == failed
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("current", [s for s in TaskStatus if s is not S.FAILED])
+async def test_agent_relaunches_only_a_failed_task(
+    tasks: TaskRepository, session: AsyncSession, current: TaskStatus
+) -> None:
+    task = await task_in(tasks, current, await make_agent(session))
+    requester = await make_retrier(session)
+    with pytest.raises(InvalidTaskTransitionError):
+        await retry(tasks, task, requester)
+    assert await tasks.get(task.id) == task
+
+
+@pytest.mark.anyio
+async def test_agent_relaunch_needs_version_reason_and_its_own_method(
+    tasks: TaskRepository, session: AsyncSession
+) -> None:
+    failed = await task_in(tasks, S.FAILED, await make_agent(session))
+    requester = await make_retrier(session)
+    with pytest.raises(TaskVersionConflictError):
+        await tasks.retry_as_agent(
+            failed.id, requester, expected_version=failed.version - 1, reason="Motif."
+        )
+    with pytest.raises(TaskRequirementError):
+        await tasks.retry_as_agent(
+            failed.id, requester, expected_version=failed.version, reason=" "
+        )
+    with pytest.raises(ValueError, match="retry_as_agent"):
+        await move(tasks, failed, S.PENDING, source=AGENT)
+    assert await tasks.get(failed.id) == failed
+
+
 @pytest.mark.parametrize(
     "fields",
     [
@@ -397,3 +497,27 @@ async def test_agent_cannot_lose_its_access_during_an_assignment(
         task = await move(tasks, await tasks.get(task.id), S.PENDING)
         with pytest.raises((AgentDisabledError, AgentNotAuthorizedError)):
             await move(tasks, task, S.ASSIGNED, agent_id=agent_id)
+
+
+@pytest.mark.anyio
+async def test_right_cannot_be_revoked_during_an_agent_relaunch(
+    committing_engine: AsyncEngine,
+) -> None:
+    async with AsyncSession(committing_engine) as session, session.begin():
+        failed = await task_in(TaskRepository(session), S.FAILED, await make_agent(session))
+        requester = await make_retrier(session)
+        permission_id = await session.scalar(
+            text("SELECT id FROM agent_permissions WHERE capability = 'tasks.retry'")
+        )
+        assert permission_id is not None
+
+    async def revoke() -> None:
+        async with AsyncSession(committing_engine) as session, session.begin():
+            await revoke_permission(session, requester, permission_id, actor="x", reason="Fin.")
+
+    async with AsyncSession(committing_engine) as session, session.begin():
+        assert (await retry(TaskRepository(session), failed, requester)).status is S.PENDING
+        waiting = asyncio.create_task(revoke())
+        done, _ = await asyncio.wait({waiting}, timeout=0.3)
+        assert not done
+    await asyncio.wait_for(waiting, timeout=5)
