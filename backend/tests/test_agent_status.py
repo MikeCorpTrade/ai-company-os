@@ -320,10 +320,10 @@ async def test_threshold_must_be_positive(session: AsyncSession) -> None:
 
 
 async def test_api_shows_the_effective_status_and_never_sets_it(
-    committing_engine: AsyncEngine, migrated_url: str
+    committing_engine: AsyncEngine, app_url: str
 ) -> None:
     worker_id = uuid7()
-    async with running_api(migrated_url) as api:
+    async with running_api(app_url) as api:
         agent = await api.create()
         assert agent["status"] == "offline"
         async with AsyncSession(committing_engine) as session, session.begin():

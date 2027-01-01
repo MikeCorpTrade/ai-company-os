@@ -9,7 +9,8 @@ Variables d'environnement préfixées `AICOS_` (ou fichier `.env`, jamais commit
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `AICOS_DATABASE_URL` | **aucun (obligatoire, secret)** | URL PostgreSQL |
+| `AICOS_DATABASE_URL` | **aucun (obligatoire, secret)** | URL PostgreSQL : rôle `aicos_app` pour l'API et le worker, rôle propriétaire pour Alembic et `aicos-db-role` |
+| `AICOS_APP_DATABASE_PASSWORD` | **aucun (obligatoire pour `aicos-db-role`, secret)** | Mot de passe à donner à `aicos_app` ; jamais transmis à l'API ni au worker |
 | `AICOS_ENV` | `dev` | `dev`, `test` ou `prod` |
 | `AICOS_LOG_LEVEL` | `info` | `debug`, `info`, `warning` ou `error` ; les erreurs sortent toujours |
 | `AICOS_LOG_STREAM` | `stderr` | Sortie des logs techniques : `stderr` ou `stdout` |
@@ -248,7 +249,32 @@ Un nouveau module de modèles doit être importé dans `migrations/env.py`. `ale
 pas les contraintes `CHECK` : `tests/test_agent_migrations.py` compare la table migrée et le modèle
 dans le catalogue PostgreSQL.
 
-Dans Docker Compose, le service `migrate` exécute `alembic upgrade head` avant l'API et le worker.
+Dans Docker Compose, le service `migrate` exécute `alembic upgrade head`, puis `aicos-db-role`, avant
+l'API et le worker.
+
+### Rôles PostgreSQL (TASK-141)
+
+| Rôle | Utilisé par | Droits |
+|---|---|---|
+| `POSTGRES_USER` | `migrate` seulement | Propriétaire de la base |
+| `aicos_app` | API et worker | Ceux du tableau suivant ; aucun DDL, aucun `DELETE`, ne possède rien |
+
+| Tables | Droits de `aicos_app` |
+|---|---|
+| `agents`, `tasks`, `workers` | Lecture, ajout, modification |
+| `agent_permissions` | Lecture, ajout ; modification des seules colonnes de révocation |
+| `deliverables` | Lecture, ajout ; modification des seules colonnes de validation |
+| `agent_instruction_versions`, `agent_model_configs`, `agent_status_events` | Lecture, ajout |
+| `business_units`, `llm_models`, `llm_providers` | Lecture |
+| `alembic_version`, `schema_info` | Aucun |
+
+- La migration `0009` crée le rôle et donne ses droits. `aicos-db-role` lui donne sa connexion et son mot
+  de passe ; la relancer est sans risque, et c'est ainsi qu'une base existante est mise à niveau.
+- **Nouvelle table** : sa migration accorde elle-même les droits nécessaires (`GRANT … TO aicos_app`), puis
+  `tests/test_db_role.py` les déclare. Ce test échoue si une table est oubliée ou a un droit de trop.
+- Un `SELECT … FOR UPDATE` ou `FOR SHARE` exige un droit de modification sur la table.
+- Dans les tests, l'API, le worker et le repository des tâches n'ont que ces droits. Les autres tests de
+  repository gardent le rôle propriétaire, pour prouver que les triggers refusent aussi ses écritures.
 
 ## Tests
 

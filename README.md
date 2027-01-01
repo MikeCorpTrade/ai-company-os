@@ -49,14 +49,17 @@ Next.js · TypeScript · Tailwind · shadcn/ui · Recharts — FastAPI · Pydant
 Prérequis : Docker Engine et le plugin Compose (pas Docker Desktop, voir [licences](docs/licenses.md)).
 
 ```bash
-cp .env.example .env        # puis remplacer POSTGRES_PASSWORD (openssl rand -hex 32)
+cp .env.example .env        # puis remplacer les deux mots de passe (openssl rand -hex 32, deux fois)
 docker compose --profile core up -d --build --wait   # db, migrations, api, worker, dashboard
 curl http://127.0.0.1:8000/healthz                   # API ; dashboard sur http://127.0.0.1:3000
 docker compose --profile core down                   # arrêt (-v efface aussi la base)
 ```
 
 - `make up` et `make down` sont les raccourcis des commandes de démarrage et d'arrêt.
-- Le service `migrate` applique `alembic upgrade head` avant le démarrage de l'API et du worker.
+- Le service `migrate` applique les migrations, puis prépare le rôle PostgreSQL `aicos_app`, avant le
+  démarrage de l'API et du worker.
+- **Installation antérieure au 2027-01-01** : ajouter `POSTGRES_APP_PASSWORD` au fichier `.env`, avec une
+  nouvelle valeur, puis lancer `make up`. Les données sont conservées.
 - Seuls l'API et le dashboard sont publiés, sur `127.0.0.1` uniquement ; PostgreSQL ne l'est pas.
   En développement, `docker compose -f compose.yaml -f compose.dev.yaml --profile core up -d`
   le publie sur `127.0.0.1:5432` (pour `psql` ou `uv run alembic …` depuis l'hôte).

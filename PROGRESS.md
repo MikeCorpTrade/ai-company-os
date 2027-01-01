@@ -73,7 +73,9 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-**TS-021 — Machine à états des tâches** (E3), PR brouillon #77 : matrice de l'ADR-0021, migration 0008 (`business_units`, `tasks`, `deliverables`), livrables, relance par le CEO ou par un agent qui a `tasks.retry`. Domaine seulement, sans API ni écran. 755 tests backend verts le 2027-01-01.
+**TASK-141 — Rôle PostgreSQL applicatif** (E9), en cours : l'API et le worker se connectent en `aicos_app`, sans DDL ni `DELETE` ; migration 0009 et commande `aicos-db-role`, lancées par `migrate`. Avant le prochain `make up`, ajouter `POSTGRES_APP_PASSWORD` au `.env`.
+
+**TS-021 — Machine à états des tâches** (E3), PR #77 mergée dans `develop` le 2027-01-01 : matrice de l'ADR-0021, migration 0008 (`business_units`, `tasks`, `deliverables`), livrables, relance par le CEO ou par un agent qui a `tasks.retry`. Domaine seulement, sans API ni écran. 755 tests backend verts le 2027-01-01. Reste : `qa:ok`, puis la release vers `main`.
 
 **TS-070 — Logs structurés** (E9), PR #75 mergée dans `develop` le 2026-12-31. Reste : test du CEO et `qa:ok`, puis la release vers `main`.
 
@@ -90,7 +92,7 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 - Aucun bug applicatif bloquant.
 - **Disque de la VM** : 2,7 Go libres le 2026-12-31, sous le seuil d'alerte de 3 Go (cible : 5 Go, TS-011). Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
 - **API sans login** : la garde TS-014 bloque les pages web hostiles, mais tout programme local peut écrire dans l'API, permissions comprises, jusqu'à E1.
-- **Permissions (TS-036)** : les Business Units n'existent pas encore en base ; la migration 0008 (TS-021, PR #77) les crée à partir des codes déjà utilisés.
+- **Permissions (TS-036)** : les Business Units existent en base depuis la migration 0008 (TS-021), à partir des codes déjà utilisés ; aucun écran ne permet d'en ajouter.
 - **Audit (TS-029)** : un événement est perdu si l'API s'arrête entre le commit et le log, jusqu'à TS-072. Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
 - **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. Les écrans d'agents l'utilisent depuis TASK-064 ; leurs tests couvrent le focus après annulation et après succès, pas ce cas précis.
 - **Primitives** : 30 tests Chromium, lancés en CI avec la PR #52. Lecteur d'écran, Firefox, Safari et tactile non testés.
@@ -102,7 +104,7 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 
 ## Prochaine tâche à réaliser
 
-1. **Claude** : finir TS-021 (PR #77) ; ensuite, sur accord du CEO, TASK-141 (rôle PostgreSQL séparé, requis avant TS-022 et TS-072) ou TS-031 (E5). E4 suit en vague 5.
+1. **Claude** : finir TASK-141 (rôle PostgreSQL séparé, requis avant TS-022 et TS-072) ; ensuite, sur accord du CEO, TS-022 (E3) ou TS-031 (E5). E4 suit en vague 5.
 2. **PO** : accepter US-013 et TS-034 ; répondre aux questions ouvertes de [docs/vague-4.md](docs/vague-4.md).
 3. **PO, questions plus anciennes** : critères absents du miroir (US-072 à 077, TS-078 à 084), `responsibilities` dans le CA1 de TS-028, thème présent dans TS-062 et TS-078, rattachement d'un agent à une Business Unit, autres écarts de l'audit d'interface, story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).

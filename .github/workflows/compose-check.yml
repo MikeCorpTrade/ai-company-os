@@ -75,6 +75,7 @@ jobs:
       POSTGRES_USER: aicos
       POSTGRES_DB: aicos
       POSTGRES_PASSWORD: ci-only
+      POSTGRES_APP_PASSWORD: ci-only-app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,6 +134,29 @@ jobs:
             grep -q 'validation error' start.log || { cat start.log; echo "::error::Échec inattendu."; exit 1; }
           done
           echo "✅ API et dashboard joignables depuis la machine seulement."
+      - name: Rôle applicatif de l'API et du worker, base existante comprise (TASK-141)
+        run: |
+          set -euo pipefail
+          sql() { docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atc "$1"; }
+          # Une requête de l'API et un heartbeat du worker réussissent avec ce rôle.
+          curl -fsS -o /dev/null http://127.0.0.1:8000/agents
+          [ "$(sql "SELECT count(*) > 0 FROM workers")" = "t" ] || { echo "::error::Aucun heartbeat."; exit 1; }
+          for svc in api worker; do
+            variables="$(docker compose exec -T "$svc" env)"
+            if grep -Eq '^(POSTGRES_|AICOS_APP_DATABASE_PASSWORD=)|:ci-only@' <<<"$variables"; then
+              echo "::error::$svc reçoit un identifiant du propriétaire."; exit 1
+            fi
+            role="$(docker compose exec -T "$svc" python -c 'import os,urllib.parse as u; print(u.urlsplit(os.environ["AICOS_DATABASE_URL"]).username)')"
+            [ "$role" = "aicos_app" ] || { echo "::error::$svc utilise le rôle $role."; exit 1; }
+          done
+          others="$(sql "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND usename <> 'aicos_app'")"
+          [ "$others" = "0" ] || { echo "::error::Une connexion n'utilise pas aicos_app."; exit 1; }
+          # Base d'avant TASK-141 : sans droits ni connexion pour le rôle, puis `up` la met à niveau.
+          docker compose --profile core stop api worker
+          docker compose --profile core run --rm --no-deps migrate alembic downgrade 0008
+          sql "ALTER ROLE aicos_app NOLOGIN PASSWORD NULL"
+          docker compose --profile core up -d --wait --wait-timeout 180
+          curl -fsS -o /dev/null http://127.0.0.1:8000/agents
       - name: Migrations dans le conteneur, CA2 (downgrade base puis upgrade head)
         run: |
           set -euo pipefail

@@ -86,6 +86,21 @@ class Settings(BaseSettings):
         return self
 
 
+class MigrationSettings(Settings):
+    """Réglages de ``aicos-db-role``, avec l'URL du rôle propriétaire (TASK-141)."""
+
+    # Repris tel quel dans l'URL de l'API et du worker : aucun caractère réservé.
+    app_database_password: SecretStr
+
+    @field_validator("app_database_password")
+    @classmethod
+    def _password_is_url_safe(cls, value: SecretStr) -> SecretStr:
+        if not re.fullmatch(r"[A-Za-z0-9._~-]+", value.get_secret_value()):
+            msg = "lettres, chiffres et . _ ~ - seulement (ex. openssl rand -hex 32)"
+            raise ValueError(msg)
+        return value
+
+
 class WorkerSettings(Settings):
     """Réglages du worker seul."""
 
@@ -171,6 +186,11 @@ def get_settings() -> Settings:
 def get_api_settings() -> ApiSettings:
     """Comme ``get_settings``, avec les réglages réseau obligatoires de l'API."""
     return ApiSettings()
+
+
+def get_migration_settings() -> MigrationSettings:
+    """Comme ``get_settings``, avec le mot de passe à donner au rôle applicatif."""
+    return MigrationSettings()
 
 
 def get_worker_settings() -> WorkerSettings:

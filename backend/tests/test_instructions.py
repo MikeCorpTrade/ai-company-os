@@ -40,8 +40,8 @@ async def agent_id(repo: AgentRepository) -> UUID:
 
 
 @pytest.fixture
-async def api(committing_engine: AsyncEngine, migrated_url: str) -> AsyncIterator[Api]:
-    async with running_api(migrated_url) as running:
+async def api(committing_engine: AsyncEngine, app_url: str) -> AsyncIterator[Api]:
+    async with running_api(app_url) as running:
         yield running
 
 

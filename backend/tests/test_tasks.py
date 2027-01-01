@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from aicos.db_role import APP_ROLE
 from aicos.domain.agents import AgentDisabledError, AgentNotFoundError, AgentRepository
 from aicos.domain.agents.ids import uuid7
 from aicos.domain.agents.permission_admin import grant_permission, revoke_permission
@@ -41,6 +42,13 @@ S = TaskStatus
 CEO, AGENT, RULE, RUNTIME = TransitionSource
 ADR = Path(__file__).resolve().parents[2] / "docs/adr/0021-task-run-llm-audit-contracts.md"
 RESULT = NewDeliverable(kind=DeliverableKind.RESULT, summary="Trois prospects qualifiés.")
+
+
+@pytest.fixture
+async def session(session: AsyncSession) -> AsyncSession:
+    """Mêmes droits que l'API et le worker : aucune route n'écrit encore les tâches (TASK-141)."""
+    await session.execute(text(f"SET LOCAL ROLE {APP_ROLE}"))
+    return session
 
 
 @pytest.fixture
