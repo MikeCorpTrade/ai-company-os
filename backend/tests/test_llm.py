@@ -434,6 +434,13 @@ async def test_broken_stream_ends_with_an_error(events: list[Any], code: str) ->
     assert len(server.requests) == 1  # un réessai répéterait le texte déjà reçu
 
 
+async def test_last_event_without_newline_is_read() -> None:
+    body = sse(delta(content="ok"), delta("stop"), done=False).text.rstrip()
+    *_, last = await Server(httpx.Response(200, text=body)).stream()
+    assert isinstance(last, ChatResponse)
+    assert last.text == "ok"
+
+
 async def test_stream_is_retried_before_its_first_event() -> None:
     server = Server(httpx.Response(503), sse(delta(content="ok"), delta("stop")))
     assert len(await server.stream()) == 2

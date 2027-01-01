@@ -466,6 +466,10 @@ async def _events(response: httpx.Response, call: _Call) -> AsyncIterator[bytes]
                 if data == b"[DONE]":
                     return
                 yield data
+    # Dernière ligne sans saut de ligne final.
+    data = buffer.removeprefix(b"data:").strip()
+    if buffer.startswith(b"data:") and data != b"[DONE]":
+        yield data
 
 
 def _merge(calls: dict[int, _WireToolCall], deltas: list[_WireToolCall]) -> None:
