@@ -666,7 +666,7 @@ Décision CEO : free tier distant (Groq, OpenRouter, Gemini) et/ou modèle Ollam
 - **CA5** : décision technique CTO documentée et validation CEO enregistrée avant activation du fournisseur en production.
 - *Dépend de* : TS-031 fournit l'interface d'intégration et les capacités attendues ; TS-032/033 fournissent les contraintes coûts/quotas. Cette décision précède toute activation réelle d'un fournisseur en production ; les tests de Vague 4 peuvent utiliser un faux fournisseur sans préjuger du choix final.
 
-### TS-031 — Interface `LLMProvider` et adaptateur OpenAI-compatible · M · M · ⬜
+### TS-031 — Interface `LLMProvider` et adaptateur OpenAI-compatible · M · M · 🟦 PR #82
 Chat, tool-calling, timeouts, réessais bornés ; usage normalisé.
 - **CA1** : interface LLMProvider typée pour génération, streaming/capacités, usage, tool-calling, timeout et erreurs.
 - **CA2** : adaptateur OpenAI-compatible configurable par référence de secret, sans secret exposé.
