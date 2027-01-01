@@ -73,7 +73,9 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Fonctionnalités en cours
 
-**TS-022 — Historique des tâches** (E3, TASK-023), PR #84 : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. Sans API de lecture (vague 5).
+**TS-072 — Journal d'audit chaîné** (E9, TASK-140), PR #85 : table `audit_log` (migration 0011) écrite dans la transaction de chaque commande, hash chaîné, `make audit` pour la vérifier. L'audit quitte la sortie standard de l'API.
+
+**TS-022 — Historique des tâches** (E3, TASK-023), PR #84 mergée dans `develop` le 2027-01-01 : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. Sans API de lecture (vague 5).
 
 **Revues IA** : PR #83 mergée dans `develop` le 2027-01-01, le workflow donne aux agents le diff complet dans un fichier. Vérifié sur la PR #84.
 
@@ -110,7 +112,7 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 
 ## Prochaine tâche à réaliser
 
-1. **Claude** : finir TS-022 (E3) ; ensuite, sur accord du CEO, TS-072 (E9). E4 suit en vague 5.
+1. **Claude** : finir TS-072 (E9, PR #85), dernière story de la vague 4. E4 suit en vague 5, sur un nouveau feu vert.
 2. **PO** : accepter US-013 et TS-034 ; répondre aux questions ouvertes de [docs/vague-4.md](docs/vague-4.md).
 3. **PO, questions plus anciennes** : critères absents du miroir (US-072 à 077, TS-078 à 084), `responsibilities` dans le CA1 de TS-028, thème présent dans TS-062 et TS-078, rattachement d'un agent à une Business Unit, autres écarts de l'audit d'interface, story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).

@@ -30,6 +30,7 @@ from aicos.domain.agents.instructions import (
     InstructionVersion,
     compare_contents,
 )
+from aicos.governance import audit
 from aicos.governance.audit import LOCAL_ACTOR, AuditEvent, AuditTarget, field_changes
 
 router = APIRouter(
@@ -59,12 +60,13 @@ def _created(
     action: str, version: InstructionVersion, response: Response, **details: object
 ) -> AuditEvent:
     response.headers["Location"] = f"/agents/{version.agent_id}/instructions/{version.id}"
-    facts = version.model_dump(include={"agent_id", "content_sha256", "comment"})
+    facts = version.model_dump(include={"content_sha256", "comment"})
     return AuditEvent(
         actor=LOCAL_ACTOR,
         action=action,
         target=AuditTarget(type="agent_instruction_version", id=version.id),
         version=version.number,
+        context={"agent_id": str(version.agent_id)},
         delta=field_changes(None, {**facts, **details}),
     )
 
@@ -81,7 +83,7 @@ async def create_instructions(
     """La version n'est pas activée : l'activation est une action distincte."""
     async with services.transaction() as session:
         version = await InstructionRepository(session).create(agent_id, payload, author=LOCAL_ACTOR)
-    services.audit.record(_created("agent.instructions_created", version, response))
+        await audit.append(session, _created("agent.instructions_created", version, response))
     return _read(version)
 
 
@@ -139,9 +141,8 @@ async def activate_instructions(
     async with services.transaction() as session:
         previous = await InstructionRepository(session).activate(agent_id, payload.version_id)
         agent = await AgentRepository(session).get(agent_id)
-    if previous != payload.version_id:
-        services.audit.record(
-            AuditEvent(
+        if previous != payload.version_id:
+            event = AuditEvent(
                 actor=LOCAL_ACTOR,
                 action="agent.instructions_activated",
                 target=AuditTarget(type="agent", id=agent_id),
@@ -151,7 +152,7 @@ async def activate_instructions(
                     {"active_instruction_version_id": payload.version_id},
                 ),
             )
-        )
+            await audit.append(session, event)
     return read_agent(agent)
 
 
@@ -192,7 +193,8 @@ async def restore_instructions(
         version = await InstructionRepository(session).restore(
             agent_id, version_id, author=LOCAL_ACTOR, comment=payload.comment
         )
-    services.audit.record(
-        _created("agent.instructions_restored", version, response, restored_from=version_id)
-    )
+        await audit.append(
+            session,
+            _created("agent.instructions_restored", version, response, restored_from=version_id),
+        )
     return _read(version)

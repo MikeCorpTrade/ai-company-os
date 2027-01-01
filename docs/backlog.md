@@ -823,7 +823,7 @@ structlog JSON, identifiant de corrélation par requête et par run, aucun secre
 - *Dépend de* : TS-070 pour corrélation et logs. PostgreSQL et worker sont des dépendances de readiness ; les fournisseurs externes sont rapportés séparément et ne rendent pas le liveness faux.
 - *Tâches* : TASK-139.
 
-### TS-072 — Journal d'audit chaîné · M · M · ⬜
+### TS-072 — Journal d'audit chaîné · M · M · 🟦 PR #85
 `audit_log` append-only (aucun UPDATE ni DELETE accordé au rôle applicatif), chaîné par hash, avec une commande de vérification de la chaîne.
 - **CA1** : `audit_log` append-only ; le rôle runtime n'a que SELECT et INSERT sur `audit_log`, aucun UPDATE/DELETE.
 - **CA2** : avant/après conservés pour : état, niveau, département, superviseur, budget, modèle et ses réglages, capacité, Business Unit, identifiant de version. Pour nom, poste, description, responsabilités, objectifs et avatar : nom du champ seulement.

@@ -28,6 +28,7 @@ from aicos.domain.agents import (
     AgentState,
     AgentVersionConflictError,
 )
+from aicos.governance import audit
 from aicos.governance.audit import LOCAL_ACTOR, AuditEvent, AuditTarget, field_changes
 
 COMMON_ERRORS = documented_errors(
@@ -81,7 +82,7 @@ async def create_agent(
 ) -> AgentRead:
     async with services.transaction() as session:
         agent = await AgentRepository(session).create(payload.model_dump())
-    services.audit.record(_event("agent.created", agent, None))
+        await audit.append(session, _event("agent.created", agent, None))
     response.headers["Location"] = f"/agents/{agent.id}"
     return read_agent(agent)
 
@@ -150,8 +151,8 @@ async def update_agent(agent_id: UUID, payload: AgentUpdate, services: ServicesD
         after = await repository.update(
             agent_id, payload.changes(), expected_version=payload.expected_version
         )
-    if after.version != before.version:
-        services.audit.record(_event("agent.updated", after, before))
+        if after.version != before.version:
+            await audit.append(session, _event("agent.updated", after, before))
     return read_agent(after)
 
 
@@ -161,7 +162,7 @@ def _state_event(action: str, agent: AgentRecord, before: AgentState, reason: st
         action=action,
         target=AuditTarget(type="agent", id=agent.id),
         version=agent.version,
-        context={"reason": reason},
+        reason=reason,
         # Un agent supprimé a pu être actif ou désactivé : ``disabled_at`` le dit encore.
         delta=field_changes({"state": before}, {"state": agent.state}),
     )
@@ -183,10 +184,10 @@ async def disable_agent(
         agent, changed = await AgentRepository(session).disable(
             agent_id, actor=LOCAL_ACTOR, reason=payload.reason
         )
-    if changed:
-        services.audit.record(
-            _state_event("agent.disabled", agent, AgentState.ACTIVE, payload.reason)
-        )
+        if changed:
+            await audit.append(
+                session, _state_event("agent.disabled", agent, AgentState.ACTIVE, payload.reason)
+            )
     return read_agent(agent)
 
 
@@ -201,10 +202,10 @@ async def enable_agent(
     """Ne relance aucun travail. Déjà actif : aucun changement."""
     async with services.transaction() as session:
         agent, changed = await AgentRepository(session).enable(agent_id)
-    if changed:
-        services.audit.record(
-            _state_event("agent.enabled", agent, AgentState.DISABLED, payload.reason)
-        )
+        if changed:
+            await audit.append(
+                session, _state_event("agent.enabled", agent, AgentState.DISABLED, payload.reason)
+            )
     return read_agent(agent)
 
 
@@ -222,7 +223,9 @@ async def delete_agent(agent_id: UUID, payload: AgentDelete, services: ServicesD
         agent, changed = await AgentRepository(session).soft_delete(
             agent_id, actor=LOCAL_ACTOR, reason=payload.reason
         )
-    if changed:
-        before = AgentState.ACTIVE if agent.disabled_at is None else AgentState.DISABLED
-        services.audit.record(_state_event("agent.deleted", agent, before, payload.reason))
+        if changed:
+            before = AgentState.ACTIVE if agent.disabled_at is None else AgentState.DISABLED
+            await audit.append(
+                session, _state_event("agent.deleted", agent, before, payload.reason)
+            )
     return read_agent(agent)

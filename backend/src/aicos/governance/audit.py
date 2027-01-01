@@ -1,23 +1,49 @@
-"""Audit des mutations : événement, port ``AuditSink`` et implémentation en logs JSON (TS-029).
+"""Audit des mutations : événement, règles de conservation et écriture (TS-029, TS-072).
 
-Limite assumée jusqu'à TS-072 (journal ``audit_log`` en base) : l'événement est émis juste après le
-commit, donc un arrêt du processus entre les deux le perd.
+``append`` s'appelle dans la transaction de la mutation, en dernier : si l'audit échoue, la mutation
+est annulée. Chaque nouvelle commande du CEO ajoute son événement dans sa propre story.
 """
 
-import json
-import logging
-import sys
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any, Literal, Protocol, TextIO
-from uuid import UUID, uuid4
+from enum import Enum
+from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from aicos.logs import current_correlation_id
+from aicos.domain.agents.ids import uuid7
+from aicos.governance.audit_chain import Checkpoint, append_entry
+from aicos.logs import current_correlation_id, mask_secrets
 
 # Pas d'authentification avant E1 : l'acteur est fixé ici, jamais lu dans la requête.
 LOCAL_ACTOR = "ceo-local"
+
+# Seuls champs dont la valeur est conservée (TS-072 CA2). De tout autre champ, connu ou futur, il ne
+# reste que le nom : en ajouter un ici est une décision de confidentialité.
+KEPT_FIELDS = frozenset(
+    {
+        "state",
+        "level",
+        "department",
+        "supervisor_id",
+        "external_budget_cents",
+        "provider",
+        "model",
+        "model_id",
+        "model_config_id",
+        "temperature",
+        "max_output_tokens",
+        "capability",
+        "business_unit",
+        # Identifiants de version, et empreinte à la place du texte des instructions.
+        "active_instruction_version_id",
+        "restored_from",
+        "content_sha256",
+        "agent_id",
+    }
+)
 
 
 class _Frozen(BaseModel):
@@ -35,10 +61,9 @@ class FieldChange(_Frozen):
 
 
 class AuditEvent(_Frozen):
-    """Mutation validée en base. ``delta`` ne contient que les champs réellement modifiés."""
+    """Mutation à auditer. ``delta`` ne contient que les champs réellement modifiés."""
 
-    type: Literal["audit"] = "audit"
-    id: UUID = Field(default_factory=uuid4)
+    id: UUID = Field(default_factory=uuid7)
     occurred_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     # Même identifiant que les logs de la requête (TS-070).
     correlation_id: UUID | None = Field(default_factory=current_correlation_id)
@@ -46,31 +71,54 @@ class AuditEvent(_Frozen):
     action: str
     target: AuditTarget
     version: int
+    reason: str | None = None
     # Repères inchangés, utiles pour lire l'événement seul (agent concerné, capacité…).
     context: dict[str, str] = Field(default_factory=dict)
     delta: dict[str, FieldChange]
 
 
-class AuditSink(Protocol):
-    """Destination des événements. Appelée après le commit : une implémentation ne lève pas."""
+def stored_event(event: AuditEvent) -> dict[str, Any]:
+    """Ce qui est réellement écrit : valeurs de ``KEPT_FIELDS``, sinon le nom du champ seul."""
+    return {
+        "id": str(event.id),
+        "occurred_at": _plain(event.occurred_at),
+        "correlation_id": _plain(event.correlation_id),
+        "actor": event.actor,
+        "action": event.action,
+        "target": {"type": event.target.type, "id": str(event.target.id)},
+        "version": event.version,
+        "reason": None if event.reason is None else mask_secrets(event.reason),
+        "context": {key: value for key, value in event.context.items() if key in KEPT_FIELDS},
+        "changes": {
+            name: {"before": _plain(change.before), "after": _plain(change.after)}
+            for name, change in event.delta.items()
+            if name in KEPT_FIELDS
+        },
+        "changed_without_value": sorted(
+            name for name in (event.delta.keys() | event.context.keys()) if name not in KEPT_FIELDS
+        ),
+    }
 
-    def record(self, event: AuditEvent) -> None: ...
+
+def _plain(value: object) -> object:
+    """Valeur admise par l'encodage canonique ; tout autre type est refusé."""
+    if isinstance(value, Enum):
+        value = value.value
+    if value is None or isinstance(value, bool | int | str):
+        return value
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, float):
+        # Texte exact : l'écriture d'un flottant varie d'un langage à l'autre.
+        return repr(value)
+    if isinstance(value, datetime):
+        return value.astimezone(UTC).isoformat(timespec="microseconds")
+    raise TypeError(f"valeur non auditable : {type(value).__name__}")
 
 
-class JsonLogAuditSink:
-    """Écrit chaque événement sur une ligne JSON (sortie standard par défaut)."""
-
-    def __init__(self, stream: TextIO | None = None) -> None:
-        # Logger volontairement hors de la hiérarchie globale : ni doublon par propagation, ni
-        # niveau ou désactivation hérités de la configuration de journalisation d'uvicorn.
-        self._logger = logging.Logger("aicos.audit", logging.INFO)
-        self._logger.addHandler(logging.StreamHandler(stream or sys.stdout))
-
-    def record(self, event: AuditEvent) -> None:
-        # ASCII seul : sauts de ligne (U+2028 compris) et séquences de terminal sont échappés, un
-        # texte de profil ne peut donc pas fabriquer une fausse ligne.
-        line = json.dumps(event.model_dump(mode="json"), ensure_ascii=True)
-        self._logger.info("%s", line)
+async def append(session: AsyncSession, event: AuditEvent) -> Checkpoint:
+    """Écrit l'événement dans ``audit_log``, dans la transaction de la mutation."""
+    return await append_entry(session, stored_event(event))
 
 
 def field_changes(

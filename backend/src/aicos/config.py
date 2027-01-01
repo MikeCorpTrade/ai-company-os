@@ -74,7 +74,7 @@ class Settings(BaseSettings):
     llm_provider: LLMProviderName = LLMProviderName.NONE
 
     log_level: LogLevel = LogLevel.INFO
-    # Logs techniques ; l'audit reste sur la sortie standard.
+    # Logs techniques ; l'audit est en base (``audit_log``).
     log_stream: LogStream = LogStream.STDERR
 
     @model_validator(mode="after")

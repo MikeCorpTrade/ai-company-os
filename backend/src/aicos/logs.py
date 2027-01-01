@@ -8,7 +8,7 @@ jamais une phrase ; les données passent par ``extra``. Rien de sensible ne sort
   d'une erreur SQL contient les paramètres de la requête) ;
 - le texte d'une bibliothèque n'est pas repris, sauf celui d'uvicorn, dont les secrets sont masqués.
 
-Le journal d'audit (``governance.audit``) est distinct : il a son propre format et sa propre sortie.
+Le journal d'audit (``governance.audit``) est distinct : il est en base.
 """
 
 import logging
