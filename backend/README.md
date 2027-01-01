@@ -14,6 +14,7 @@ Variables d'environnement préfixées `AICOS_` (ou fichier `.env`, jamais commit
 | `AICOS_ENV` | `dev` | `dev`, `test` ou `prod` |
 | `AICOS_LOG_LEVEL` | `info` | `debug`, `info`, `warning` ou `error` ; les erreurs sortent toujours |
 | `AICOS_LOG_STREAM` | `stderr` | Sortie des logs techniques : `stderr` ou `stdout` |
+| `AICOS_LLM_KEY_<RÉFÉRENCE>` | aucun (secret) | Clé d'un fournisseur LLM, désignée par sa référence : `groq` lit `AICOS_LLM_KEY_GROQ` |
 | `AICOS_NETWORK_MODE` | **aucun (obligatoire pour l'API)** | `local` : écoute sur la boucle locale seulement. `container` : fixé par l'image Docker, écoute sur le réseau interne |
 | `AICOS_API_HOST` / `AICOS_API_PORT` | `127.0.0.1` / `8000` | Écoute de l'API |
 | `AICOS_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Noms acceptés dans l'en-tête `Host`, sans port ni joker |
@@ -176,6 +177,38 @@ comme l'agent d'une permission) et `delta` (avant et après, champs modifiés se
 
 Limite jusqu'à TS-072 (`audit_log` en base) : l'événement est écrit juste après le commit ; un arrêt
 du processus entre les deux le perd, et la conservation est celle des logs du conteneur.
+
+## Fournisseurs LLM (TS-031)
+
+`aicos.llm` contient le contrat commun (`contracts.py`), l'adaptateur des API compatibles OpenAI et un
+fournisseur factice. **Aucun fournisseur n'est encore branché** : le routeur et le Cost Guard (TS-032)
+devront précéder tout appel, et l'activation attend TS-030.
+
+- `chat` rend une réponse complète ; `stream` rend des morceaux de texte, puis cette même réponse.
+- **Outils** : chaque `ToolDefinition` porte un modèle Pydantic strict. Un appel inconnu, mal formé ou
+  tronqué est refusé ; un appel valide est rendu typé. L'autoriser et l'exécuter relèvent d'E6.
+- **Délai** : 60 s au plus pour tout l'appel, réessais compris.
+- **Réessais** : deux au plus, pour un débit dépassé ou une panne, jamais une fois la réponse commencée.
+  Si l'attente demandée dépasse 5 s, l'erreur est rendue avec `retry_at` et E4 décide.
+- **Secrets** : la configuration ne contient qu'une référence. Adresse en HTTPS, sauf vers la machine
+  elle-même ; aucune redirection suivie.
+- **Logs** : une ligne par appel (`llm.call`, `llm.call_failed` ou `llm.call_aborted`) avec fournisseur,
+  modèle, tokens, durée et corrélation. Jamais de message, de réponse, de clé ni de texte d'erreur du
+  fournisseur.
+- **Non enregistré** : la table `llm_calls` sera créée après TS-023.
+
+| `LLMError.kind` | Cause | `retryable` |
+|---|---|---|
+| `auth` | Clé absente, mal formée ou refusée | Non |
+| `rate_limited` | Débit dépassé | Oui |
+| `quota_exhausted` | Quota épuisé | Oui, à `retry_at` si elle est connue |
+| `timeout` | Délai total dépassé | Oui |
+| `unavailable` | Panne, connexion perdue ou flux interrompu | Oui |
+| `invalid_request` | Requête refusée, ou capacité absente | Non |
+| `provider_error` | Réponse invalide, trop grande ou redirigée | Seulement si la réponse était invalide |
+
+La distinction entre quota et débit repose sur le code d'erreur du fournisseur : à vérifier avec
+Cloudflare et Groq lors de TS-030.
 
 ## Tâches (TS-021)
 
