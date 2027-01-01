@@ -1,46 +1,98 @@
-# Audit backlog — corrections PO du 2027-01-01
+# Vague 4 — Préparation
 
-## Résumé
+*Rédigé le 2026-12-31 par le CTO. L'[ADR-0021](adr/0021-task-run-llm-audit-contracts.md)
+est accepté, précisé par l'[ADR-0023](adr/0023-po-backlog-corrections.md). Feu vert du CEO le 2026-12-31 pour un
+démarrage contrôlé. Mis à jour le 2027-01-01.*
 
-Les corrections demandées par le PO ont été reportées dans Notion et dans le miroir GitHub. Les décisions de référence sont consignées dans [ADR-0023](adr/0023-po-backlog-corrections.md), qui précise les parties concernées d'ADR-0021.
+## 1. État du backlog
 
-Ce document est un état de backlog/documentation, pas une preuve d'implémentation ou d'acceptation métier.
+Les écarts relevés le 2026-12-31 et le 2027-01-01 sont corrigés dans Notion par le PO, puis revérifiés par le CTO
+pour les stories de la vague 4, US-012, US-013, US-070 et TS-034. Les règles retenues sont dans l'ADR-0023.
 
-## Corrections appliquées
+| Story | État |
+|---|---|
+| TS-070 | Mergée dans `develop` (PR #75) ; reste le test du CEO et `qa:ok` |
+| TS-021 | En cours (PR #77) |
+| TASK-141, TS-022, TS-072, TS-031 | Non lancées ; chacune attend un accord du CEO |
 
-- **TS-021** : retry CEO toujours autorisé ; agent uniquement avec `tasks.retry` sur la BU de la tâche ; même tâche remise à `pending`, nouveau run créé par E4 en Vague 5 ; BU facultative à la saisie avec défaut `hq`, obligatoire en base.
-- **TS-034 / US-013 / TASK-045** : transaction E2/E3/E4 commune. E2 persiste état/auteur/date/motif et bloque les nouvelles assignations ; E3 bloque `assigned` et `in_progress`, sans toucher à `waiting_approval` ; E4 persiste une demande d'arrêt pour chaque run non terminé, traitée par le worker. Échec d'une étape = rollback ; répétition sans effet.
-- **TASK-143** : annulée, renommée avec préfixe « Annulée » et statut Notion `Blocked`.
-- **TS-022 / TASK-023** : événements pour les mutations présentes à la livraison ; les mutations futures écrivent leur événement dans leur propre story.
-- **TASK-141** : runtime non-superuser/non-owner, sans DDL ; SELECT/INSERT uniquement sur `agent_status_events`. TS-022 et TS-072 appliquent la même règle à leurs tables ; script de migration des bases existantes.
-- **TS-031 / TASK-135** : faux fournisseur uniquement sous `AICOS_ENV=test`, refusé partout ailleurs ; définitions d'outils transmises et appels validés par schéma ; exécution par E6.
-- **TS-032 / TASK-136** : `llm_calls` créée après TS-023, sans contenu des messages.
-- **TS-072 / TASK-140** : allowlist explicite before/after ; champs descriptifs limités au nom du champ ; checkpoint externe numéro/hash pour détecter la troncature.
-- **US-012** : CA4 simplifié, restriction des valeurs déléguée à TASK-140.
-- **TASK-063 / TASK-142** : TASK-063 sans historique ni dépendance TASK-077 ; TASK-142 porte l'affichage complet et ses états, reliée à US-070 et TS-083.
-- **US-021** : TASK-144 créée pour l'API de lecture.
-- **US-022 à US-026** : dépendances, DoR et DoD renseignées ; validation/rejet de livrable CEO-only.
-- **TASK-028** : dépassement → run `failed`.
-- **TS-027** : stratégie de tests renseignée.
-- **TS-041 à TS-043 et TS-050 à TS-051** : critères, DoR, DoD et tests renseignés ; Canonical IDs déjà présents et conservés.
+## 2. Questions encore ouvertes pour le PO
 
-## Gouvernance et statuts
+1. **US-020** : fixer les longueurs du titre et de la description (200 et 10 000 caractères dans TS-021).
+2. **TS-026** : les limites de délégation, d'appels LLM, de messages, de sous-tâches et de tokens n'ont plus de story.
+3. **US-024** : écrire qu'un prérequis annulé ne débloque pas la tâche (ADR-0021 §2).
+4. **Tâches manquantes** : TS-030, US-030, US-031 et US-071.
+5. **TS-085** : encore In Review.
 
-Aucun statut existant n'a été modifié, à l'exception de TASK-143 passée à `Blocked` comme demandé. TS-021 conserve son statut Notion actuel `In Review` ; ses propriétés GitHub ont été corrigées pour pointer vers la PR #77 et `feature/TS-021_machine-etats-taches`. La PR #77 est en brouillon : le statut `In Review` est donc à réconcilier lors d'une décision de statut séparée, car la consigne générale interdisait les changements de statut hors TASK-143.
+## 3. Clôture d'E2 et d'E34
 
-Aucune US/TS n'a été acceptée. Aucun code applicatif n'a été modifié. TASK-142 et TASK-144 restent des tâches Backlog.
+- **E2** : US-013 et TS-034 ont leur nouveau CA5 et n'attendent plus TASK-045. Le code livré le remplit ; le blocage
+  d'une assignation concurrente est testé. Le PO peut les accepter, puis clore E2.
+- **Limite** : réactiver un agent efface l'auteur et le motif de sa désactivation ; ils ne restent que dans les logs
+  d'audit, et ne seront durables qu'avec TS-072.
+- **E34** reste ouverte, sans bloquer E3. L'historique est porté par TASK-142, après TASK-077. TASK-063 ne
+  l'exige plus : `qa:ok` peut être posé sur la PR #58 après un test du CEO.
 
-## GitHub
+## 4. Plan de la vague 4
 
-Les PR #76, #78 et #79 n'ont pas été modifiées et ne doivent pas être mergées. Une nouvelle branche documentaire `docs/TS-011_backlog-alignment` est utilisée pour consolider les corrections dans une seule PR. Cette branche ne contient pas l'identifiant d'une story métier dans son nom.
+Trois flux, une seule PR avec migration à la fois, une seule suite de tests lourde à la fois.
 
-## Passage à l'implémentation
+### Ordre
 
-Avant de déclarer la Vague 4 prête :
-1. le CTO doit vérifier la cohérence des contrats et les implémenter ;
-2. les tests PostgreSQL doivent démontrer atomicité, rollback, concurrence et privilèges ;
-3. les règles d'audit doivent démontrer allowlist, redaction et checkpoint externe ;
-4. les faux fournisseurs doivent être refusés hors `AICOS_ENV=test` ;
-5. les critères des US/TS doivent être vérifiés puis acceptés manuellement par le CEO.
+| Étape | Flux A (E3) | Flux B (E5) | Flux C (E9) |
+|---|---|---|---|
+| 1 | TS-021 (migration) | TS-031 | TS-070 |
+| 2 | — | TS-031 (fin) | TASK-141, rôle applicatif (droits, migration) |
+| 3 | TS-022 (migration) | — | Préparation de TS-072, sans migration |
+| 4 | — | — | TS-072 (migration) |
 
-Les corrections de backlog ne valent pas validation de ces preuves.
+### Flux A : tâches
+
+| | TS-021 | TS-022 |
+|---|---|---|
+| **Branche** | `feature/TS-021_machine-etats-taches` | `feature/TS-022_historique-taches` |
+| **Fichiers** | `domain/tasks/` (nouveau), migration 0008 (`business_units`, `tasks`, `deliverables`), tests | `domain/tasks/`, migration `task_events`, tests |
+| **Risques** | Codes de Business Unit déjà utilisés dans les permissions ; matrice difficile à changer ensuite | Mutation sans événement ; donnée sensible dans un événement |
+| **Tests** | Toutes les paires d'états, livrable absent, versions concurrentes, migration aller et retour | Rollback commun, ordre, idempotence, refus de `UPDATE` et `DELETE` avec `aicos_app` |
+
+### Flux B : LLM
+
+- **Branche** : `feature/TS-031_llm-provider`. Aucune migration.
+- **Fichiers** : `llm/` (nouveau : interface, adaptateur, faux fournisseur), `config.py` (l'enum
+  `LLMProvider` change de nom), `pyproject.toml` et `uv.lock` (`httpx` passe en dépendance d'exécution), tests.
+- **Risques** : fuite de clé dans une erreur ou un log ; adresse de fournisseur non contrôlée ; réessais
+  multipliés avec ceux d'E4 ; appel réseau réel par erreur.
+- **Tests** : faux serveur HTTP local (401, 429, 5xx, délai dépassé, réponse invalide), réessais bornés,
+  masquage des clés, aucun accès réseau externe, faux fournisseur refusé hors `test`.
+
+### Flux C : logs et audit
+
+| | TS-070 | Rôle applicatif | TS-072 |
+|---|---|---|---|
+| **Branche** | `feature/TS-070_logs-structures` | `feature/TASK-141_role-applicatif` | `feature/TS-072_audit-chaine` |
+| **Fichiers** | Module de logs, `api/app.py`, `api/__main__.py`, `worker/`, `pyproject.toml` (structlog, licence à vérifier), tests | `compose.yaml`, `.env.example`, `config.py`, migration des droits, script pour les bases existantes, CI, `docs/security/strategy.md` | `governance/audit.py`, `api/services.py`, routes `agents`, `instructions`, `permissions` et `model_config`, migration `audit_log`, commande de vérification, tests |
+| **Risques** | Secret journalisé ; `correlation_id` perdu entre API et worker | API bloquée sur une base existante si le script n'est pas lancé ; droits oubliés sur une nouvelle table | Régression sur toutes les écritures d'E2 ; ajouts sérialisés |
+| **Tests** | Format JSON, propagation, masquage | Base neuve et base existante, refus de `UPDATE` et `DELETE`, stack Compose complète | Ajouts concurrents, ligne altérée ou supprimée, audit en échec = mutation annulée, restauration |
+
+### Conflits et conditions
+
+- `config.py`, `pyproject.toml` et `uv.lock` sont touchés par les flux B et C : la seconde PR se remet à
+  jour depuis `develop` avant sa revue.
+- TS-070 et TS-072 touchent `api/services.py`, l'un après l'autre.
+- **Disque** : 2,7 Go libres, sous le seuil d'alerte de 3 Go. À dégager avant tout build Docker (cible : 5 Go).
+- **Fin de vague** : checks verts, migrations testées dans les deux sens, puis vérification du CEO. E4
+  démarre à la vague 5, sur un nouveau feu vert.
+
+## 5. Décisions du CEO
+
+1. **ADR-0021 : validé le 2026-12-31.** Le CEO valide chaque livrable avant qu'une tâche soit terminée.
+2. **Rôle PostgreSQL séparé : accepté le 2026-12-31.** Un second mot de passe dans `.env` et un script à lancer
+   une fois sur la base existante.
+3. **Feu vert de la vague 4 : donné le 2026-12-31, pour un démarrage contrôlé.** TS-070 part seule ; les flux A et B
+   suivent après son bilan et les corrections du PO.
+
+4. **Fournisseur LLM (TS-030)** : Cloudflare Workers AI en principal, Groq en secours, choix révisable. À vérifier avant
+   l'activation : [comparaison des offres gratuites](llm-offres-gratuites.md).
+5. **Arbitrages du 2027-01-01** (ADR-0023) : relance par le CEO, ou par un agent qui a `tasks.retry` sur la Business
+   Unit ; `hq` par défaut ; audit avant/après limité à une liste de champs ; désactivation en une seule transaction,
+   sans file (TASK-143 annulée).
+6. **TS-021 : démarrée le 2026-12-31** à la demande du CEO (PR #77), après le merge de TS-070.
