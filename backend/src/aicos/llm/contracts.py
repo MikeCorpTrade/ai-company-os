@@ -5,7 +5,7 @@ et le Cost Guard (TS-032) avant d'atteindre un adaptateur. Rien n'est enregistr�
 échangés n'apparaissent ni dans ``repr`` ni dans une erreur.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal, Protocol, Self
@@ -172,7 +172,7 @@ class LLMError(Exception):
         # Utile à E4 : les réessais courts de l'adaptateur sont déjà épuisés.
         self.retryable = kind in _RETRYABLE if retryable is None else retryable
         self.retry_at = retry_at
-        # Tokens consommés malgré l'échec, à compter dans les quotas.
+        # Tokens consommés malgré l'échec, à compter dans les quotas ; ``None`` si inconnus.
         self.usage = usage
 
 
@@ -184,7 +184,9 @@ class LLMProvider(Protocol):
 
     async def chat(self, request: ChatRequest) -> ChatResponse: ...
 
-    def stream(self, request: ChatRequest) -> AsyncIterator[StreamEvent]: ...
+    def stream(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
+        """À fermer (``aclose``) si la lecture s'arrête avant la fin."""
+        ...
 
 
 def require_capabilities(

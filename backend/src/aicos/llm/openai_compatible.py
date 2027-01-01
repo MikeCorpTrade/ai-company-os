@@ -9,7 +9,7 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -154,6 +154,7 @@ class OpenAICompatibleProvider:
             async with self._open(call, _payload(request)) as response:
                 raw = b"".join([part async for part in _chunks(response, call)])
             body = _parse(_Body, raw)
+            call.record(body.usage)
             if not body.choices:
                 raise LLMError(ErrorKind.PROVIDER_ERROR, "invalid_response", retryable=True)
             choice = body.choices[0]
@@ -161,24 +162,22 @@ class OpenAICompatibleProvider:
                 choice.message.content,
                 choice.message.tool_calls or [],
                 choice.finish_reason,
-                body.usage,
             )
 
-    async def stream(self, request: ChatRequest) -> AsyncIterator[StreamEvent]:
+    async def stream(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
         require_capabilities(self._capabilities, request, streaming=True)
         call = _Call(self._code, request)
         payload = _payload(request) | {"stream": True, "stream_options": {"include_usage": True}}
         text: list[str] = []
         calls: dict[int, _WireToolCall] = {}
         finish_reason: str | None = None
-        usage: _WireUsage | None = None
         with call.logged():
             async with self._open(call, payload) as response:
                 async for data in _events(response, call):
                     body = _parse(_Body, data)
+                    call.record(body.usage)
                     if body.error is not None:
                         raise LLMError(ErrorKind.UNAVAILABLE, "stream_error")
-                    usage = body.usage or usage
                     for choice in body.choices[:1]:
                         finish_reason = choice.finish_reason or finish_reason
                         _merge(calls, choice.delta.tool_calls or [])
@@ -188,7 +187,7 @@ class OpenAICompatibleProvider:
             if finish_reason is None:
                 raise LLMError(ErrorKind.UNAVAILABLE, "stream_interrupted")
             yield call.finish(
-                "".join(text), [calls[index] for index in sorted(calls)], finish_reason, usage
+                "".join(text), [calls[index] for index in sorted(calls)], finish_reason
             )
 
     @asynccontextmanager
@@ -261,7 +260,7 @@ class _Call:
         self._provider = provider
         self._request = request
         self._started = time.monotonic()
-        self._usage: Usage | None = None
+        self.usage: Usage | None = None
         self.attempts = 0
 
     def remaining(self) -> float:
@@ -275,17 +274,19 @@ class _Call:
         except TimeoutError:
             raise LLMError(ErrorKind.TIMEOUT, "deadline_exceeded") from None
 
+    def record(self, usage: _WireUsage | None) -> None:
+        """Dès sa réception : la consommation compte même si la suite échoue."""
+        if usage is not None:
+            self.usage = Usage(
+                input_tokens=usage.prompt_tokens, output_tokens=usage.completion_tokens
+            )
+
     def finish(
         self,
         text: str | None,
         tool_calls: list[_WireToolCall],
         finish_reason: str | None,
-        usage: _WireUsage | None,
     ) -> ChatResponse:
-        if usage is not None:
-            self._usage = Usage(
-                input_tokens=usage.prompt_tokens, output_tokens=usage.completion_tokens
-            )
         reason = _FINISH_REASONS.get(finish_reason or "")
         if reason is None:
             raise self._invalid("invalid_response")
@@ -304,7 +305,7 @@ class _Call:
             text=text or None,
             tool_calls=calls,
             finish_reason=reason,
-            usage=self._usage,
+            usage=self.usage,
             latency_ms=self._elapsed_ms(),
         )
 
@@ -325,7 +326,7 @@ class _Call:
         return tuple(found.values())
 
     def _invalid(self, code: str) -> LLMError:
-        return LLMError(ErrorKind.PROVIDER_ERROR, code, retryable=True, usage=self._usage)
+        return LLMError(ErrorKind.PROVIDER_ERROR, code, retryable=True)
 
     def _elapsed_ms(self) -> int:
         return round((time.monotonic() - self._started) * 1000)
@@ -339,13 +340,13 @@ class _Call:
             "model": self._request.model,
             "attempts": self.attempts,
             "duration_ms": self._elapsed_ms(),
-            "input_tokens": self._usage.input_tokens if self._usage else None,
-            "output_tokens": self._usage.output_tokens if self._usage else None,
+            "input_tokens": self.usage.input_tokens if self.usage else None,
+            "output_tokens": self.usage.output_tokens if self.usage else None,
         }
 
 
 class _CallLog:
-    """Une ligne par appel, succès ou échec, avec la corrélation du contexte (TS-070)."""
+    """Ajoute l'usage connu à l'erreur et écrit une ligne par appel, corrélation comprise."""
 
     def __init__(self, call: _Call) -> None:
         self._call = call
@@ -363,6 +364,7 @@ class _CallLog:
         if exc is None:
             logger.info("llm.call", extra=fields)
         elif isinstance(exc, LLMError):
+            exc.usage = self._call.usage
             fields |= {"error_kind": exc.kind.value, "error_code": exc.code}
             logger.warning("llm.call_failed", extra=fields)
         else:

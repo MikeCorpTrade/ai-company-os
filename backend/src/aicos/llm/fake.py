@@ -1,6 +1,6 @@
 """Fournisseur factice et déterministe (TS-007, TS-031 CA4) : aucun réseau, tests seulement."""
 
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncGenerator, Iterable
 
 from aicos.config import Environment
 from aicos.llm.contracts import (
@@ -47,7 +47,7 @@ class FakeProvider:
     async def chat(self, request: ChatRequest) -> ChatResponse:
         return self._next(request, streaming=False)
 
-    async def stream(self, request: ChatRequest) -> AsyncIterator[StreamEvent]:
+    async def stream(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
         reply = self._next(request, streaming=True)
         if reply.text:
             # Deux morceaux dont la somme redonne le texte exact.

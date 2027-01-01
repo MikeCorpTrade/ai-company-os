@@ -417,8 +417,9 @@ async def test_stream_rebuilds_split_tool_calls() -> None:
 @pytest.mark.parametrize(
     ("events", "code"),
     [
-        ([delta(content="Bon")], "stream_interrupted"),
-        ([delta(content="Bon"), {"error": {"message": LEAK}}], "stream_error"),
+        ([delta(content="Bon") | {"usage": USAGE}], "stream_interrupted"),
+        ([delta(content="Bon") | {"usage": USAGE}, {"error": {"message": LEAK}}], "stream_error"),
+        ([delta(content="Bon") | {"usage": USAGE}, {"choices": "x"}], "invalid_response"),
     ],
 )
 async def test_broken_stream_ends_with_an_error(events: list[Any], code: str) -> None:
@@ -430,8 +431,24 @@ async def test_broken_stream_ends_with_an_error(events: list[Any], code: str) ->
                 received.append(event)
 
     assert received == [TextDelta(text="Bon")]
-    assert (failed.value.kind, failed.value.code) == (ErrorKind.UNAVAILABLE, code)
+    assert failed.value.code == code
+    assert failed.value.usage == Usage(input_tokens=12, output_tokens=3)
     assert len(server.requests) == 1  # un réessai répéterait le texte déjà reçu
+
+
+async def test_abandoned_stream_is_logged_and_closed(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    server = Server(sse(delta(content="Bon"), delta(content="jour"), delta("stop")))
+    async with server.provider() as provider:
+        events = provider.stream(ask())
+        assert await anext(events) == TextDelta(text="Bon")
+        await events.aclose()
+    assert "llm.call_aborted" in written_logs(caplog)
+
+
+async def test_usage_of_an_empty_response_is_kept() -> None:
+    error = await Server(httpx.Response(200, json={"choices": [], "usage": USAGE})).failure()
+    assert error.usage == Usage(input_tokens=12, output_tokens=3)
 
 
 async def test_last_event_without_newline_is_read() -> None:
