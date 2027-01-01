@@ -6,7 +6,7 @@ from pydantic import SecretStr, ValidationError
 
 from aicos.config import (
     Environment,
-    LLMProvider,
+    LLMProviderName,
     NetworkMode,
     Settings,
     WorkerSettings,
@@ -73,7 +73,7 @@ def test_no_secret_field_has_default() -> None:
 def test_llm_provider_defaults_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AICOS_DATABASE_URL", FAKE_URL)
 
-    assert get_settings().llm_provider is LLMProvider.NONE
+    assert get_settings().llm_provider is LLMProviderName.NONE
 
 
 def test_fake_llm_allowed_in_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -81,7 +81,7 @@ def test_fake_llm_allowed_in_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AICOS_ENV", "test")
     monkeypatch.setenv("AICOS_LLM_PROVIDER", "fake")
 
-    assert get_settings().llm_provider is LLMProvider.FAKE
+    assert get_settings().llm_provider is LLMProviderName.FAKE
 
 
 @pytest.mark.parametrize("env", [None, "dev", "prod"])

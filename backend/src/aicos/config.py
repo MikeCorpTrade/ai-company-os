@@ -34,8 +34,8 @@ class NetworkMode(StrEnum):
     CONTAINER = "container"
 
 
-class LLMProvider(StrEnum):
-    """Fournisseur LLM. Le fournisseur réel du MVP sera ajouté par TS-030."""
+class LLMProviderName(StrEnum):
+    """Fournisseur choisi par la configuration. Le fournisseur réel du MVP viendra avec TS-030."""
 
     NONE = "none"
     # Réponses factices déterministes, pour les tests E2E uniquement (TS-007).
@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     # Secret : pas de valeur par défaut (CA2).
     database_url: SecretStr
 
-    llm_provider: LLMProvider = LLMProvider.NONE
+    llm_provider: LLMProviderName = LLMProviderName.NONE
 
     log_level: LogLevel = LogLevel.INFO
     # Logs techniques ; l'audit reste sur la sortie standard.
@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _fake_llm_only_in_test(self) -> Self:
         """TS-007 : le fournisseur factice est refusé au démarrage hors ``AICOS_ENV=test``."""
-        if self.llm_provider is LLMProvider.FAKE and self.env is not Environment.TEST:
+        if self.llm_provider is LLMProviderName.FAKE and self.env is not Environment.TEST:
             msg = "AICOS_LLM_PROVIDER=fake n'est autorisé qu'avec AICOS_ENV=test"
             raise ValueError(msg)
         return self

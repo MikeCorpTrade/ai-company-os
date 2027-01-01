@@ -38,11 +38,18 @@ _CONTEXT_FIELDS = ("correlation_id", "run_id", "agent_id")
 _FIELDS = frozenset(
     {
         "agent_id",
+        "attempts",
         "duration_ms",
+        "error_code",
+        "error_kind",
         "error_type",
+        "input_tokens",
         "instruction_version_id",
         "method",
+        "model",
+        "output_tokens",
         "poll_interval_seconds",
+        "provider",
         "route",
         "signal",
         "sqlstate",
