@@ -5,7 +5,9 @@ par défaut (docs/licenses.md). ``AICOS_DATABASE_URL`` reste une URL PostgreSQL 
 (``postgresql://…``) : le driver est choisi ici, pas dans la configuration.
 """
 
-from sqlalchemy import MetaData
+from enum import StrEnum
+
+from sqlalchemy import Enum, MetaData
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -31,6 +33,21 @@ class Base(DeclarativeBase):
     """Base des modèles ORM : partage ``metadata`` et sa convention de nommage."""
 
     metadata = metadata
+
+
+def varchar_enum(enum: type[StrEnum], length: int) -> Enum:
+    """Enum Python stockée en ``varchar`` ; le ``CHECK`` est déclaré avec la table."""
+    return Enum(
+        enum,
+        native_enum=False,
+        create_constraint=False,
+        length=length,
+        values_callable=lambda members: [member.value for member in members],
+    )
+
+
+def in_enum(column: str, enum: type[StrEnum]) -> str:
+    return f"{column} IN ({', '.join(f"'{member.value}'" for member in enum)})"
 
 
 def async_database_url(raw_url: str) -> URL:

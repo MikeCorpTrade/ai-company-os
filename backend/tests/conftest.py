@@ -51,6 +51,7 @@ async def committing_engine(engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
         await connection.execute(
             text(
                 "TRUNCATE agents, agent_instruction_versions, agent_model_configs,"
-                " agent_permissions, agent_status_events, llm_models, llm_providers, workers"
+                " agent_permissions, agent_status_events, deliverables, llm_models, llm_providers,"
+                " tasks, workers"
             )
         )

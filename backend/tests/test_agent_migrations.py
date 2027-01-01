@@ -1,4 +1,4 @@
-"""Migrations ``0002`` à ``0007`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0008`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+import aicos.domain.tasks.model  # noqa: F401 (remplit ``metadata``)
 from aicos.db import create_engine, metadata
 from aicos.domain.agents.ids import uuid7
 from tests.postgres import BACKEND, alembic, disposable_database, migrate, server_url
@@ -169,7 +170,7 @@ def test_downgrade_0007_never_reactivates_an_agent(empty_url: str) -> None:
     migrate(empty_url, "upgrade", "0006")
     run(empty_url, INSERT_AGENT, {"id": uuid7(), "name": "Ada", "supervisor_id": None})
     run(empty_url, "UPDATE agents SET deleted_at = now()")
-    migrate(empty_url, "upgrade", "head")
+    migrate(empty_url, "upgrade", "0007")
     assert run(empty_url, "SELECT deleted_by FROM agents") == [("inconnu",)]
     run(empty_url, INSERT_AGENT, {"id": uuid7(), "name": "Bob", "supervisor_id": None})
     disable = "UPDATE agents SET disabled_at = {}, disabled_by = {}, disabled_reason = {}"
@@ -182,6 +183,35 @@ def test_downgrade_0007_never_reactivates_an_agent(empty_url: str) -> None:
 
     run(empty_url, disable.format("NULL", "NULL", "NULL"))
     migrate(empty_url, "downgrade", "0006")
+    migrate(empty_url, "upgrade", "head")
+
+
+def test_0008_takes_over_the_business_units_of_permissions(empty_url: str) -> None:
+    migrate(empty_url, "upgrade", "0007")
+    agent_id = uuid7()
+    run(empty_url, INSERT_AGENT, {"id": agent_id, "name": "Ada", "supervisor_id": None})
+    for capability, unit in (("tasks.read", "sales"), ("tasks.read", "hq"), ("kb.read", "sales")):
+        run(
+            empty_url,
+            "INSERT INTO agent_permissions"
+            " (id, agent_id, capability, business_unit, granted_by, grant_reason)"
+            " VALUES (:id, :agent_id, :capability, :unit, 'ceo-local', 'Besoin validé.')",
+            {"id": uuid7(), "agent_id": agent_id, "capability": capability, "unit": unit},
+        )
+    permissions = run(empty_url, "SELECT * FROM agent_permissions ORDER BY id")
+
+    migrate(empty_url, "upgrade", "head")
+    assert run(empty_url, "SELECT code FROM business_units ORDER BY code") == [("hq",), ("sales",)]
+    run(
+        empty_url,
+        "INSERT INTO tasks (id, business_unit_id, title, status_changed_by, status_source,"
+        " created_by) SELECT gen_random_uuid(), id, 'T', 'ceo-local', 'ceo', 'ceo-local'"
+        " FROM business_units",
+    )
+
+    migrate(empty_url, "downgrade", "0007")
+    assert not {"business_units", "tasks", "deliverables"} & tables(empty_url)
+    assert run(empty_url, "SELECT * FROM agent_permissions ORDER BY id") == permissions
     migrate(empty_url, "upgrade", "head")
 
 
@@ -231,6 +261,9 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
         ("llm_providers", 5, 2, 2),
         ("llm_models", 7, 3, 2),
         ("agent_model_configs", 8, 3, 3),
+        ("business_units", 3, 1, 2),
+        ("tasks", 14, 9, 4),
+        ("deliverables", 12, 9, 4),
     ],
 )
 async def test_model_and_migration_define_the_same_table(
