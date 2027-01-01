@@ -42,6 +42,7 @@ EXPECTED: dict[str, set[str]] = {
     "llm_models": READ,
     "llm_providers": READ,
     "schema_info": set(),
+    "task_events": APPEND,
     "tasks": WRITE,
     "workers": WRITE,
 }
@@ -160,6 +161,10 @@ def test_role_has_no_power_over_the_server_and_owns_nothing(app_url: str) -> Non
         "UPDATE agent_status_events SET reason = 'x'",
         "DELETE FROM agent_status_events",
         "DELETE FROM agents",
+        "ALTER TABLE task_events DISABLE TRIGGER append_only",
+        "TRUNCATE task_events",
+        "UPDATE task_events SET actor = 'x'",
+        "DELETE FROM task_events",
         "UPDATE agent_instruction_versions SET number = 2",
         "UPDATE agent_permissions SET capability = 'tasks.retry'",
         "UPDATE deliverables SET summary = 'x'",

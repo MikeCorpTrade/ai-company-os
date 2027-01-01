@@ -1,4 +1,4 @@
-"""Machine à états des tâches (TS-021, ADR-0021 §2)."""
+"""Machine à états et historique des tâches (TS-021, TS-022, ADR-0021 §2)."""
 
 import asyncio
 import itertools
@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aicos.db_role import APP_ROLE
@@ -33,8 +33,10 @@ from aicos.domain.tasks import (
     TaskVersionConflictError,
     TransitionSource,
 )
+from aicos.domain.tasks import repository as task_repository
 from aicos.domain.tasks.transitions import TRANSITIONS, is_allowed
 from aicos.governance.capabilities import Capability
+from aicos.logs import correlation_context
 from tests.api_client import payload
 from tests.postgres import LIVE_WORKER
 
@@ -118,6 +120,11 @@ async def reviews(session: AsyncSession) -> list[tuple[Any, ...]]:
     return [tuple(row) for row in rows]
 
 
+async def events(session: AsyncSession) -> list[dict[str, Any]]:
+    rows = await session.execute(text("SELECT * FROM task_events ORDER BY id"))
+    return [dict(row) for row in rows.mappings()]
+
+
 # --- Matrice
 
 
@@ -152,6 +159,7 @@ async def test_every_pair_and_every_source(
     if current is S.IN_PROGRESS:
         await tasks.add_deliverable(task.id, RESULT)
     before = await reviews(session)
+    history = await events(session)
 
     # La source ``agent`` a sa propre méthode, testée plus bas.
     for to, source in itertools.product(TaskStatus, (CEO, RULE, RUNTIME)):
@@ -161,11 +169,15 @@ async def test_every_pair_and_every_source(
             moved = await move(tasks, task, to, source=source, agent_id=agent)
             assert (moved.status, moved.status_source) == (to, source)
             assert moved.version == task.version + 1
+            added = (await events(session))[len(history) :]
+            assert [e["to_status"] for e in added if e["to_status"]] == [to]
+            assert {e["task_version"] for e in added} == {moved.version}
         else:
             with pytest.raises(InvalidTaskTransitionError):
                 await move(tasks, task, to, source=source, agent_id=agent)
             assert await tasks.get(task.id) == task
             assert await reviews(session) == before
+            assert await events(session) == history
         await savepoint.rollback()
 
 
@@ -468,7 +480,13 @@ async def test_two_commands_on_the_same_version(committing_engine: AsyncEngine) 
     assert results.count(None) == 1
     async with AsyncSession(committing_engine) as session:
         final = await TaskRepository(session).get(task.id)
+        history = await events(session)
     assert (final.version, final.status in results) == (2, True)
+    # La commande perdante ne laisse aucune trace.
+    assert [(e["task_version"], e["to_status"]) for e in history] == [
+        (1, S.BACKLOG),
+        (2, final.status),
+    ]
 
 
 @pytest.mark.anyio
@@ -529,3 +547,183 @@ async def test_right_cannot_be_revoked_during_an_agent_relaunch(
         done, _ = await asyncio.wait({waiting}, timeout=0.3)
         assert not done
     await asyncio.wait_for(waiting, timeout=5)
+
+
+# --- Historique (TS-022)
+
+
+@pytest.mark.anyio
+async def test_each_mutation_writes_its_event(tasks: TaskRepository, session: AsyncSession) -> None:
+    ada = await make_agent(session)
+    bob = await make_agent(session, "Bob")
+    correlation_id = uuid7()
+    with correlation_context(correlation_id):
+        task = await tasks.create(
+            NewTask(title="Titre privé", description="Texte privé"), actor="ceo-local"
+        )
+        task = await move(tasks, task, S.PENDING)
+        task = await move(tasks, task, S.ASSIGNED, agent_id=ada)
+        task = await move(tasks, task, S.IN_PROGRESS)
+        first = await tasks.add_deliverable(task.id, RESULT)
+        task = await move(tasks, task, S.WAITING_APPROVAL)
+        task = await move(tasks, task, S.ASSIGNED, agent_id=bob, reason="À refaire.")
+        task = await move(tasks, task, S.IN_PROGRESS)
+        task = await move(tasks, task, S.FAILED, reason="Délai dépassé.")
+        task = await move(tasks, task, S.PENDING, source=CEO)
+        task = await move(tasks, task, S.ASSIGNED, agent_id=bob)
+        task = await move(tasks, task, S.IN_PROGRESS)
+        second = await tasks.add_deliverable(task.id, RESULT)
+        task = await move(tasks, task, S.WAITING_APPROVAL, S.COMPLETED)
+    other = await tasks.create(NewTask(title="T"), actor="ceo-local")
+    await move(tasks, other, S.CANCELLED)
+
+    history = await events(session)
+    fields = ("type", "from_status", "to_status", "from_assignee_id", "to_assignee_id")
+    assert [
+        (*(e[name] for name in fields), e["deliverable_id"], e["task_version"], e["relaunch_count"])
+        for e in history
+    ] == [
+        ("created", None, "backlog", None, None, None, 1, 0),
+        ("status_changed", "backlog", "pending", None, None, None, 2, 0),
+        ("assigned", "pending", "assigned", None, ada, None, 3, 0),
+        ("status_changed", "assigned", "in_progress", ada, ada, None, 4, 0),
+        ("deliverable_submitted", None, None, None, None, first.id, 4, 0),
+        ("status_changed", "in_progress", "waiting_approval", ada, ada, None, 5, 0),
+        ("deliverable_rejected", None, None, None, None, first.id, 6, 0),
+        ("assigned", "waiting_approval", "assigned", ada, bob, None, 6, 0),
+        ("status_changed", "assigned", "in_progress", bob, bob, None, 7, 0),
+        ("status_changed", "in_progress", "failed", bob, bob, None, 8, 0),
+        ("relaunched", "failed", "pending", bob, None, None, 9, 1),
+        ("assigned", "pending", "assigned", None, bob, None, 10, 1),
+        ("status_changed", "assigned", "in_progress", bob, bob, None, 11, 1),
+        ("deliverable_submitted", None, None, None, None, second.id, 11, 1),
+        ("status_changed", "in_progress", "waiting_approval", bob, bob, None, 12, 1),
+        ("deliverable_approved", None, None, None, None, second.id, 13, 1),
+        ("status_changed", "waiting_approval", "completed", bob, bob, None, 13, 1),
+        ("created", None, "backlog", None, None, None, 1, 0),
+        ("cancelled", "backlog", "cancelled", None, None, None, 2, 0),
+    ]
+    assert [e["correlation_id"] for e in history] == [correlation_id] * 17 + [None] * 2
+    assert {e["task_id"] for e in history[:17]} == {task.id}
+    times = [e["occurred_at"] for e in history]
+    assert times == sorted(times)
+    assert times[0].utcoffset() is not None
+    # Auteur, demandeur et motif de chaque décision.
+    submitted, rejected, reassigned = history[4], history[6], history[7]
+    assert (submitted["actor"], submitted["source"]) == (f"agent:{ada}", RUNTIME)
+    for event in (rejected, reassigned):
+        assert (event["actor"], event["source"]) == ("ceo-local", CEO)
+        assert event["reason"] == "À refaire."
+    # Aucun texte de la tâche ni du livrable.
+    assert "privé" not in str(history)
+    assert RESULT.summary not in str(history)
+
+
+@pytest.mark.anyio
+async def test_agent_relaunch_is_signed_by_the_agent(
+    tasks: TaskRepository, session: AsyncSession
+) -> None:
+    failed = await task_in(tasks, S.FAILED, await make_agent(session))
+    requester = await make_retrier(session)
+    await retry(tasks, failed, requester)
+    event = (await events(session))[-1]
+    assert (event["type"], event["source"], event["actor"]) == (
+        "relaunched",
+        AGENT,
+        f"agent:{requester}",
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "leak",
+    [
+        "password=azerty-123",
+        "Mot de passe : azerty-123",
+        "https://moi:azerty-123@exemple.fr",
+        "ghp_azerty1234567890",
+        "sk-azerty1234567890",
+    ],
+)
+async def test_secrets_in_a_reason_are_masked(
+    tasks: TaskRepository, session: AsyncSession, leak: str
+) -> None:
+    task = await tasks.create(NewTask(title="T"), actor="ceo-local")
+    await move(tasks, task, S.CANCELLED, reason=f"Abandon, {leak}")
+    reason = (await events(session))[-1]["reason"]
+    assert "azerty" not in reason
+    assert reason.startswith("Abandon, ")
+
+    # Le masque peut allonger le texte au-delà de la colonne.
+    task = await tasks.create(NewTask(title="T"), actor="ceo-local")
+    await move(tasks, task, S.CANCELLED, reason=("token=a " * 63)[:500])
+    assert len((await events(session))[-1]["reason"]) == 500
+
+
+@pytest.mark.anyio
+async def test_mutation_and_event_succeed_or_fail_together(
+    committing_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def state() -> tuple[list[tuple[Any, ...]], list[dict[str, Any]]]:
+        async with AsyncSession(committing_engine) as session:
+            rows = await session.execute(text("SELECT status, version FROM tasks"))
+            return [tuple(row) for row in rows], await events(session)
+
+    async with AsyncSession(committing_engine) as session, session.begin():
+        task = await TaskRepository(session).create(NewTask(title="T"), actor="ceo-local")
+    before = await state()
+    assert (before[0], len(before[1])) == ([("backlog", 1)], 1)
+
+    # L'appelant annule : ni changement, ni événement.
+    async with AsyncSession(committing_engine) as session:
+        await move(TaskRepository(session), task, S.PENDING)
+        await session.rollback()
+    assert await state() == before
+
+    # PostgreSQL refuse l'événement : la mutation est annulée avec lui.
+    monkeypatch.setattr(task_repository, "current_correlation_id", lambda: "pas-un-uuid")
+    for to in (None, S.PENDING):
+        with pytest.raises(DBAPIError):
+            async with AsyncSession(committing_engine) as session, session.begin():
+                tasks = TaskRepository(session)
+                if to is None:
+                    await tasks.create(NewTask(title="T"), actor="ceo-local")
+                else:
+                    await move(tasks, task, to)
+    assert await state() == before
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "statement", ["UPDATE task_events SET actor = 'x'", "DELETE FROM task_events"]
+)
+async def test_even_the_owner_cannot_rewrite_history(engine: AsyncEngine, statement: str) -> None:
+    async with AsyncSession(engine) as session:
+        await TaskRepository(session).create(NewTask(title="T"), actor="ceo-local")
+        with pytest.raises(DBAPIError, match="ajout seul"):
+            await session.execute(text(statement))
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ("'created', 'backlog', 'pending', NULL", "from_status_matches_type"),
+        ("'assigned', NULL, 'assigned', NULL", "from_status_matches_type"),
+        ("'deliverable_submitted', NULL, 'pending', NULL", "to_status_matches_type"),
+        ("'deliverable_approved', NULL, NULL, NULL", "deliverable_matches_type"),
+        ("'renamed', 'backlog', 'pending', NULL", "ck_task_events_type"),
+    ],
+)
+async def test_database_refuses_incoherent_events(
+    tasks: TaskRepository, session: AsyncSession, values: str, constraint: str
+) -> None:
+    await tasks.create(NewTask(title="T"), actor="ceo-local")
+    with pytest.raises(IntegrityError, match=constraint):
+        await session.execute(
+            text(
+                "INSERT INTO task_events (task_id, actor, source, task_version, relaunch_count,"  # noqa: S608
+                " type, from_status, to_status, deliverable_id)"
+                f" SELECT id, 'x', 'ceo', 1, 0, {values} FROM tasks"
+            )
+        )

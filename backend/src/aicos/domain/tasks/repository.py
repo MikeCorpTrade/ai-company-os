@@ -1,7 +1,7 @@
-"""Écriture des tâches et de leurs livrables (TS-021, ADR-0021 §2).
+"""Écriture des tâches, de leurs livrables et de leur historique (TS-021, TS-022, ADR-0021 §2).
 
-Seul module qui change le statut d'une tâche. Aucune fonction ne valide la transaction : l'appelant
-y ajoute l'événement (TS-022), le run (E4) et l'audit (TS-072).
+Seul module qui change le statut d'une tâche. Chaque mutation écrit son ``task_event`` dans la même
+transaction. Aucune fonction ne la valide : l'appelant y ajoute le run (E4) et l'audit (TS-072).
 
 Verrous, toujours dans cet ordre (ADR-0021 §9) : agent, puis tâche.
 """
@@ -18,7 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aicos.domain.agents import AgentRepository
 from aicos.domain.agents.model import MAX_REASON_LENGTH, AgentPermission
 from aicos.domain.agents.permissions import authorize
-from aicos.domain.tasks.enums import DeliverableKind, ReviewStatus, TaskStatus, TransitionSource
+from aicos.domain.tasks.enums import (
+    DeliverableKind,
+    ReviewStatus,
+    TaskEventType,
+    TaskStatus,
+    TransitionSource,
+)
 from aicos.domain.tasks.errors import (
     AgentNotAuthorizedError,
     BusinessUnitNotFoundError,
@@ -39,16 +45,26 @@ from aicos.domain.tasks.model import (
     BusinessUnit,
     Deliverable,
     Task,
+    TaskEvent,
 )
 from aicos.domain.tasks.transitions import is_allowed, needs_reason
 from aicos.governance.capabilities import Capability
+from aicos.logs import current_correlation_id, mask_secrets
 
 # Motif d'un rejet automatique, quand le CEO réassigne sans commentaire.
 ABANDONED = "Exécution précédente abandonnée."
 
+# Type d'événement d'une transition, hors relance.
+_OTHER = TaskEventType.STATUS_CHANGED
+_EVENTS = {
+    TaskStatus.ASSIGNED: TaskEventType.ASSIGNED,
+    TaskStatus.CANCELLED: TaskEventType.CANCELLED,
+}
+
 _tasks = cast(Table, Task.__table__)
 _units = cast(Table, BusinessUnit.__table__)
 _deliverables = cast(Table, Deliverable.__table__)
+_events = cast(Table, TaskEvent.__table__)
 _permissions = cast(Table, AgentPermission.__table__)
 
 
@@ -140,7 +156,15 @@ class TaskRepository:
             )
             .returning(*_task_columns)
         )
-        return _task(row.mappings().one())
+        task = _task(row.mappings().one())
+        await self._record(
+            task,
+            TaskEventType.CREATED,
+            source=TransitionSource.CEO,
+            actor=actor,
+            to_status=task.status,
+        )
+        return task
 
     async def get(self, task_id: UUID) -> TaskRecord:
         return await self._read(task_id)
@@ -250,7 +274,7 @@ class TaskRepository:
         else:
             assignee = task.assignee_id
 
-        await self._review(task, to, actor=actor, reason=reason)
+        reviewed = await self._review(task, to, actor=actor, reason=reason)
         relaunched = task.status is TaskStatus.FAILED and to is TaskStatus.PENDING
         row = await self._session.execute(
             update(_tasks)
@@ -267,7 +291,31 @@ class TaskRepository:
             )
             .returning(*_task_columns)
         )
-        return _task(row.mappings().one())
+        changed = _task(row.mappings().one())
+        if reviewed is not None:
+            approved = reviewed.review_status is ReviewStatus.APPROVED
+            await self._record(
+                changed,
+                TaskEventType.DELIVERABLE_APPROVED
+                if approved
+                else TaskEventType.DELIVERABLE_REJECTED,
+                source=source,
+                actor=actor,
+                reason=reviewed.review_comment,
+                deliverable_id=reviewed.id,
+            )
+        await self._record(
+            changed,
+            TaskEventType.RELAUNCHED if relaunched else _EVENTS.get(to, _OTHER),
+            source=source,
+            actor=actor,
+            reason=reason,
+            from_status=task.status,
+            to_status=to,
+            from_assignee_id=task.assignee_id,
+            to_assignee_id=assignee,
+        )
+        return changed
 
     async def add_deliverable(self, task_id: UUID, data: NewDeliverable) -> DeliverableRecord:
         """Dépose un livrable au nom de l'agent de la tâche, pendant son exécution seulement."""
@@ -292,7 +340,41 @@ class TaskRepository:
             )
             .returning(*_deliverable_columns)
         )
-        return _deliverable(row.mappings().one())
+        deliverable = _deliverable(row.mappings().one())
+        await self._record(
+            task,
+            TaskEventType.DELIVERABLE_SUBMITTED,
+            source=TransitionSource.RUNTIME,
+            actor=f"agent:{task.assignee_id}",
+            deliverable_id=deliverable.id,
+        )
+        return deliverable
+
+    async def _record(
+        self,
+        task: TaskRecord,
+        event: TaskEventType,
+        *,
+        source: TransitionSource,
+        actor: str,
+        reason: str | None = None,
+        **references: Any,
+    ) -> None:
+        """Ajoute l'événement d'une mutation ; ``task`` est la tâche après celle-ci."""
+        await self._session.execute(
+            insert(_events).values(
+                task_id=task.id,
+                type=event,
+                source=source,
+                actor=actor,
+                # Ligne définitive : un secret collé dans un motif ne pourrait plus être effacé.
+                reason=mask_secrets(reason)[:MAX_REASON_LENGTH] if reason else None,
+                task_version=task.version,
+                relaunch_count=task.relaunch_count,
+                correlation_id=current_correlation_id(),
+                **references,
+            )
+        )
 
     async def _read(self, task_id: UUID, *, lock: bool = False) -> TaskRecord:
         statement = select(*_task_columns).where(_tasks.c.id == task_id)
@@ -330,8 +412,10 @@ class TaskRepository:
 
     async def _review(
         self, task: TaskRecord, to: TaskStatus, *, actor: str, reason: str | None
-    ) -> None:
+    ) -> DeliverableRecord | None:
         """Exige un livrable à valider, puis enregistre la décision du CEO ou de la règle.
+
+        Rend le livrable approuvé ou rejeté, ou ``None`` si aucun n'a changé.
 
         Toute nouvelle assignation rejette le livrable encore en attente : celui d'une exécution
         abandonnée ne doit jamais valider la suivante.
@@ -340,15 +424,15 @@ class TaskRepository:
         approving = to is TaskStatus.COMPLETED
         rejecting = to is TaskStatus.ASSIGNED or (waiting and to is TaskStatus.BLOCKED)
         if not (approving or rejecting or to is TaskStatus.WAITING_APPROVAL):
-            return
+            return None
         last = await self._last_deliverable(task.id)
         if last is None or last.review_status is not ReviewStatus.SUBMITTED:
             if rejecting and not waiting:
-                return
+                return None
             raise TaskRequirementError(Requirement.DELIVERABLE)
         if not (approving or rejecting):
-            return
-        await self._session.execute(
+            return None
+        row = await self._session.execute(
             update(_deliverables)
             .where(_deliverables.c.id == last.id)
             .values(
@@ -357,7 +441,9 @@ class TaskRepository:
                 reviewed_at=func.clock_timestamp(),
                 review_comment=reason if approving or reason else ABANDONED,
             )
+            .returning(*_deliverable_columns)
         )
+        return _deliverable(row.mappings().one())
 
 
 def _task(row: Mapping[Any, Any]) -> TaskRecord:

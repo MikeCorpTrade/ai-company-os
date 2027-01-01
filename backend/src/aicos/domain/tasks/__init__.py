@@ -1,6 +1,12 @@
-"""Tâches : machine à états, Business Units et livrables (TS-021, ADR-0021)."""
+"""Tâches : machine à états, Business Units et livrables (TS-021, TS-022, ADR-0021)."""
 
-from aicos.domain.tasks.enums import DeliverableKind, ReviewStatus, TaskStatus, TransitionSource
+from aicos.domain.tasks.enums import (
+    DeliverableKind,
+    ReviewStatus,
+    TaskEventType,
+    TaskStatus,
+    TransitionSource,
+)
 from aicos.domain.tasks.errors import (
     AgentNotAuthorizedError,
     BusinessUnitNotFoundError,
@@ -32,6 +38,7 @@ __all__ = [
     "Requirement",
     "ReviewStatus",
     "TaskError",
+    "TaskEventType",
     "TaskNotFoundError",
     "TaskRecord",
     "TaskRepository",

@@ -1,12 +1,14 @@
-"""Tables ``business_units``, ``tasks`` et ``deliverables`` (TS-021)."""
+"""Tables ``business_units``, ``tasks``, ``deliverables`` (TS-021) et ``task_events`` (TS-022)."""
 
 from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     String,
@@ -25,7 +27,13 @@ from aicos.domain.agents.model import (
     MAX_BUSINESS_UNIT_LENGTH,
     MAX_REASON_LENGTH,
 )
-from aicos.domain.tasks.enums import DeliverableKind, ReviewStatus, TaskStatus, TransitionSource
+from aicos.domain.tasks.enums import (
+    DeliverableKind,
+    ReviewStatus,
+    TaskEventType,
+    TaskStatus,
+    TransitionSource,
+)
 
 # Direction centrale (ADR-0002) : aucune tâche n'est « sans Business Unit ».
 HQ = "hq"
@@ -161,4 +169,60 @@ class Deliverable(Base):
             name="rejection_has_comment",
         ),
         CheckConstraint(r"review_comment ~ '\S'", name="review_comment_not_blank"),
+    )
+
+
+class TaskEvent(Base):
+    """Historique des tâches, en ajout seul : un trigger (migration 0010) refuse le reste.
+
+    Identifiants, états et motif masqué : ni titre, ni description, ni contenu de livrable.
+    """
+
+    __tablename__ = "task_events"
+
+    # Attribué sous le verrou de la tâche : il donne l'ordre exact de ses événements.
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    task_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("tasks.id", ondelete="RESTRICT"))
+    type: Mapped[TaskEventType] = mapped_column(varchar_enum(TaskEventType, 32))
+    actor: Mapped[str] = mapped_column(String(120))
+    source: Mapped[TransitionSource] = mapped_column(varchar_enum(TransitionSource, 16))
+    from_status: Mapped[TaskStatus | None] = mapped_column(varchar_enum(TaskStatus, 20))
+    to_status: Mapped[TaskStatus | None] = mapped_column(varchar_enum(TaskStatus, 20))
+    # Sans clé étrangère : elle verrouillerait l'agent après la tâche, à l'envers de l'ADR-0021 §9.
+    from_assignee_id: Mapped[UUID | None] = mapped_column(Uuid)
+    to_assignee_id: Mapped[UUID | None] = mapped_column(Uuid)
+    deliverable_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("deliverables.id", ondelete="RESTRICT")
+    )
+    reason: Mapped[str | None] = mapped_column(String(MAX_REASON_LENGTH))
+    # État de la tâche après la mutation.
+    task_version: Mapped[int] = mapped_column(Integer)
+    relaunch_count: Mapped[int] = mapped_column(Integer)
+    correlation_id: Mapped[UUID | None] = mapped_column(Uuid)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+
+    __table_args__ = (
+        Index("ix_task_events_task_id_id", "task_id", "id"),
+        CheckConstraint(in_enum("type", TaskEventType), name="type"),
+        CheckConstraint(in_enum("source", TransitionSource), name="source"),
+        CheckConstraint(in_enum("from_status", TaskStatus), name="from_status"),
+        CheckConstraint(in_enum("to_status", TaskStatus), name="to_status"),
+        CheckConstraint(
+            "(type IN ('created', 'deliverable_submitted', 'deliverable_approved',"
+            " 'deliverable_rejected')) = (from_status IS NULL)",
+            name="from_status_matches_type",
+        ),
+        CheckConstraint(
+            "(type IN ('deliverable_submitted', 'deliverable_approved', 'deliverable_rejected'))"
+            " = (to_status IS NULL)",
+            name="to_status_matches_type",
+        ),
+        CheckConstraint(
+            "(to_status IS NULL) = (deliverable_id IS NOT NULL)", name="deliverable_matches_type"
+        ),
+        CheckConstraint(r"reason ~ '\S'", name="reason_not_blank"),
+        CheckConstraint("task_version >= 1", name="task_version_positive"),
+        CheckConstraint("relaunch_count >= 0", name="relaunch_count_not_negative"),
     )

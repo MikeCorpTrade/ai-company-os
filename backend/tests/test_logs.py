@@ -141,6 +141,11 @@ def test_library_text_is_replaced_by_its_origin(output: Output) -> None:
         f"Authorization: Bearer {SENTINEL}",
         f"password={SENTINEL}",
         f"api_key: {SENTINEL}",
+        f"Mot de passe : {SENTINEL}",
+        f"clé API : {SENTINEL}",
+        f"jeton ghp_{SENTINEL}0123",
+        f"jeton sk-{SENTINEL}0123",
+        f"jeton gsk_{SENTINEL}0123",
         f'Traceback (most recent call last):\n  File "a.py", line 1, in f\nValueError: {SENTINEL}',
     ],
 )
