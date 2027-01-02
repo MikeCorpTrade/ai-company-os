@@ -13,7 +13,7 @@ de projet Notion du workflow diffère).
 | **GitHub** | Code, branches, PR, CI/CD, releases, déploiements, docs d'ingénierie, ADR | Priorités, périmètre, acceptation |
 | **Claude Code** (CTO, nommé par le CEO le 2026-12-29) | Architecture, décisions techniques, qualité, sécurité, tests, docs techniques, livraison par PR ; peut proposer des changements de backlog ; merge ses propres PR dès qu'elles sont vertes (ADR-0024) | Décisions produit ; toute écriture dans Notion ; autoriser seul une exposition distante ou multi-utilisateur |
 | **ChatGPT** (PO) | Roadmap, priorisation, critères d'acceptation, pilotage de la livraison ; seul à créer ou modifier le backlog Notion | Code |
-| **CEO** | Autorité stratégique et arbitrages, merge, releases, réglages du repo, secrets, acceptation finale des US/TS | — |
+| **CEO** | Autorité stratégique et arbitrages, merges réservés (ADR-0024 §3), réglages du repo, secrets, acceptation finale des US/TS | — |
 
 **Règle de conflit :** Notion gagne pour les champs produit (priorité, périmètre, critères,
 Done). GitHub gagne pour les faits d'ingénierie (URL de PR, branche, mergé ou non, CI).
