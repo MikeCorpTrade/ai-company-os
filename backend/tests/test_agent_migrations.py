@@ -1,4 +1,4 @@
-"""Migrations ``0002`` à ``0011`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0012`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+import aicos.domain.runs.model
 import aicos.domain.tasks.model
 import aicos.governance.audit_chain  # noqa: F401 (remplit ``metadata``)
 from aicos.db import create_engine, metadata
@@ -211,7 +212,9 @@ def test_0008_takes_over_the_business_units_of_permissions(empty_url: str) -> No
     )
 
     migrate(empty_url, "downgrade", "0007")
-    assert not {"business_units", "tasks", "deliverables", "task_events"} & tables(empty_url)
+    assert not {"business_units", "tasks", "deliverables", "task_events", "task_runs"} & tables(
+        empty_url
+    )
     assert run(empty_url, "SELECT * FROM agent_permissions ORDER BY id") == permissions
     migrate(empty_url, "upgrade", "head")
 
@@ -265,7 +268,8 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
         ("business_units", 3, 1, 2),
         ("tasks", 14, 9, 4),
         ("deliverables", 12, 9, 4),
-        ("task_events", 15, 10, 2),
+        ("task_events", 16, 10, 2),
+        ("task_runs", 15, 10, 5),
         ("audit_log", 5, 4, 1),
     ],
 )

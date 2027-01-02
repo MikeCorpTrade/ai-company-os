@@ -179,13 +179,14 @@ class TaskRepository:
         expected_version: int | None = None,
         reason: str | None = None,
         agent_id: UUID | None = None,
+        run_id: UUID | None = None,
     ) -> TaskRecord:
         """Applique une transition de la matrice, ou lève une erreur sans rien modifier.
 
         ``expected_version`` est obligatoire pour le CEO, qui décide d'après ce qu'il a lu.
         ``agent_id`` ne sert qu'à assigner ; absent, l'agent actuel est repris. Compléter approuve
         le dernier livrable ; passer de ``waiting_approval`` à ``assigned`` ou ``blocked`` le
-        rejette.
+        rejette. ``run_id`` désigne le run à l'origine d'une transition du moteur.
         """
         if source is TransitionSource.AGENT:
             raise ValueError("un agent passe par retry_as_agent, qui contrôle ses droits")
@@ -197,6 +198,7 @@ class TaskRepository:
             expected_version=expected_version,
             reason=reason,
             agent_id=agent_id,
+            run_id=run_id,
         )
 
     async def retry_as_agent(
@@ -238,6 +240,7 @@ class TaskRepository:
         expected_version: int | None,
         reason: str | None,
         agent_id: UUID | None = None,
+        run_id: UUID | None = None,
     ) -> TaskRecord:
         assigning = to is TaskStatus.ASSIGNED
         assignee = agent_id
@@ -314,6 +317,7 @@ class TaskRepository:
             to_status=to,
             from_assignee_id=task.assignee_id,
             to_assignee_id=assignee,
+            run_id=run_id,
         )
         return changed
 
