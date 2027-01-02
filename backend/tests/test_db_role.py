@@ -60,6 +60,11 @@ EXPECTED_COLUMNS = {
         "stop_requested_at",
         "stop_requested_by",
         "stop_reason",
+        "lease_until",
+        "failures",
+        "resume_at",
+        "error_code",
+        "error_message",
     },
 }
 

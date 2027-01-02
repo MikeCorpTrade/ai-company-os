@@ -1,8 +1,10 @@
 """Point d'entrée ``aicos-worker``."""
 
 import sys
+from datetime import timedelta
 
 from aicos.config import get_worker_settings
+from aicos.domain.runs import RunPolicy
 from aicos.logs import configure_logging
 from aicos.worker.heartbeat import Heartbeat
 from aicos.worker.loop import Worker
@@ -22,6 +24,13 @@ def main() -> None:
         interval_seconds=settings.worker_heartbeat_interval_seconds,
         offline_after_seconds=settings.worker_offline_after_seconds,
         file=settings.worker_heartbeat_file,
+        policy=RunPolicy(
+            lease=timedelta(seconds=settings.run_lease_seconds),
+            margin=timedelta(seconds=settings.run_lease_margin_seconds),
+            max_failures=settings.run_max_failures,
+            backoff_base=timedelta(seconds=settings.run_backoff_base_seconds),
+            backoff_max=timedelta(seconds=settings.run_backoff_max_seconds),
+        ),
     )
     worker.install_signal_handlers()
     heartbeat.start()

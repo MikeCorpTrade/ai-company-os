@@ -22,6 +22,10 @@ Variables d'environnement préfixées `AICOS_` (ou fichier `.env`, jamais commit
 | `AICOS_WORKER_POLL_INTERVAL_SECONDS` | `1.0` | Intervalle de polling du worker |
 | `AICOS_WORKER_HEARTBEAT_INTERVAL_SECONDS` | `10` | Intervalle du heartbeat du worker en base |
 | `AICOS_WORKER_OFFLINE_AFTER_SECONDS` | `30` | Silence du worker au bout duquel les agents sont `offline` ; au moins deux intervalles |
+| `AICOS_RUN_LEASE_SECONDS` | `60` | Durée du bail d'un run, renouvelé à chaque heartbeat ; supérieure au seuil `offline` |
+| `AICOS_RUN_LEASE_MARGIN_SECONDS` | `10` | Délai après l'échéance du bail avant la reprise du run |
+| `AICOS_RUN_MAX_FAILURES` | `3` | Nombre d'échecs qui clôt un run en `failed` |
+| `AICOS_RUN_BACKOFF_BASE_SECONDS` / `AICOS_RUN_BACKOFF_MAX_SECONDS` | `10` / `300` | Attente avant un nouvel essai, doublée à chaque échec, et son plafond |
 | `AICOS_WORKER_HEARTBEAT_FILE` | aucun | Fichier touché à chaque heartbeat enregistré (healthcheck Docker) |
 
 Aucune variable secrète n'a de valeur par défaut : si elle manque, le démarrage échoue.
@@ -83,10 +87,11 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
 [ADR-0020](../docs/adr/0020-agent-status-and-worker-heartbeat.md) : matrice, heartbeat et seuils.
 
 - **Lecture seule** : `status` est posé par le worker. Aucun endpoint ne le modifie.
-- **`offline`** : calculé à la lecture quand plus aucun worker n'a émis de heartbeat dans le délai.
+- **`offline`** : calculé à la lecture. Un agent dont le run est en cours dépend du worker qui le tient ;
+  les autres, de n'importe quel worker. Une panne du fournisseur LLM ne rend jamais un agent `offline`.
   Un agent neuf l'est aussi, jusqu'au prochain heartbeat (10 s au plus), puis passe à `idle`.
 - **Historique** : table `agent_status_events`, en ajout seul. Une panne du worker y est inscrite à
-  son retour, à la date réelle.
+  son retour, à la date réelle. Limite : si un autre worker est resté actif, rien n'est inscrit.
 - **Écrire un statut** (runtime seulement) : `aicos.domain.agents.change_status`, seule fonction
   autorisée ; elle vérifie la matrice et ajoute l'événement dans la même transaction.
 
@@ -251,7 +256,7 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
 - **Demandeur** : `ceo` (commande de l'API), `agent` (relance seulement), `rule` (règle interne) ou `runtime` (moteur, E4). Toute
   transition absente de la matrice est refusée sans rien modifier.
 - **`blocked → in_progress`** : réservé au moteur, pour reprendre un run lui-même `blocked`. Sinon,
-  la tâche repasse par `assigned`. La reprise d'un run et son contrôle arrivent avec TS-024.
+  la tâche repasse par `assigned`.
 - **Version** : obligatoire pour le CEO et pour un agent ; une version périmée lève `TaskVersionConflictError`.
 - **Motif** : obligatoire pour bloquer, échouer, annuler, rejeter un livrable et relancer.
 - **Assignation** : agent actif, avec `tasks.read` sur la Business Unit de la tâche. Une
@@ -282,17 +287,20 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
 - **Nouvelle mutation** : sa story ajoute l'écriture de son événement, et son type si besoin (migration).
   L'API de lecture arrive avec US-021.
 
-## Runs (TS-023)
+## Runs (TS-023, TS-024)
 
-Domaine seulement : US-022 appellera `enqueue` à chaque assignation, et TS-040 branchera le worker.
-D'ici là, **aucun run n'est créé ni pris** hors des tests. Contrat : [ADR-0021 §3 et §4](../docs/adr/0021-task-run-llm-audit-contracts.md).
+US-022 appellera `enqueue` à chaque assignation, et TS-040 branchera la prise des runs dans le worker.
+D'ici là, **aucun run n'est créé ni pris** hors des tests ; baux et reprise sont déjà dans le heartbeat. Contrat : [ADR-0021 §3 et §4](../docs/adr/0021-task-run-llm-audit-contracts.md).
 
 | Fonction | Rôle |
 |---|---|
 | `aicos.domain.runs.enqueue` | Crée le run d'une tâche assignée. Répétée pour le même agent, elle rend le run existant |
 | `aicos.domain.runs.request_stop` | Clôt le run, ou enregistre la demande s'il tourne ; la première demande est conservée |
 | `aicos.domain.runs.has_active_run` | Vrai tant que la tâche a un run non terminé, en file compris |
-| `aicos.application.run_queue.claim_next_run` | Un worker prend un run ; la tâche passe à `in_progress` dans la même transaction |
+| `aicos.application.run_queue.claim_next_run` | Un worker prend un run, nouveau ou à reprendre ; la tâche passe à `in_progress` à la première prise |
+| `aicos.application.run_recovery.recover_expired_run` | Met fin à la tentative d'un worker disparu ; appelée après chaque heartbeat |
+| `aicos.application.run_recovery.report_failure` | Le worker propriétaire déclare un échec, réessayable ou définitif |
+| `aicos.domain.runs.lease.lock_owned` | À appeler avant toute écriture sur un run tenu ; `LeaseLostError` s'il ne l'est plus |
 
 - **Assignation d'abord** : `enqueue` exige une tâche `assigned` à cet agent (`TaskNotAssignedError`).
 - **Refus** (`RunRefusedError.code`) : `no_active_instructions`, `instructions_altered` ou `model_<état>`
@@ -304,8 +312,24 @@ D'ici là, **aucun run n'est créé ni pris** hors des tests. Contrat : [ADR-002
   ou a déjà un run actif, et si la tâche n'est plus `assigned` à cet agent.
 - **Concurrence** : agent, tâche et run sont verrouillés avec `SKIP LOCKED` ; ce qu'une autre transaction tient est
   sauté, jamais attendu. Deux index uniques garantissent un run non terminé par tâche et un run actif par agent.
-- **Statut de l'agent** : la prise ne le change pas ; TS-024 (reprise) et TS-040 (`thinking`, `working`) l'écriront.
+- **Statut de l'agent** : la prise ne le change pas (TS-040 écrira `thinking` et `working`) ; un échec le change.
 - **Dépendances entre tâches** : elles arrivent avec US-024.
+
+### Baux et reprise (TS-024)
+
+[ADR-0020 §5 et §6](../docs/adr/0020-agent-status-and-worker-heartbeat.md).
+
+- **Propriété** : un run `running` appartient au couple `worker_id` et `attempt` tant que `lease_until` n'est pas
+  passé. Un bail échu n'est jamais ranimé, et l'ancien propriétaire ne peut plus rien écrire.
+- **Reprise** : `AICOS_RUN_LEASE_MARGIN_SECONDS` après l'échéance, le run passe à `waiting` et l'agent aussi. Il est
+  repris après `resume_at`, avec un `attempt` de plus et la même version d'instructions.
+- **Compteurs** : `attempt` compte les prises, `failures` les échecs.
+- **Échec définitif** (erreur non réessayable ou dernier essai) : run et tâche `failed`, agent `error` puis `idle`,
+  ligne `run.failed` dans l'audit, dans une seule transaction. `error_code` et `error_message` restent sur le run.
+- **Arrêt demandé** : le run finit `cancelled`, sans nouvel essai.
+- **Tâche déjà bloquée** : elle garde son état et son motif, même si le run finit.
+- **À venir** : un worker coupé de la base devra arrêter son travail avant l'échéance du bail (TS-040) ;
+  l'idempotence des outils relève de TS-025.
 
 ## Migrations (Alembic)
 

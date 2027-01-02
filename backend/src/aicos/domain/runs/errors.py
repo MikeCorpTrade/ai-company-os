@@ -25,6 +25,14 @@ class TaskNotAssignedError(RunError):
         super().__init__(f"La tâche {task_id} n'est pas assignée à l'agent {agent_id}")
 
 
+class LeaseLostError(RunError):
+    """Le run n'appartient plus à ce worker : il doit s'arrêter sans rien enregistrer."""
+
+    def __init__(self, run_id: UUID) -> None:
+        self.run_id = run_id
+        super().__init__(f"Bail perdu sur le run {run_id}")
+
+
 class RunNotFinishedError(RunError):
     """La tâche a déjà un run non terminé, confié à un autre agent ou en cours d'arrêt."""
 

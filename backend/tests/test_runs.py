@@ -1,6 +1,7 @@
 """File des runs sur PostgreSQL (TS-023, TASK-024, ADR-0021 §3 et §4)."""
 
 import asyncio
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -34,6 +35,7 @@ from tests.test_tasks import events, make_agent, move, task_in
 pytestmark = pytest.mark.anyio
 
 CEO = "ceo-local"
+LEASE = timedelta(minutes=1)
 R = RunStatus
 
 
@@ -82,7 +84,11 @@ async def runs(session: AsyncSession) -> list[dict[str, Any]]:
 async def set_status(session: AsyncSession, run: RunRecord, status: RunStatus) -> None:
     """États que TS-024 et TS-040 écriront."""
     await session.execute(
-        text("UPDATE task_runs SET status = :status WHERE id = :id"),
+        text(
+            "UPDATE task_runs SET status = CAST(:status AS varchar), lease_until ="
+            " CASE WHEN CAST(:status AS varchar) = 'running' THEN now() + interval '1 minute' END"
+            " WHERE id = :id"
+        ),
         {"status": status, "id": run.id},
     )
 
@@ -101,7 +107,7 @@ async def test_run_pins_the_active_version_for_good(session: AsyncSession) -> No
     assert (run.instruction_version_id, run.correlation_id) == (pinned, correlation_id)
 
     await activate(session, agent_id, "Version suivante.")
-    claimed = await claim_next_run(session, await make_worker(session))
+    claimed = await claim_next_run(session, await make_worker(session), LEASE)
     assert claimed is not None
     assert (claimed.id, claimed.instruction_version_id) == (run.id, pinned)
 
@@ -201,7 +207,7 @@ async def test_priority_then_arrival_order(session: AsyncSession) -> None:
     ):
         expected[(await queued(session, await ready_agent(session, name), priority)).id] = name
 
-    taken = [await claim_next_run(session, worker_id) for _ in range(5)]
+    taken = [await claim_next_run(session, worker_id, LEASE) for _ in range(5)]
 
     assert [expected[run.id] if run else None for run in taken] == ["C", "A", "D", "B", None]
 
@@ -210,7 +216,7 @@ async def test_claim_moves_the_run_and_its_task_together(session: AsyncSession) 
     agent_id, worker_id = await ready_agent(session), await make_worker(session)
     run = await queued(session, agent_id)
 
-    claimed = await claim_next_run(session, worker_id)
+    claimed = await claim_next_run(session, worker_id, LEASE)
 
     assert claimed is not None
     assert (claimed.status, claimed.attempt, claimed.worker_id) == (R.RUNNING, 1, worker_id)
@@ -225,18 +231,19 @@ async def test_busy_agent_keeps_its_other_runs_queued(session: AsyncSession) -> 
     agent_id, worker_id = await ready_agent(session), await make_worker(session)
     first, second = await queued(session, agent_id), await queued(session, agent_id)
 
-    claimed = await claim_next_run(session, worker_id)
+    claimed = await claim_next_run(session, worker_id, LEASE)
     assert claimed is not None
     assert claimed.id == first.id
     for status in (R.RUNNING, R.WAITING, R.BLOCKED):
         await set_status(session, first, status)
-        assert await claim_next_run(session, worker_id) is None
+        assert await claim_next_run(session, worker_id, LEASE) is None
         # La base le refuserait aussi.
         savepoint = await session.begin_nested()
         with pytest.raises(IntegrityError, match="uq_task_runs_active_per_agent"):
             await session.execute(
                 text(
                     "UPDATE task_runs SET status = 'running', attempt = 1, started_at = now(),"
+                    " lease_until = now(),"
                     " worker_id = :worker WHERE id = :id"
                 ),
                 {"worker": worker_id, "id": second.id},
@@ -244,10 +251,13 @@ async def test_busy_agent_keeps_its_other_runs_queued(session: AsyncSession) -> 
         await savepoint.rollback()
 
     await session.execute(
-        text("UPDATE task_runs SET status = 'succeeded', finished_at = now() WHERE id = :id"),
+        text(
+            "UPDATE task_runs SET status = 'succeeded', lease_until = NULL,"
+            " finished_at = now() WHERE id = :id"
+        ),
         {"id": first.id},
     )
-    claimed = await claim_next_run(session, worker_id)
+    claimed = await claim_next_run(session, worker_id, LEASE)
     assert claimed is not None
     assert claimed.id == second.id
 
@@ -269,7 +279,7 @@ async def test_unavailable_run_is_left_alone(session: AsyncSession, change: str)
     await session.execute(text(f"UPDATE {change}"))
     before = await runs(session)
 
-    assert await claim_next_run(session, worker_id) is None
+    assert await claim_next_run(session, worker_id, LEASE) is None
     assert await runs(session) == before
 
 
@@ -277,7 +287,7 @@ async def test_application_role_is_enough_and_cannot_repin(session: AsyncSession
     agent_id, worker_id = await ready_agent(session), await make_worker(session)
     await session.execute(text(f"SET LOCAL ROLE {APP_ROLE}"))
     run = await queued(session, agent_id)
-    assert await claim_next_run(session, worker_id) is not None
+    assert await claim_next_run(session, worker_id, LEASE) is not None
     outcome = await request_stop(session, run.task_id, actor=CEO, reason="Stop.")
     assert outcome is StopOutcome.REQUESTED
 
@@ -319,7 +329,7 @@ async def test_stop_needs_a_reason(session: AsyncSession) -> None:
 
 async def test_running_run_keeps_the_first_stop_request(session: AsyncSession) -> None:
     run = await queued(session, await ready_agent(session))
-    await claim_next_run(session, await make_worker(session))
+    await claim_next_run(session, await make_worker(session), LEASE)
 
     for reason in ("Premier motif.", "Second motif."):
         outcome = await request_stop(session, run.task_id, actor=CEO, reason=reason)
@@ -336,7 +346,9 @@ async def test_running_run_keeps_the_first_stop_request(session: AsyncSession) -
         await enqueue(session, run.task_id, run.agent_id)
     with pytest.raises(IntegrityError, match="stop_matches_status"):
         await session.execute(
-            text("UPDATE task_runs SET status = 'succeeded', finished_at = now()")
+            text(
+                "UPDATE task_runs SET status = 'succeeded', lease_until = NULL, finished_at = now()"
+            )
         )
 
 
@@ -346,7 +358,7 @@ async def test_suspended_run_is_cancelled_and_frees_its_agent(
     session: AsyncSession, status: RunStatus, deleted: bool
 ) -> None:
     run = await queued(session, await ready_agent(session))
-    await claim_next_run(session, await make_worker(session))
+    await claim_next_run(session, await make_worker(session), LEASE)
     await set_status(session, run, status)
     await session.execute(text("UPDATE agents SET status = :status"), {"status": status})
     if deleted:
@@ -373,7 +385,7 @@ async def test_workers_never_take_the_same_run(committing_engine: AsyncEngine) -
 
     async def claim(worker_id: UUID) -> RunRecord | None:
         async with AsyncSession(committing_engine) as session, session.begin():
-            return await claim_next_run(session, worker_id)
+            return await claim_next_run(session, worker_id, LEASE)
 
     taken = []
     # Une prise peut sauter ce qu'une autre tient : le tour suivant le reprend.
@@ -399,8 +411,8 @@ async def test_held_run_is_skipped_without_waiting(committing_engine: AsyncEngin
         workers = [await make_worker(session) for _ in range(2)]
 
     async with AsyncSession(committing_engine) as one, AsyncSession(committing_engine) as two:
-        held = await claim_next_run(one, workers[0])
-        other = await asyncio.wait_for(claim_next_run(two, workers[1]), timeout=5)
+        held = await claim_next_run(one, workers[0], LEASE)
+        other = await asyncio.wait_for(claim_next_run(two, workers[1], LEASE), timeout=5)
         assert held is not None
         assert other is not None
         assert (held.id, other.id) == (first.id, second.id)
@@ -423,8 +435,8 @@ async def test_two_claims_for_the_same_agent_never_collide(committing_engine: As
         workers = [await make_worker(session) for _ in range(2)]
 
     async with AsyncSession(committing_engine) as one, AsyncSession(committing_engine) as two:
-        assert await claim_next_run(one, workers[0]) is not None
-        assert await asyncio.wait_for(claim_next_run(two, workers[1]), timeout=5) is None
+        assert await claim_next_run(one, workers[0], LEASE) is not None
+        assert await asyncio.wait_for(claim_next_run(two, workers[1], LEASE), timeout=5) is None
 
 
 @pytest.mark.parametrize("operation", ["disable", "unassign"])
@@ -438,7 +450,7 @@ async def test_claim_never_waits_for_a_command(
 
     async def claim() -> RunRecord | None:
         async with AsyncSession(committing_engine) as session, session.begin():
-            return await asyncio.wait_for(claim_next_run(session, worker_id), timeout=5)
+            return await asyncio.wait_for(claim_next_run(session, worker_id, LEASE), timeout=5)
 
     async with AsyncSession(committing_engine) as session, session.begin():
         if operation == "disable":

@@ -111,6 +111,23 @@ class WorkerSettings(Settings):
     # Fichier touché à chaque heartbeat enregistré (healthcheck Docker) ; aucun si absent.
     worker_heartbeat_file: Path | None = None
 
+    # Baux et reprise des runs (ADR-0020 §6).
+    run_lease_seconds: Annotated[float, Field(gt=0)] = 60.0
+    run_lease_margin_seconds: Annotated[float, Field(ge=0)] = 10.0
+    run_max_failures: Annotated[int, Field(ge=1, le=10)] = 3
+    run_backoff_base_seconds: Annotated[float, Field(gt=0)] = 10.0
+    run_backoff_max_seconds: Annotated[float, Field(gt=0, le=86_400)] = 300.0
+
+    @model_validator(mode="after")
+    def _lease_outlives_the_offline_threshold(self) -> Self:
+        if self.run_lease_seconds <= self.worker_offline_after_seconds:
+            msg = "AICOS_RUN_LEASE_SECONDS doit être supérieur à AICOS_WORKER_OFFLINE_AFTER_SECONDS"
+            raise ValueError(msg)
+        if self.run_backoff_max_seconds < self.run_backoff_base_seconds:
+            msg = "AICOS_RUN_BACKOFF_MAX_SECONDS doit atteindre AICOS_RUN_BACKOFF_BASE_SECONDS"
+            raise ValueError(msg)
+        return self
+
     @model_validator(mode="after")
     def _one_missed_heartbeat_is_tolerated(self) -> Self:
         if self.worker_offline_after_seconds < 2 * self.worker_heartbeat_interval_seconds:
