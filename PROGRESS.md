@@ -166,5 +166,6 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 | 2026-12-31 | Vague 4 préparée sans code : trois flux au plus, une seule PR avec migration à la fois, E4 en vague 5 | Session CEO, `docs/vague-4.md` |
 | 2027-01-01 | Relance par le CEO ou un agent avec `tasks.retry` ; Business Unit `hq` par défaut ; audit avant/après sur une liste de champs ; désactivation en une transaction, TASK-143 annulée | ADR-0023, session CEO |
 | 2027-01-02 | Feu vert pour la vague 5, TASK-045 comprise ; parent et dépendances dans US-023 et US-024 ; écrans des tâches en vague 6 | Session CEO, `docs/vague-5.md` |
+| 2027-01-02 | Claude crée ses PR et les merge dès qu'elles sont vertes, vers `develop` et `main` | ADR-0024 |
 
 **Décisions ouvertes** : licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).

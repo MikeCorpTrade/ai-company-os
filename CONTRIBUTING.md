@@ -26,7 +26,7 @@ Le nom de branche doit respecter la regex `^(feature|bugfix|chore|docs)/(US|TS|B
 - Vers `develop` : **squash-merge uniquement** ; la branche de travail est supprimée après le merge.
 - Vers `main` (release) : **commit de merge uniquement** (« Create a merge commit »), jamais de squash ni de back-merge ; `develop` n'est jamais supprimée (ADR-0019).
 - **Toutes les conversations de revue doivent être résolues** avant de merger, y compris celles ouvertes par les agents IA (règle imposée par le ruleset).
-- **Le CEO merge**, ou Claude sur sa demande explicite dans la session, pour une PR nommée (ADR-0017). Aucun autre assistant ni automatisme ne merge.
+- **Claude merge ses propres PR** dès qu'elles sont vertes, revues IA traitées (ADR-0024). Les autres PR sont mergées par le CEO, ou par Claude à sa demande. Aucun autre assistant ni automatisme ne merge.
 - Releases : PR `develop → main` mergée en commit de merge, puis tag `vX.Y.Z` (SemVer) : voir [Release](#release).
 
 ### Hooks locaux

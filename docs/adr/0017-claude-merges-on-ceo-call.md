@@ -1,6 +1,6 @@
 # ADR-0017 — Claude merge seulement sur demande explicite du CEO, PR par PR
 
-- **Statut** : Accepté
+- **Statut** : Remplacé par l'[ADR-0024](0024-claude-merges-when-green.md)
 - **Date** : 2026-12-17
 - **Décideur** : CEO
 - **Modifie** : ADR-0013 (« l'assistant ne merge jamais »)

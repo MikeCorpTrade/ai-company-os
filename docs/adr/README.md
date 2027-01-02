@@ -20,10 +20,11 @@ Format MADR court. Un ADR n'est jamais modifié après son acceptation : on le r
 | [0014](0014-notion-backlog-and-release-flow.md) | Backlog produit dans Notion, release `develop → main` uniquement | Accepté, identité des IDs précisée par 0018 |
 | [0015](0015-secrets-in-branch-restricted-environments.md) | Secrets dans des environnements limités à `develop`, workflows `workflow_run` | Accepté |
 | [0016](0016-release-and-qa-set-done.md) | « Done » dans Notion = release vers `main` + verdict QA (`qa:ok`) | Accepté, complétion et statuts précisés par 0018 |
-| [0017](0017-claude-merges-on-ceo-call.md) | Claude merge seulement sur demande explicite du CEO, PR par PR | Accepté, méthode de release précisée par 0019 |
+| [0017](0017-claude-merges-on-ceo-call.md) | Claude merge seulement sur demande explicite du CEO, PR par PR | Remplacé par 0024 |
 | [0018](0018-canonical-id-and-per-database-statuses.md) | Sync Notion : identité par `Canonical ID`, statuts terminaux propres à chaque base | Accepté |
 | [0019](0019-merge-commit-releases.md) | Releases `develop → main` par commit de merge ; squash uniquement vers `develop` | Accepté |
 | [0020](0020-agent-status-and-worker-heartbeat.md) | Statuts des agents, heartbeat du worker et reprise des runs | Accepté |
 | [0021](0021-task-run-llm-audit-contracts.md) | Contrats entre agents, tâches, runs, LLM, outils et audit | Accepté, §§2/5/6/8/10 précisés par 0023 |
 | 0022 | Non attribué : proposition sur l'audit des profils, retirée avant merge (PR #78) et reprise par 0023 §5 | Retiré |
 | [0023](0023-po-backlog-corrections.md) | Arbitrages PO sur E2/E3/E4, LLM, audit et historique | Accepté |
+| [0024](0024-claude-merges-when-green.md) | Claude crée ses PR et les merge dès qu'elles sont vertes | Accepté |
