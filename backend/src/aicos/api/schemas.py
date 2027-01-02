@@ -1,4 +1,4 @@
-"""Schémas de l'API agents (TASK-038). Les règles de champ viennent du domaine (``profile.py``)."""
+"""Schémas de l'API (TASK-038, TASK-017). Les règles de champ viennent du domaine."""
 
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
@@ -13,6 +13,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from aicos.application.task_commands import TaskDraft
 from aicos.domain.agents import AgentLevel, AgentProfile, AgentRecord, AgentState, AgentStatus
 from aicos.domain.agents.instructions import (
     DEFAULT_INSTRUCTION_PAGE_SIZE,
@@ -38,6 +39,7 @@ from aicos.domain.agents.profile import (
     bounded_text,
 )
 from aicos.domain.agents.repository import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_SEARCH_LENGTH
+from aicos.domain.tasks import TaskRecord
 from aicos.governance.capabilities import Capability, RiskLevel, ScopeType
 
 NO_CHANGE = "no_change"
@@ -306,3 +308,33 @@ class ModelConfigListQuery(BaseModel):
     cursor: int | None = Field(
         None, ge=1, le=2**31 - 1, description="Valeur `next_cursor` de la page précédente."
     )
+
+
+class TaskCreate(TaskDraft):
+    """Création : état, version, auteur et dates sont posés par le backend."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "title": "Exemple de tâche",
+                    "description": "Texte d'exemple.",
+                    "expected_deliverable": "Exemple de livrable.",
+                    "priority": "high",
+                    "due_at": "2030-01-31T17:00:00Z",
+                    "business_unit": "hq",
+                }
+            ]
+        }
+    )
+
+
+class TaskRead(TaskRecord):
+    """Tâche renvoyée par l'API ; la Business Unit y figure par son code."""
+
+    business_unit_id: UUID = Field(exclude=True)
+    business_unit: BusinessUnitCode
+
+    @classmethod
+    def of(cls, task: TaskRecord, *, business_unit: str) -> Self:
+        return cls(**task.model_dump(), business_unit=business_unit)

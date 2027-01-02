@@ -31,6 +31,7 @@ from aicos.domain.tasks.enums import (
     DeliverableKind,
     ReviewStatus,
     TaskEventType,
+    TaskPriority,
     TaskStatus,
     TransitionSource,
 )
@@ -40,6 +41,7 @@ HQ = "hq"
 
 MAX_TITLE_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 10_000
+MAX_EXPECTED_DELIVERABLE_LENGTH = 2_000
 MAX_SUMMARY_LENGTH = 2_000
 MAX_REFERENCE_LENGTH = 500
 # Chemin interne relatif ou adresse https sans identifiants : ni ``javascript:``, ni ``..``.
@@ -67,6 +69,13 @@ class Task(Base):
     )
     title: Mapped[str] = mapped_column(String(MAX_TITLE_LENGTH))
     description: Mapped[str | None] = mapped_column(Text)
+    expected_deliverable: Mapped[str | None] = mapped_column(Text)
+    priority: Mapped[TaskPriority] = mapped_column(
+        varchar_enum(TaskPriority, 16),
+        default=TaskPriority.NORMAL,
+        server_default=text("'normal'"),
+    )
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     assignee_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("agents.id", ondelete="RESTRICT"), index=True
     )
@@ -88,8 +97,22 @@ class Task(Base):
     version: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
     created_by: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Idempotence de la création (US-020) : clé de l'appelant et empreinte de sa demande.
+    creation_key: Mapped[UUID | None] = mapped_column(Uuid)
+    creation_sha256: Mapped[str | None] = mapped_column(String(64))
 
     __table_args__ = (
+        UniqueConstraint("created_by", "creation_key", name="uq_tasks_created_by_creation_key"),
+        CheckConstraint(in_enum("priority", TaskPriority), name="priority"),
+        CheckConstraint(
+            r"expected_deliverable ~ '\S' AND char_length(expected_deliverable)"
+            f" <= {MAX_EXPECTED_DELIVERABLE_LENGTH}",
+            name="expected_deliverable_length",
+        ),
+        CheckConstraint(
+            "(creation_key IS NULL) = (creation_sha256 IS NULL)", name="creation_key_has_digest"
+        ),
+        CheckConstraint("creation_sha256 ~ '^[0-9a-f]{64}$'", name="creation_sha256_format"),
         CheckConstraint(r"title ~ '\S'", name="title_not_blank"),
         CheckConstraint(
             rf"description ~ '\S' AND char_length(description) <= {MAX_DESCRIPTION_LENGTH}",

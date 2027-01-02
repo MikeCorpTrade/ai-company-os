@@ -1,4 +1,4 @@
-"""Migrations ``0002`` à ``0013`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
+"""Migrations ``0002`` à ``0014`` sur PostgreSQL : aller-retour à vide et peuplée, dérive
 modèle/migration (TS-028, CA4 ; TASK-035 et TASK-037)."""
 
 import asyncio
@@ -266,7 +266,7 @@ async def _describe(connection: AsyncConnection, table: str) -> dict[str, list[t
         ("llm_models", 7, 3, 2),
         ("agent_model_configs", 8, 3, 3),
         ("business_units", 3, 1, 2),
-        ("tasks", 14, 9, 4),
+        ("tasks", 19, 13, 5),
         ("deliverables", 12, 9, 4),
         ("task_events", 16, 10, 2),
         ("task_runs", 20, 15, 5),
