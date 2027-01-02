@@ -21,6 +21,13 @@ class BusinessUnitNotFoundError(TaskError):
         super().__init__("Business Unit introuvable")
 
 
+class CreationKeyReusedError(TaskError):
+    """Cette clé d'idempotence a déjà servi à créer une tâche au contenu différent."""
+
+    def __init__(self) -> None:
+        super().__init__("Clé d'idempotence déjà utilisée pour une autre demande")
+
+
 class TaskVersionConflictError(TaskError):
     """La tâche a changé depuis la lecture de l'appelant (futur 409)."""
 

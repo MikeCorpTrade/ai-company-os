@@ -7,27 +7,38 @@ Verrous, toujours dans cet ordre (ADR-0021 §9) : agent, puis tâche.
 """
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Self, cast
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from sqlalchemy import Table, exists, func, insert, select, update
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
+from sqlalchemy import Table, exists, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aicos.domain.agents import AgentRepository
 from aicos.domain.agents.model import MAX_REASON_LENGTH, AgentPermission
-from aicos.domain.agents.permissions import authorize
+from aicos.domain.agents.permissions import BusinessUnitCode, authorize
+from aicos.domain.agents.profile import bounded_text
 from aicos.domain.tasks.enums import (
     DeliverableKind,
     ReviewStatus,
     TaskEventType,
+    TaskPriority,
     TaskStatus,
     TransitionSource,
 )
 from aicos.domain.tasks.errors import (
     AgentNotAuthorizedError,
     BusinessUnitNotFoundError,
+    CreationKeyReusedError,
     DeliverablePendingError,
     InvalidTaskTransitionError,
     Requirement,
@@ -38,6 +49,7 @@ from aicos.domain.tasks.errors import (
 from aicos.domain.tasks.model import (
     HQ,
     MAX_DESCRIPTION_LENGTH,
+    MAX_EXPECTED_DELIVERABLE_LENGTH,
     MAX_REFERENCE_LENGTH,
     MAX_SUMMARY_LENGTH,
     MAX_TITLE_LENGTH,
@@ -68,8 +80,12 @@ _events = cast(Table, TaskEvent.__table__)
 _permissions = cast(Table, AgentPermission.__table__)
 
 
-def _text(max_length: int) -> StringConstraints:
-    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+def _utc(value: datetime) -> datetime:
+    """Même instant, même écriture : l'empreinte d'une demande n'en dépend donc pas."""
+    try:
+        return value.astimezone(UTC)
+    except OverflowError:
+        raise ValueError("date hors limites") from None
 
 
 class _Frozen(BaseModel):
@@ -78,14 +94,19 @@ class _Frozen(BaseModel):
 
 
 class NewTask(_Frozen):
-    title: Annotated[str, _text(MAX_TITLE_LENGTH)]
-    description: Annotated[str, _text(MAX_DESCRIPTION_LENGTH)] | None = None
-    business_unit: str = HQ
+    title: Annotated[str, *bounded_text(MAX_TITLE_LENGTH)]
+    description: Annotated[str, *bounded_text(MAX_DESCRIPTION_LENGTH)] | None = None
+    expected_deliverable: Annotated[str, *bounded_text(MAX_EXPECTED_DELIVERABLE_LENGTH)] | None = (
+        None
+    )
+    priority: TaskPriority = TaskPriority.NORMAL
+    due_at: Annotated[AwareDatetime, AfterValidator(_utc)] | None = None
+    business_unit: BusinessUnitCode = HQ
 
 
 class NewDeliverable(_Frozen):
     kind: DeliverableKind
-    summary: Annotated[str, _text(MAX_SUMMARY_LENGTH)]
+    summary: Annotated[str, *bounded_text(MAX_SUMMARY_LENGTH)]
     reference: (
         Annotated[str, Field(max_length=MAX_REFERENCE_LENGTH, pattern=REFERENCE_PATTERN)] | None
     ) = None
@@ -102,6 +123,9 @@ class TaskRecord(_Frozen):
     business_unit_id: UUID
     title: str
     description: str | None
+    expected_deliverable: str | None
+    priority: TaskPriority
+    due_at: datetime | None
     assignee_id: UUID | None
     status: TaskStatus
     status_changed_at: datetime
@@ -139,6 +163,35 @@ class TaskRepository:
 
     async def create(self, data: NewTask, *, actor: str) -> TaskRecord:
         """Crée une tâche, toujours en ``backlog``."""
+        task = await self._insert(data, actor=actor)
+        assert task is not None  # noqa: S101 : sans clé, aucun conflit possible
+        return task
+
+    async def create_once(
+        self, data: NewTask, *, actor: str, key: UUID, digest: str
+    ) -> tuple[TaskRecord, bool]:
+        """Crée la tâche, ou rend celle que cet acteur a déjà créée avec cette clé.
+
+        ``digest`` est l'empreinte de la demande : ``CreationKeyReusedError`` si elle diffère.
+        """
+        task = await self._insert(data, actor=actor, key=key, digest=digest)
+        if task is not None:
+            return task, True
+        # L'insertion a attendu la fin d'une éventuelle demande simultanée : la ligne est visible.
+        row = await self._session.execute(
+            select(_tasks.c.creation_sha256, *_task_columns).where(
+                _tasks.c.created_by == actor, _tasks.c.creation_key == key
+            )
+        )
+        existing = dict(row.mappings().one())
+        if existing.pop("creation_sha256") != digest:
+            raise CreationKeyReusedError
+        return _task(existing), False
+
+    async def _insert(
+        self, data: NewTask, *, actor: str, key: UUID | None = None, digest: str | None = None
+    ) -> TaskRecord | None:
+        """``None`` si cet acteur a déjà utilisé cette clé."""
         unit = await self._session.scalar(
             select(_units.c.id).where(_units.c.code == data.business_unit)
         )
@@ -148,15 +201,20 @@ class TaskRepository:
             insert(_tasks)
             .values(
                 business_unit_id=unit,
-                title=data.title,
-                description=data.description,
+                **data.model_dump(exclude={"business_unit"}),
                 created_by=actor,
+                creation_key=key,
+                creation_sha256=digest,
                 status_changed_by=actor,
                 status_source=TransitionSource.CEO,
             )
+            .on_conflict_do_nothing(index_elements=["created_by", "creation_key"])
             .returning(*_task_columns)
         )
-        task = _task(row.mappings().one())
+        inserted = row.mappings().one_or_none()
+        if inserted is None:
+            return None
+        task = _task(inserted)
         await self._record(
             task,
             TaskEventType.CREATED,

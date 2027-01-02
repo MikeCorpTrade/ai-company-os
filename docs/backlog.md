@@ -482,7 +482,7 @@ Chaque transition, assignation ou modification produit un `task_event` (acteur, 
 - *Dépend de* : TS-021 pour transitions et relances ; TASK-141 pour privilèges runtime ; TS-070 pour `correlation_id` ; TASK-023 pour les mutations présentes à la livraison. Chaque nouvelle mutation ultérieure doit inclure son événement dans sa propre story. API de lecture reportée en vague 5.
 - *Tâches* : TASK-023.
 
-### US-020 — Créer une tâche manuellement · M · S · ⬜
+### US-020 — Créer une tâche manuellement · M · S · 🟦 PR #92
 En tant que CEO, je veux créer une tâche (titre, description, priorité, responsable optionnel, livrable attendu), afin de donner du travail à l'organisation.
 - **CA1** : création via API avec titre non vide après trim ; longueur minimale/maximale et champs obligatoires documentés.
 - **CA2** : description, priorité, échéance, agent assigné, parent et dépendances sont optionnels et validés selon leur contrat ; aucune référence inexistante n'est acceptée.

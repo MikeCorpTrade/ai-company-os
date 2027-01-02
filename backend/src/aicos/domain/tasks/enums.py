@@ -15,6 +15,15 @@ class TaskStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class TaskPriority(StrEnum):
+    """Priorité choisie par le CEO ; le run de la tâche la reprend."""
+
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"
+    URGENT = "urgent"
+
+
 class TransitionSource(StrEnum):
     """Qui demande la transition (ADR-0021 §2, ADR-0023 §1)."""
 

@@ -17,6 +17,7 @@ from aicos.api.model_config import router as models_router
 from aicos.api.permissions import router as permissions_router
 from aicos.api.request_guard import RequestGuardMiddleware
 from aicos.api.services import Services
+from aicos.api.tasks import router as tasks_router
 from aicos.config import ApiSettings, get_api_settings
 from aicos.db import create_engine
 
@@ -61,6 +62,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(instructions_router)
     app.include_router(permissions_router)
     app.include_router(models_router)
+    app.include_router(tasks_router)
 
     @app.get("/healthz", tags=["ops"])
     def healthz() -> Health:

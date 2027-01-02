@@ -4,12 +4,14 @@ from aicos.domain.tasks.enums import (
     DeliverableKind,
     ReviewStatus,
     TaskEventType,
+    TaskPriority,
     TaskStatus,
     TransitionSource,
 )
 from aicos.domain.tasks.errors import (
     AgentNotAuthorizedError,
     BusinessUnitNotFoundError,
+    CreationKeyReusedError,
     DeliverablePendingError,
     InvalidTaskTransitionError,
     Requirement,
@@ -29,6 +31,7 @@ from aicos.domain.tasks.repository import (
 __all__ = [
     "AgentNotAuthorizedError",
     "BusinessUnitNotFoundError",
+    "CreationKeyReusedError",
     "DeliverableKind",
     "DeliverablePendingError",
     "DeliverableRecord",
@@ -40,6 +43,7 @@ __all__ = [
     "TaskError",
     "TaskEventType",
     "TaskNotFoundError",
+    "TaskPriority",
     "TaskRecord",
     "TaskRepository",
     "TaskRequirementError",

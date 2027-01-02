@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
 from aicos.api.schemas import NO_CHANGE
+from aicos.application.task_commands import AssigneeProblem, InvalidAssigneeError
 from aicos.domain.agents import (
     AgentHasSubordinatesError,
     AgentNameTakenError,
@@ -30,6 +31,7 @@ from aicos.domain.agents import (
     PermissionNotFoundError,
 )
 from aicos.domain.llm_catalog import ModelState
+from aicos.domain.tasks import BusinessUnitNotFoundError, CreationKeyReusedError
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +84,7 @@ _ERRORS: dict[str, tuple[int, str]] = {
     ),
     "permission_already_granted": (409, "Cette permission est déjà accordée"),
     "permission_already_revoked": (409, "Cette permission est déjà révoquée"),
+    "idempotency_key_reused": (409, "Cette clé d'idempotence a servi à une autre demande"),
     "payload_too_large": (413, "Corps de requête trop volumineux"),
     "unsupported_media_type": (415, "Le corps doit être envoyé en application/json"),
     "validation_error": (422, "Requête invalide"),
@@ -89,6 +92,8 @@ _ERRORS: dict[str, tuple[int, str]] = {
     "unknown_model": (422, "Modèle absent du catalogue"),
     "model_disabled": (422, "Modèle ou fournisseur désactivé"),
     "paid_model_refused": (422, "Modèle payant refusé"),
+    "unknown_business_unit": (422, "Business Unit inconnue"),
+    "invalid_assignee": (422, "Agent non assignable"),
     "internal_error": (500, "Erreur interne"),
     "instruction_integrity_error": (500, "Version d'instructions altérée"),
     "service_unavailable": (503, "Base de données indisponible"),
@@ -158,6 +163,10 @@ _REASONS: dict[str, Callable[[Mapping[str, Any]], str]] = {
     "literal_error": lambda ctx: f"valeur attendue : {ctx['expected'].lower()}",
     "less_than_equal": lambda ctx: f"doit être inférieur ou égal à {ctx['le']}",
     "model_attributes_type": lambda _: "objet JSON attendu",
+    "datetime_type": lambda _: "date et heure ISO 8601 attendues",
+    "datetime_parsing": lambda _: "date et heure ISO 8601 attendues",
+    "datetime_from_date_parsing": lambda _: "date et heure ISO 8601 attendues",
+    "timezone_aware": lambda _: "fuseau horaire obligatoire",
     "json_invalid": lambda _: "JSON invalide",
     NO_CHANGE: lambda _: "aucun champ à modifier",
 }
@@ -234,6 +243,30 @@ async def _on_instructions_altered(_: Request, exc: Exception) -> JSONResponse:
     return error_response("instruction_integrity_error")
 
 
+async def _on_unknown_unit(_: Request, _exc: Exception) -> JSONResponse:
+    return error_response(
+        "unknown_business_unit", fields=[FieldError(field="business_unit", message="inconnue")]
+    )
+
+
+_ASSIGNEE_MESSAGES = {
+    AssigneeProblem.NOT_FOUND: "agent introuvable",
+    AssigneeProblem.DISABLED: "agent désactivé",
+    AssigneeProblem.NOT_AUTHORIZED: "permission `tasks.read` absente sur cette Business Unit",
+}
+
+
+async def _on_invalid_assignee(_: Request, exc: Exception) -> JSONResponse:
+    message = _ASSIGNEE_MESSAGES[cast(InvalidAssigneeError, exc).problem]
+    return error_response(
+        "invalid_assignee", fields=[FieldError(field="assignee_id", message=message)]
+    )
+
+
+async def _on_key_reused(_: Request, _exc: Exception) -> JSONResponse:
+    return error_response("idempotency_key_reused")
+
+
 async def _on_name_taken(_: Request, _exc: Exception) -> JSONResponse:
     return error_response(
         "agent_name_taken", fields=[FieldError(field="name", message="nom déjà utilisé")]
@@ -274,6 +307,9 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ModelRefusedError, _on_model_refused)
     app.add_exception_handler(AgentNameTakenError, _on_name_taken)
     app.add_exception_handler(AgentVersionConflictError, _on_version_conflict)
+    app.add_exception_handler(BusinessUnitNotFoundError, _on_unknown_unit)
+    app.add_exception_handler(InvalidAssigneeError, _on_invalid_assignee)
+    app.add_exception_handler(CreationKeyReusedError, _on_key_reused)
     app.add_exception_handler(HTTPException, _on_http_exception)
     app.add_exception_handler(DatabaseUnavailableError, _on_unavailable)
     app.add_exception_handler(DatabaseFailureError, _on_failure)

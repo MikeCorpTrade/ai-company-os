@@ -247,9 +247,9 @@ devront précéder tout appel, et l'activation attend TS-030.
 La distinction entre quota et débit repose sur le code d'erreur du fournisseur : à vérifier avec
 Cloudflare et Groq lors de TS-030.
 
-## Tâches (TS-021, TS-022)
+## Tâches (TS-021, TS-022, US-020)
 
-Domaine seulement : l'API arrive avec US-020. `aicos.domain.tasks.TaskRepository` est la seule porte
+`aicos.domain.tasks.TaskRepository` est la seule porte
 d'écriture ; la matrice complète est dans l'[ADR-0021 §2](../docs/adr/0021-task-run-llm-audit-contracts.md),
 complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pour la relance, et un test la compare au code (`transitions.py`).
 
@@ -270,6 +270,30 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
 - **Business Units** : `hq` et les codes déjà présents dans les permissions, repris par la migration
   `0008`. Aucun écran ne permet encore d'en ajouter.
 
+### Créer une tâche (US-020)
+
+`POST /tasks`, avec un en-tête `Idempotency-Key` obligatoire (UUID choisi par l'appelant).
+
+| Champ | Règle |
+|---|---|
+| `title` | Obligatoire, 1 à 200 caractères une fois les espaces de bord retirés |
+| `description` | Facultatif, 10 000 caractères au plus |
+| `expected_deliverable` | Facultatif, 2 000 caractères au plus |
+| `priority` | `low`, `normal` (par défaut), `high` ou `urgent` ; le run la reprend |
+| `due_at` | Facultatif, ISO 8601 avec fuseau horaire ; une date passée est acceptée |
+| `business_unit` | Code existant, `hq` par défaut |
+| `assignee_id` | Facultatif : agent actif avec `tasks.read` sur la Business Unit |
+
+- **État** : `backlog`, jamais choisi par l'appelant. Avec un agent, la tâche passe à `assigned` et son run est créé
+  dans la même transaction. Si l'agent ne peut pas travailler, elle passe à `blocked` avec le motif
+  (`Run refusé : no_active_instructions`).
+- **Idempotence** : la même clé et le même contenu rendent la tâche dans son état actuel (`200` au lieu de `201`),
+  sans rien écrire. Un autre contenu donne `409 idempotency_key_reused`. Une demande refusée ne consomme pas sa clé.
+  Les clés sont conservées avec les tâches, sans limite de durée.
+- **Refus** : `unknown_business_unit`, `invalid_assignee` (absent, désactivé ou non autorisé) ; rien n'est enregistré.
+- **Audit** : `task.created` garde l'état, la Business Unit et l'agent ; des autres champs, le nom seulement.
+- **À venir** : lecture (US-021), assignation (US-022), sous-tâches et dépendances (US-023, US-024).
+
 ### Historique (`task_events`)
 
 - Chaque mutation du repository écrit son événement dans la même transaction : les deux sont validés ou
@@ -289,8 +313,8 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
 
 ## Runs (TS-023, TS-024)
 
-US-022 appellera `enqueue` à chaque assignation, et TS-040 branchera la prise des runs dans le worker.
-D'ici là, **aucun run n'est créé ni pris** hors des tests ; baux et reprise sont déjà dans le heartbeat. Contrat : [ADR-0021 §3 et §4](../docs/adr/0021-task-run-llm-audit-contracts.md).
+La création d'une tâche avec un agent crée son run (US-020) ; US-022 fera de même à chaque assignation, et TS-040 branchera la prise des runs dans le worker.
+D'ici là, **aucun run n'est pris** hors des tests ; baux et reprise sont déjà dans le heartbeat. Contrat : [ADR-0021 §3 et §4](../docs/adr/0021-task-run-llm-audit-contracts.md).
 
 | Fonction | Rôle |
 |---|---|

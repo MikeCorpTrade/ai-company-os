@@ -101,6 +101,7 @@ def test_read_exposes_a_fixed_list_of_fields() -> None:
         ("/agents/{agent_id}/permissions", "post", _WRITE | {"201", "409"}),
         ("/agents/{agent_id}/permissions/check", "get", _READ),
         ("/agents/{agent_id}/permissions/{permission_id}/revoke", "post", _WRITE | {"200", "409"}),
+        ("/tasks", "post", _WRITE - {"404"} | {"200", "201", "409"}),
     ],
 )
 def test_documented_statuses_and_errors(path: str, method: str, statuses: set[str]) -> None:
@@ -148,6 +149,7 @@ def test_only_the_expected_operations_exist() -> None:
         ("/agents/{agent_id}/model", "get"),
         ("/agents/{agent_id}/model", "put"),
         ("/agents/{agent_id}/model/history", "get"),
+        ("/tasks", "post"),
     }
 
 
