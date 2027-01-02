@@ -37,9 +37,13 @@ x-backend: &backend
   environment: &backend-env
     AICOS_ENV: ${AICOS_ENV:?définir AICOS_ENV (dev, test ou prod) dans .env}
     # Mot de passe sans caractère réservé dans une URL (ex. `openssl rand -hex 32`).
-    AICOS_DATABASE_URL: postgresql://${POSTGRES_USER:?définir POSTGRES_USER dans .env}:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}@db:5432/${POSTGRES_DB:?définir POSTGRES_DB dans .env}
+    # Rôle applicatif, sans DDL (TASK-141) : seul `migrate` reçoit les identifiants du propriétaire.
+    AICOS_DATABASE_URL: postgresql://aicos_app:${POSTGRES_APP_PASSWORD:?définir POSTGRES_APP_PASSWORD dans .env (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:?définir POSTGRES_DB dans .env}
     # Fournisseur LLM : `fake` (tests E2E) est refusé au démarrage hors AICOS_ENV=test (TS-007).
     AICOS_LLM_PROVIDER: ${AICOS_LLM_PROVIDER:-none}
+    # Logs JSON de l'API et du worker (TS-070) : `docker compose logs api worker`.
+    AICOS_LOG_LEVEL: ${AICOS_LOG_LEVEL:-info}
+    AICOS_LOG_STREAM: ${AICOS_LOG_STREAM:-stderr}
   networks:
     - backend
   restart: unless-stopped
@@ -74,8 +78,13 @@ services:
   migrate:
     <<: *backend
     profiles: [core]
-    # One-shot : applique les migrations puis s'arrête ; api et worker attendent son succès.
-    command: ["alembic", "upgrade", "head"]
+    # One-shot : applique les migrations, prépare le rôle de l'API et du worker, puis s'arrête ;
+    # api et worker attendent son succès. Une base existante est mise à niveau de la même façon.
+    command: ["sh", "-c", "alembic upgrade head && exec aicos-db-role"]
+    environment:
+      <<: *backend-env
+      AICOS_DATABASE_URL: postgresql://${POSTGRES_USER:?définir POSTGRES_USER dans .env}:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}@db:5432/${POSTGRES_DB:?définir POSTGRES_DB dans .env}
+      AICOS_APP_DATABASE_PASSWORD: ${POSTGRES_APP_PASSWORD:?définir POSTGRES_APP_PASSWORD dans .env (openssl rand -hex 32)}
     healthcheck:
       disable: true
     restart: "no"

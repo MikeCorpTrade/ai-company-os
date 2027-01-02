@@ -8,14 +8,14 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from sqlalchemy import Connection, Engine, text
-from sqlalchemy import event as sa_event
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aicos.api.app import MAX_BODY_BYTES
 from aicos.domain.agents import AgentRepository
-from tests.api_client import DELETION, Api, payload, running_api
+from aicos.governance import audit_chain
+from tests.api_client import DELETION, Api, payload, running_api, written_logs
 from tests.postgres import LIVE_WORKER
 
 pytestmark = pytest.mark.anyio
@@ -25,8 +25,8 @@ ERROR_KEYS = {"code", "message", "fields", "current_version"}
 
 
 @pytest.fixture
-async def api(committing_engine: AsyncEngine, migrated_url: str) -> AsyncIterator[Api]:
-    async with running_api(migrated_url) as running:
+async def api(committing_engine: AsyncEngine, app_url: str) -> AsyncIterator[Api]:
+    async with running_api(app_url) as running:
         yield running
 
 
@@ -617,25 +617,25 @@ async def test_failed_commit_is_not_audited(api: Api, engine: AsyncEngine) -> No
 
     assert_error(response, 500, "internal_error")
     assert await count(engine) == 0
-    assert api.audit.events == []
+    async with engine.connect() as connection:
+        assert await connection.scalar(text("SELECT count(*) FROM audit_log")) == 0
 
 
-async def test_event_is_recorded_after_the_commit(
-    api: Api, monkeypatch: pytest.MonkeyPatch
+async def test_failed_audit_cancels_the_mutation(
+    api: Api, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    order: list[str] = []
+    agent = await api.create()
+    # Hash refusé par la contrainte de la table.
+    monkeypatch.setattr(audit_chain, "chained_hash", lambda *_: SENTINEL)
 
-    def on_commit(_: Connection) -> None:
-        order.append("commit")
+    created = await api.client.post("/agents", json=payload("Bob"))
+    updated = await api.patch(agent["id"], 1, job_title="CTO")
+    disabled = await api.client.post(f"/agents/{agent['id']}/disable", json={"reason": "Pause."})
 
-    monkeypatch.setattr(api.audit, "record", lambda _: order.append("audit"))
-    sa_event.listen(Engine, "commit", on_commit)
-    try:
-        await api.create()
-    finally:
-        sa_event.remove(Engine, "commit", on_commit)
-
-    assert order == ["commit", "audit"]
+    for response in (created, updated, disabled):
+        assert_error(response, 500, "internal_error")
+    assert await count(engine) == 1
+    assert (await api.client.get(f"/agents/{agent['id']}")).json() == agent
 
 
 # --- Pannes ---------------------------------------------------------------------------------------
@@ -643,9 +643,9 @@ async def test_event_is_recorded_after_the_commit(
 
 @pytest.mark.parametrize("failure", ["port", "mot de passe", "base", "hôte"])
 async def test_unavailable_database_is_503_without_leak(
-    anyio_backend: str, migrated_url: str, failure: str, caplog: pytest.LogCaptureFixture
+    anyio_backend: str, app_url: str, failure: str, caplog: pytest.LogCaptureFixture
 ) -> None:
-    url = make_url(migrated_url)
+    url = make_url(app_url)
     url = {
         "port": url.set(port=1),
         "mot de passe": url.set(password=SENTINEL),
@@ -660,8 +660,8 @@ async def test_unavailable_database_is_503_without_leak(
             assert_error(response, 503, "service_unavailable")
         assert (await api.client.get("/healthz")).status_code == 200
         assert api.audit.events == []
-    assert SENTINEL not in caplog.text
-    assert "Erreur de base de données" in caplog.text
+    assert SENTINEL not in written_logs(caplog)
+    assert "database.error" in written_logs(caplog)
 
 
 async def test_unexpected_database_error_is_500_without_sql(
@@ -677,8 +677,8 @@ async def test_unexpected_database_error_is_500_without_sql(
 
     assert_error(response, 500, "internal_error")
     assert "INSERT" not in response.text
-    assert SENTINEL not in caplog.text
-    assert "42P01" in caplog.text
+    assert SENTINEL not in written_logs(caplog)
+    assert "42P01" in written_logs(caplog)
     assert api.audit.events == []
 
 

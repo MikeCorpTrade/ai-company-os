@@ -21,7 +21,7 @@
 | Local CPU petit (1-4 B, Q4) | Gemma 4 petites tailles (Apache 2.0 depuis avril 2026), Qwen3.x 4B (Apache 2.0), Ministral (Apache 2.0) | 0 € | 4-6 Go RAM, 2-4 Go disque | Classer, résumer, router ; faible en planification |
 | Local CPU moyen (7-14 B, Q4) | Qwen 8B/14B, Mistral Small (Apache 2.0) | 0 € | 8-16 Go RAM, 5-9 Go disque | Lent sur CPU ; trop lourd pour la VM actuelle et pour un Oracle A1 qui porte toute la stack |
 | Local GPU | gpt-oss (Apache 2.0), Qwen 27B+ | 0 € + matériel | GPU 16-24 Go+ | **Matériel supplémentaire** |
-| Distant free tier | Groq (ex. gpt-oss-120b ~30 req/min, ~1 000 req/jour), OpenRouter `:free` (~20 req/min, 50 req/jour), Gemini API free tier | **Gratuit sous conditions** | aucun | Quotas variables ; données potentiellement utilisées pour l'entraînement (Gemini free) ; CGU à relire |
+| Distant free tier | Cloudflare Workers AI, Groq, OpenRouter `:free`, Gemini API : quotas et conditions au 2026-12-31 dans [llm-offres-gratuites.md](../llm-offres-gratuites.md) | **Gratuit sous conditions** | aucun | Quotas variables ; données potentiellement utilisées pour l'entraînement (Gemini free) ; CGU à relire |
 | Distant payant | Mistral, OpenAI, Anthropic… | **Payant** | aucun | Désactivé par le Cost Guard |
 | Revue obligatoire | Llama 4 (licence Meta : seuil de 700 M MAU, attribution), grands Qwen sous licence propre | — | — | Ne pas utiliser sans revue de licence |
 

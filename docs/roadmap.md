@@ -56,6 +56,5 @@ Les pages Organization, Projects, BU, Memory, Finance et Analytics n'apparaissen
 
 | Décision | Moment | Story |
 |---|---|---|
-| Fournisseur LLM free tier du MVP (Groq, OpenRouter, Gemini) et/ou modèle Ollama local | Avant E5 : aucun modèle attribuable d'ici là | TS-030 |
 | Licence du repo public | Libre | — |
 | Hébergeur de production | P6 | TS-210 |

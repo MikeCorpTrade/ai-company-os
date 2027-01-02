@@ -73,4 +73,7 @@ class Heartbeat:
                 self._file.touch()
         except Exception as exc:
             # Type seul : le message d'une erreur SQL peut contenir la requête et l'adresse.
-            logger.error("Heartbeat non enregistré : %s", type(exc).__name__)
+            logger.error(
+                "worker.heartbeat_failed",
+                extra={"worker_id": self.worker_id, "error_type": type(exc).__name__},
+            )

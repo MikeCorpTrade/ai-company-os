@@ -229,7 +229,8 @@ async def _on_model_refused(_: Request, exc: Exception) -> JSONResponse:
 
 
 async def _on_instructions_altered(_: Request, exc: Exception) -> JSONResponse:
-    logger.error("%s", exc)
+    version_id = cast(InstructionIntegrityError, exc).version_id
+    logger.error("instruction.integrity_error", extra={"instruction_version_id": version_id})
     return error_response("instruction_integrity_error")
 
 
@@ -276,5 +277,5 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, _on_http_exception)
     app.add_exception_handler(DatabaseUnavailableError, _on_unavailable)
     app.add_exception_handler(DatabaseFailureError, _on_failure)
-    # Reste : réponse générique ; Starlette relève l'exception, qu'uvicorn journalise.
+    # Dernier recours : ``CorrelationMiddleware`` journalise et traite déjà ces exceptions.
     app.add_exception_handler(Exception, _on_failure)

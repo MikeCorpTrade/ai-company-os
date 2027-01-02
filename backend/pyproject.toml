@@ -8,18 +8,21 @@ dependencies = [
     "alembic>=1.14",
     "asyncpg>=0.30",
     "fastapi>=0.115",
+    "httpx>=0.28",
     "pydantic-settings>=2.6",
     "sqlalchemy[asyncio]>=2.0",
+    "structlog>=25.1",
     "uvicorn[standard]>=0.32",
 ]
 
 [project.scripts]
 aicos-api = "aicos.api.__main__:main"
+aicos-audit-verify = "aicos.audit_verify:main"
+aicos-db-role = "aicos.db_role:main"
 aicos-worker = "aicos.worker.__main__:main"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28",
     "mypy>=1.13",
     "pytest>=8.3",
     "pytest-cov>=6.0",
@@ -47,6 +50,7 @@ select = [
     "B",   # bugbear
     "UP",  # pyupgrade
     "S",   # bandit (sécurité)
+    "G",   # pas de donnée insérée dans le message d'un log (TS-070)
     "SIM",
     "RUF",
 ]
@@ -69,7 +73,7 @@ addopts = "-ra --strict-markers"
 # fichiers jamais importés (comptés à 0 %), au lieu d'échouer sur « No data to report » tant
 # que domain/ et governance/ ne contiennent que leur __init__.py vide.
 [tool.coverage.run]
-source = ["src/aicos/domain", "src/aicos/governance"]
+source = ["src/aicos/domain", "src/aicos/governance", "src/aicos/llm"]
 branch = true
 # SQLAlchemy asynchrone exécute ses appels dans des greenlets : sans cela, des lignes exécutées
 # après un appel à la base sont comptées comme non couvertes.

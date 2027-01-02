@@ -51,8 +51,8 @@ async def agent_id(repo: AgentRepository, session: AsyncSession) -> UUID:
 
 
 @pytest.fixture
-async def api(committing_engine: AsyncEngine, migrated_url: str) -> AsyncIterator[Api]:
-    async with running_api(migrated_url) as running:
+async def api(committing_engine: AsyncEngine, app_url: str) -> AsyncIterator[Api]:
+    async with running_api(app_url) as running:
         yield running
 
 
@@ -96,6 +96,7 @@ def test_catalog_is_exactly_the_approved_one() -> None:
     assert {item.value: info.risk.value for item, info in CATALOG.items()} == {
         "tasks.read": "low",
         "tasks.create": "medium",
+        "tasks.retry": "medium",
         "memory.read": "low",
         "approvals.request": "low",
     }
@@ -391,10 +392,12 @@ async def test_grant_check_and_revoke_through_the_api(api: Api) -> None:
     for event in (first, second):
         assert (event.actor, str(event.target.id)) == (CEO, permission["id"])
         assert event.context == context
-    assert first.delta["grant_reason"].after == "Besoin validé."
-    assert set(second.delta) == {"revoked_by", "revoked_at", "revoke_reason"}
-    assert second.delta["revoke_reason"].before is None
-    assert second.delta["revoke_reason"].after == "Plus utile."
+    assert (first.version, first.reason) == (1, "Besoin validé.")
+    assert set(first.delta) == {"state", "capability", "business_unit"}
+    assert (second.version, second.reason) == (2, "Plus utile.")
+    assert {name: (c.before, c.after) for name, c in second.delta.items()} == {
+        "state": ("granted", "revoked")
+    }
 
 
 @pytest.mark.parametrize(

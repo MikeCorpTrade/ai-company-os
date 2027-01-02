@@ -24,3 +24,6 @@ Format MADR court. Un ADR n'est jamais modifié après son acceptation : on le r
 | [0018](0018-canonical-id-and-per-database-statuses.md) | Sync Notion : identité par `Canonical ID`, statuts terminaux propres à chaque base | Accepté |
 | [0019](0019-merge-commit-releases.md) | Releases `develop → main` par commit de merge ; squash uniquement vers `develop` | Accepté |
 | [0020](0020-agent-status-and-worker-heartbeat.md) | Statuts des agents, heartbeat du worker et reprise des runs | Accepté |
+| [0021](0021-task-run-llm-audit-contracts.md) | Contrats entre agents, tâches, runs, LLM, outils et audit | Accepté, §§2/5/6/8/10 précisés par 0023 |
+| 0022 | Non attribué : proposition sur l'audit des profils, retirée avant merge (PR #78) et reprise par 0023 §5 | Retiré |
+| [0023](0023-po-backlog-corrections.md) | Arbitrages PO sur E2/E3/E4, LLM, audit et historique | Accepté |

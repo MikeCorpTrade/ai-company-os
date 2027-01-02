@@ -14,6 +14,7 @@ class Capability(StrEnum):
 
     TASKS_READ = "tasks.read"
     TASKS_CREATE = "tasks.create"
+    TASKS_RETRY = "tasks.retry"
     MEMORY_READ = "memory.read"
     APPROVALS_REQUEST = "approvals.request"
 
@@ -44,6 +45,10 @@ CATALOG: Mapping[Capability, CapabilityInfo] = {
     ),
     Capability.TASKS_CREATE: CapabilityInfo(
         "Créer des tâches dans la Business Unit.",
+        RiskLevel.MEDIUM,
+    ),
+    Capability.TASKS_RETRY: CapabilityInfo(
+        "Relancer une tâche en échec de la Business Unit, sans pouvoir l'assigner.",
         RiskLevel.MEDIUM,
     ),
     Capability.MEMORY_READ: CapabilityInfo(

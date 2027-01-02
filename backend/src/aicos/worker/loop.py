@@ -32,16 +32,16 @@ class Worker:
 
     def install_signal_handlers(self) -> None:
         def handler(signum: int, _frame: FrameType | None) -> None:
-            logger.info("Signal %s reçu, arrêt du worker", signal.Signals(signum).name)
+            logger.info("worker.stop_requested", extra={"signal": signal.Signals(signum).name})
             self.stop()
 
         signal.signal(signal.SIGTERM, handler)
         signal.signal(signal.SIGINT, handler)
 
     def run(self) -> None:
-        logger.info("Worker démarré (intervalle %.1f s)", self._poll_interval)
+        logger.info("worker.started", extra={"poll_interval_seconds": self._poll_interval})
         while not self._stop.is_set():
             self.poll_once()
             self.iterations += 1
             self._stop.wait(self._poll_interval)
-        logger.info("Worker arrêté proprement")
+        logger.info("worker.stopped")

@@ -1,6 +1,7 @@
 """Fil de heartbeat du worker (TS-020, TASK-033)."""
 
 import asyncio
+import json
 import logging
 import os
 import signal
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aicos.db import create_engine
 from aicos.worker.heartbeat import Heartbeat
+from tests.api_client import written_logs
 from tests.postgres import BACKEND
 
 UNREACHABLE = "postgresql://aicos:s3cr3t-pw@127.0.0.1:1/aicos"
@@ -44,8 +46,8 @@ def worker_rows(url: str) -> list[tuple[UUID, datetime]]:
 
 
 @pytest.fixture
-def clean_url(committing_engine: AsyncEngine, migrated_url: str) -> str:
-    return migrated_url
+def clean_url(committing_engine: AsyncEngine, app_url: str) -> str:
+    return app_url
 
 
 def test_heartbeat_renews_a_single_row_and_touches_the_file(clean_url: str, tmp_path: Path) -> None:
@@ -75,12 +77,12 @@ def test_failed_heartbeats_are_logged_without_secret_and_retried(
     with caplog.at_level(logging.ERROR, logger="aicos.worker.heartbeat"):
         heartbeat.start()
         try:
-            wait_for(lambda: caplog.text.count("Heartbeat non enregistré") >= 2)
+            wait_for(lambda: caplog.text.count("worker.heartbeat_failed") >= 2)
         finally:
             heartbeat.stop()
 
     assert not file.exists()  # conteneur « unhealthy » : l'API ne voit pas ce worker
-    assert "s3cr3t-pw" not in caplog.text
+    assert "s3cr3t-pw" not in written_logs(caplog)
 
 
 def test_malformed_database_url_prevents_startup() -> None:
@@ -109,5 +111,11 @@ def test_worker_process_beats_then_stops_on_sigterm(clean_url: str, tmp_path: Pa
         process.kill()
 
     assert process.returncode == 0, logs
-    assert "Worker arrêté proprement" in logs
+    entries = [json.loads(line) for line in logs.splitlines()]
+    assert [entry["event"] for entry in entries] == [
+        "worker.started",
+        "worker.stop_requested",
+        "worker.stopped",
+    ]
+    assert {entry["service"] for entry in entries} == {"worker"}
     assert len(worker_rows(clean_url)) == 1

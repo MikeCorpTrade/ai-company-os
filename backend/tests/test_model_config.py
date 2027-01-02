@@ -40,8 +40,8 @@ async def agent_id(repo: AgentRepository) -> UUID:
 
 
 @pytest.fixture
-async def api(committing_engine: AsyncEngine, migrated_url: str) -> AsyncIterator[Api]:
-    async with running_api(migrated_url) as running:
+async def api(committing_engine: AsyncEngine, app_url: str) -> AsyncIterator[Api]:
+    async with running_api(app_url) as running:
         yield running
 
 
@@ -306,7 +306,7 @@ async def test_choose_read_and_audit_through_the_api(
     assert {first.action, second.action} == {"agent.model_changed"}
     assert (str(first.target.id), first.actor, first.version) == (agent["id"], CEO, 1)
     assert (first.delta["model"].before, first.delta["model"].after) == (None, "small")
-    assert set(second.delta) == {"id", "temperature", "max_output_tokens"}
+    assert set(second.delta) == {"model_config_id", "temperature", "max_output_tokens"}
     assert (second.delta["temperature"].before, second.delta["temperature"].after) == (1.0, None)
 
     page = (await api.client.get(f"{url}/history", params={"limit": 1})).json()

@@ -34,12 +34,26 @@ class NetworkMode(StrEnum):
     CONTAINER = "container"
 
 
-class LLMProvider(StrEnum):
-    """Fournisseur LLM. Le fournisseur réel du MVP sera ajouté par TS-030."""
+class LLMProviderName(StrEnum):
+    """Fournisseur choisi par la configuration. Le fournisseur réel du MVP viendra avec TS-030."""
 
     NONE = "none"
     # Réponses factices déterministes, pour les tests E2E uniquement (TS-007).
     FAKE = "fake"
+
+
+class LogLevel(StrEnum):
+    """S'arrête à ``error`` : aucun réglage ne masque les erreurs (TS-070)."""
+
+    DEBUG = "debug"
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+class LogStream(StrEnum):
+    STDERR = "stderr"
+    STDOUT = "stdout"
 
 
 class Settings(BaseSettings):
@@ -57,15 +71,34 @@ class Settings(BaseSettings):
     # Secret : pas de valeur par défaut (CA2).
     database_url: SecretStr
 
-    llm_provider: LLMProvider = LLMProvider.NONE
+    llm_provider: LLMProviderName = LLMProviderName.NONE
+
+    log_level: LogLevel = LogLevel.INFO
+    # Logs techniques ; l'audit est en base (``audit_log``).
+    log_stream: LogStream = LogStream.STDERR
 
     @model_validator(mode="after")
     def _fake_llm_only_in_test(self) -> Self:
         """TS-007 : le fournisseur factice est refusé au démarrage hors ``AICOS_ENV=test``."""
-        if self.llm_provider is LLMProvider.FAKE and self.env is not Environment.TEST:
+        if self.llm_provider is LLMProviderName.FAKE and self.env is not Environment.TEST:
             msg = "AICOS_LLM_PROVIDER=fake n'est autorisé qu'avec AICOS_ENV=test"
             raise ValueError(msg)
         return self
+
+
+class MigrationSettings(Settings):
+    """Réglages de ``aicos-db-role``, avec l'URL du rôle propriétaire (TASK-141)."""
+
+    # Repris tel quel dans l'URL de l'API et du worker : aucun caractère réservé.
+    app_database_password: SecretStr
+
+    @field_validator("app_database_password")
+    @classmethod
+    def _password_is_url_safe(cls, value: SecretStr) -> SecretStr:
+        if not re.fullmatch(r"[A-Za-z0-9._~-]+", value.get_secret_value()):
+            msg = "lettres, chiffres et . _ ~ - seulement (ex. openssl rand -hex 32)"
+            raise ValueError(msg)
+        return value
 
 
 class WorkerSettings(Settings):
@@ -153,6 +186,11 @@ def get_settings() -> Settings:
 def get_api_settings() -> ApiSettings:
     """Comme ``get_settings``, avec les réglages réseau obligatoires de l'API."""
     return ApiSettings()
+
+
+def get_migration_settings() -> MigrationSettings:
+    """Comme ``get_settings``, avec le mot de passe à donner au rôle applicatif."""
+    return MigrationSettings()
 
 
 def get_worker_settings() -> WorkerSettings:

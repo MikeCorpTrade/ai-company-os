@@ -15,7 +15,7 @@ from aicos.config import HOST_HEADER
 
 
 class HostGuardMiddleware:
-    """À placer en premier : un refus ne doit rien exécuter d'autre."""
+    """À placer juste après la corrélation : un refus ne doit rien exécuter d'autre."""
 
     def __init__(
         self, app: ASGIApp, allowed_hosts: Collection[str], allowed_origins: Collection[str]

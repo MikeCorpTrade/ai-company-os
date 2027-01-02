@@ -16,7 +16,7 @@ COMPOSE := docker compose --profile core
 export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
 
 .PHONY: help setup hooks lint format typecheck test test-backend test-dashboard build \
-	pre-commit ci up down e2e
+	pre-commit ci up down audit e2e
 
 help: ## Affiche cette aide
 	@echo "Cibles disponibles :"
@@ -77,6 +77,10 @@ up: ## Reconstruit les images si le code a changé, puis démarre la stack Compo
 
 down: ## Arrête la stack Compose (profil core), volumes conservés
 	$(COMPOSE) down
+
+# CHECKPOINT est lu dans l'environnement, jamais recopié dans la commande.
+audit: ## Vérifie la chaîne d'audit de la stack démarrée (CHECKPOINT=numéro:hash, facultatif)
+	$(COMPOSE) exec -T api aicos-audit-verify $${CHECKPOINT:+--checkpoint "$$CHECKPOINT"}
 
 e2e: ## Smoke E2E Playwright (Chromium) contre la stack core déjà démarrée (`make up`)
 	@echo "==> E2E : Playwright (stack core sur 127.0.0.1:3000 et :8000)"

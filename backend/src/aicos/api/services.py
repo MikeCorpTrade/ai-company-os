@@ -1,4 +1,4 @@
-"""Ressources partagées par les requêtes : sessions de base de données et audit."""
+"""Ressources partagées par les requêtes : sessions de base de données."""
 
 import logging
 from collections.abc import AsyncIterator
@@ -12,7 +12,6 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aicos.api.errors import DatabaseFailureError, DatabaseUnavailableError
-from aicos.governance.audit import AuditSink
 
 logger = logging.getLogger(__name__)
 
@@ -23,13 +22,12 @@ _UNAVAILABLE_SQLSTATES = ("08", "28", "3D", "53", "57P")
 @dataclass(frozen=True)
 class Services:
     engine: AsyncEngine
-    audit: AuditSink
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[AsyncSession]:
         """Une transaction : commit en sortie normale, rollback sur toute exception.
 
-        À fermer dans la route, avant l'audit et la réponse : une dépendance ``yield`` ne ferait le
+        À fermer dans la route, avant la réponse : une dépendance ``yield`` ne ferait le
         commit qu'après l'envoi de la réponse.
         """
         try:
@@ -38,7 +36,9 @@ class Services:
         except (OSError, SQLAlchemyError) as exc:
             # Le message contient le SQL et ses paramètres : seuls le type et le SQLSTATE sortent.
             sqlstate = _sqlstate(exc)
-            logger.error("Erreur de base de données : %s (%s)", type(exc).__name__, sqlstate)
+            logger.error(
+                "database.error", extra={"error_type": type(exc).__name__, "sqlstate": sqlstate}
+            )
             error = (
                 DatabaseUnavailableError if _is_unavailable(exc, sqlstate) else DatabaseFailureError
             )

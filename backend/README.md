@@ -9,8 +9,12 @@ Variables d'environnement préfixées `AICOS_` (ou fichier `.env`, jamais commit
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `AICOS_DATABASE_URL` | **aucun (obligatoire, secret)** | URL PostgreSQL |
+| `AICOS_DATABASE_URL` | **aucun (obligatoire, secret)** | URL PostgreSQL : rôle `aicos_app` pour l'API et le worker, rôle propriétaire pour Alembic et `aicos-db-role` |
+| `AICOS_APP_DATABASE_PASSWORD` | **aucun (obligatoire pour `aicos-db-role`, secret)** | Mot de passe à donner à `aicos_app` ; jamais transmis à l'API ni au worker |
 | `AICOS_ENV` | `dev` | `dev`, `test` ou `prod` |
+| `AICOS_LOG_LEVEL` | `info` | `debug`, `info`, `warning` ou `error` ; les erreurs sortent toujours |
+| `AICOS_LOG_STREAM` | `stderr` | Sortie des logs techniques : `stderr` ou `stdout` |
+| `AICOS_LLM_KEY_<RÉFÉRENCE>` | aucun (secret) | Clé d'un fournisseur LLM, désignée par sa référence : `groq` lit `AICOS_LLM_KEY_GROQ` |
 | `AICOS_NETWORK_MODE` | **aucun (obligatoire pour l'API)** | `local` : écoute sur la boucle locale seulement. `container` : fixé par l'image Docker, écoute sur le réseau interne |
 | `AICOS_API_HOST` / `AICOS_API_PORT` | `127.0.0.1` / `8000` | Écoute de l'API |
 | `AICOS_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Noms acceptés dans l'en-tête `Host`, sans port ni joker |
@@ -31,6 +35,27 @@ l'adresse d'écoute sans passer par ce contrôle. De même, ne lancer l'image Do
 `AICOS_DATABASE_URL` est une URL PostgreSQL standard (`postgresql://user:motdepasse@hôte:5432/base`).
 Le driver est [asyncpg](https://github.com/MagicStack/asyncpg) (Apache-2.0), choisi dans
 `aicos.db` : psycopg et psycopg2 sont sous LGPL, refusée par défaut ([licences](../docs/licenses.md)).
+
+## Logs (TS-070)
+
+L'API et le worker écrivent une ligne JSON par événement (`aicos.logs`, avec structlog) :
+
+```bash
+docker compose logs --no-log-prefix api | grep '"correlation_id": "<identifiant>"'
+```
+
+- **Champs présents sur chaque ligne** : `timestamp` (UTC), `level`, `service`, `environment`, `event`
+  (code stable), `logger`, `correlation_id`, `run_id` et `agent_id` (`null` s'ils ne s'appliquent pas).
+- **Corrélation** : l'API crée un identifiant par requête, ignore celui du client et le renvoie dans
+  `X-Correlation-ID`. Les logs et l'audit de la requête le portent. Le worker ouvrira
+  `correlation_context` avec l'identifiant du run, quand les runs existeront (E4).
+- **Rien de sensible** : seuls les champs autorisés dans `aicos.logs` sont écrits, les autres sont
+  masqués. Une exception est réduite à son type et à ses emplacements, sans message. L'adresse demandée,
+  ses paramètres et l'adresse IP du client ne sont pas journalisés.
+- **Écrire un log** : `logger.error("database.error", extra={"sqlstate": code})`, jamais de donnée dans
+  le message (Ruff refuse un message construit avec une donnée).
+- **Hors format** : une erreur de configuration (avant la mise en place des logs) et Alembic (`migrate`)
+  restent en texte. L'audit n'est pas dans les logs : il est en base (`audit_log`).
 
 ## API agents (TS-029)
 
@@ -142,15 +167,119 @@ Contrat complet : `/docs` ou `/openapi.json` sur l'API lancée.
 - **Budget externe** : `external_budget_cents` de l'agent, 0 au départ et jamais `null`. Aucune route
   ne le modifie.
 
-### Audit
+### Audit (TS-072)
 
-Chaque création ou modification validée écrit une ligne JSON sur la sortie standard de l'API
-(`docker compose logs api`) : `type` (`audit`), `id`, `occurred_at`, `actor`, `action`
-(`agent.created`, `agent.updated`), `target`, `version`, `context` (repères inchangés,
-comme l'agent d'une permission) et `delta` (avant et après, champs modifiés seulement). Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
+Chaque commande qui change quelque chose ajoute une ligne à `audit_log`, **dans la même transaction** : si
+l'audit échoue, la commande est annulée. Une commande refusée ou sans effet n'écrit rien.
 
-Limite jusqu'à TS-072 (`audit_log` en base) : l'événement est écrit juste après le commit ; un arrêt
-du processus entre les deux le perd, et la conservation est celle des logs du conteneur.
+- **Écrire** : `await audit.append(session, event)`, en dernier dans la transaction (le verrou de la chaîne
+  est le dernier pris, ADR-0021 §9). Toute nouvelle commande du CEO ajoute le sien dans sa story.
+- **Conservé** : `id`, `occurred_at`, `correlation_id`, `actor`, `action`, `target`, `version`, `reason`,
+  `context` (repères inchangés) et `changes` (avant/après).
+- **Valeurs** : seuls les champs de `KEPT_FIELDS` (`governance/audit.py`) gardent leur avant/après. De tout
+  autre champ, même futur, seul le nom est écrit, dans `changed_without_value` : nom, poste, description,
+  responsabilités, objectifs, avatar, commentaire d'instructions.
+- **Motif** : gardé, avec les secrets reconnaissables masqués, comme dans `task_events`. Ne jamais y saisir de secret.
+- **Ajout seul** : `aicos_app` n'a que `SELECT` et `INSERT` ; un trigger refuse `UPDATE` et `DELETE` à tous.
+
+**Chaîne, format 1** : `hash = SHA-256(hash précédent ‖ JSON canonique)`.
+
+- Hash précédent : ses 32 octets. Pour la première ligne (genèse), 32 octets nuls.
+- JSON canonique : objet `{"event":…,"format":1,"seq":…}` en UTF-8, clés triées à tous les niveaux, sans
+  espace, caractères non ASCII tels quels. Aucun nombre flottant : une température est écrite en texte (`"0.7"`).
+  Dates en UTC.
+- `seq` commence à 1 et augmente de 1, sans trou : il est attribué sous un verrou consultatif, qui
+  sérialise les ajouts jusqu'à la fin de chaque transaction.
+
+**Vérifier** (stack démarrée, lecture seule) :
+
+```bash
+make audit                            # contrôle la chaîne, puis affiche sa fin : numéro:hash
+make audit CHECKPOINT=42:3f1c…        # compare aussi à une fin de chaîne notée auparavant
+```
+
+La commande (`aicos-audit-verify`) s'arrête au premier écart et donne sa ligne. Codes de sortie : 0 intacte,
+1 écart, 2 contrôle impossible.
+
+- **Checkpoint** : noter la valeur affichée **hors de la base** (carnet, gestionnaire de mots de passe), après
+  une décision importante et avant chaque sauvegarde. Sans elle, la suppression des dernières lignes, ou une chaîne
+  entièrement refaite par le propriétaire de la base, ne se voit pas.
+- **Restauration** : après avoir restauré une sauvegarde, lancer la commande avec le dernier checkpoint noté
+  avant elle. Un checkpoint plus récent que la sauvegarde signale une fin de chaîne supprimée : c'est attendu.
+- **Limite** : `aicos_app` peut ajouter une fausse ligne correctement chaînée. La chaîne prouve que le passé n'a pas
+  changé, pas que chaque ligne est vraie.
+- Les lignes d'audit d'avant TS-072, écrites dans les logs de l'API, ne sont pas reprises.
+
+## Fournisseurs LLM (TS-031)
+
+`aicos.llm` contient le contrat commun (`contracts.py`), l'adaptateur des API compatibles OpenAI et un
+fournisseur factice. **Aucun fournisseur n'est encore branché** : le routeur et le Cost Guard (TS-032)
+devront précéder tout appel, et l'activation attend TS-030.
+
+- `chat` rend une réponse complète ; `stream` rend des morceaux de texte, puis cette même réponse.
+- **Outils** : chaque `ToolDefinition` porte un modèle Pydantic strict. Un appel inconnu, mal formé ou
+  tronqué est refusé ; un appel valide est rendu typé. L'autoriser et l'exécuter relèvent d'E6.
+- **Délai** : 60 s au plus pour tout l'appel, réessais compris.
+- **Réessais** : deux au plus, pour un débit dépassé ou une panne, jamais une fois la réponse commencée.
+  Si l'attente demandée dépasse 5 s, l'erreur est rendue avec `retry_at` et E4 décide.
+- **Secrets** : la configuration ne contient qu'une référence. Adresse en HTTPS, sauf vers la machine
+  elle-même ; aucune redirection suivie.
+- **Logs** : une ligne par appel (`llm.call`, `llm.call_failed` ou `llm.call_aborted`) avec fournisseur,
+  modèle, tokens, durée et corrélation. Jamais de message, de réponse, de clé ni de texte d'erreur du
+  fournisseur.
+- **Non enregistré** : la table `llm_calls` sera créée après TS-023.
+
+| `LLMError.kind` | Cause | `retryable` |
+|---|---|---|
+| `auth` | Clé absente, mal formée ou refusée | Non |
+| `rate_limited` | Débit dépassé | Oui |
+| `quota_exhausted` | Quota épuisé | Oui, à `retry_at` si elle est connue |
+| `timeout` | Délai total dépassé | Oui |
+| `unavailable` | Panne, connexion perdue ou flux interrompu | Oui |
+| `invalid_request` | Requête refusée, ou capacité absente | Non |
+| `provider_error` | Réponse invalide, trop grande ou redirigée | Seulement si la réponse était invalide |
+
+La distinction entre quota et débit repose sur le code d'erreur du fournisseur : à vérifier avec
+Cloudflare et Groq lors de TS-030.
+
+## Tâches (TS-021, TS-022)
+
+Domaine seulement : l'API arrive avec US-020. `aicos.domain.tasks.TaskRepository` est la seule porte
+d'écriture ; la matrice complète est dans l'[ADR-0021 §2](../docs/adr/0021-task-run-llm-audit-contracts.md),
+complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pour la relance, et un test la compare au code (`transitions.py`).
+
+- **Demandeur** : `ceo` (commande de l'API), `agent` (relance seulement), `rule` (règle interne) ou `runtime` (moteur, E4). Toute
+  transition absente de la matrice est refusée sans rien modifier.
+- **`blocked → in_progress`** : réservé au moteur, pour reprendre un run lui-même `blocked`. Sinon,
+  la tâche repasse par `assigned`. La présence de ce run sera vérifiée avec TS-023.
+- **Version** : obligatoire pour le CEO et pour un agent ; une version périmée lève `TaskVersionConflictError`.
+- **Motif** : obligatoire pour bloquer, échouer, annuler, rejeter un livrable et relancer.
+- **Assignation** : agent actif, avec `tasks.read` sur la Business Unit de la tâche. Une
+  désactivation ou une révocation simultanée attend la fin de l'assignation.
+- **Livrable** : `result` (résumé) ou `document` (résumé et référence `https://` ou chemin relatif).
+  Un seul attend une décision à la fois ; `completed` l'approuve, une nouvelle assignation le rejette.
+- **Relance** : `failed → pending` ; l'agent assigné est retiré et `relaunch_count` augmente. Le CEO peut
+  toujours relancer. Un agent passe par `retry_as_agent` : il doit être en train d'agir et avoir
+  `tasks.retry` sur la Business Unit de la tâche. Il ne peut pas l'assigner : elle attend le CEO.
+- **Business Unit** : facultative à la création ; sans choix, la tâche est rattachée à `hq`.
+- **Business Units** : `hq` et les codes déjà présents dans les permissions, repris par la migration
+  `0008`. Aucun écran ne permet encore d'en ajouter.
+
+### Historique (`task_events`)
+
+- Chaque mutation du repository écrit son événement dans la même transaction : les deux sont validés ou
+  annulés ensemble. Une commande refusée n'en écrit aucun.
+- **Types** : `created`, `assigned`, `cancelled`, `relaunched`, `status_changed` (toute autre
+  transition), `deliverable_submitted`, `deliverable_approved` et `deliverable_rejected`. Approuver ou
+  rejeter un livrable écrit deux événements : la décision, puis la transition.
+- **Contenu** : auteur, demandeur, statut et agent avant/après, livrable, version et relances de la
+  tâche après la mutation, `correlation_id` s'il existe, heure UTC. L'ordre d'une tâche est celui de `id`.
+- **Données sensibles** : ni titre, ni description, ni contenu de livrable. Le motif passe par
+  `aicos.logs.mask_secrets` ; un secret écrit sans libellé ni format connu n'est pas détecté.
+- **Ajout seul** : `aicos_app` n'a que `SELECT` et `INSERT`, et un trigger refuse aussi `UPDATE` et
+  `DELETE` au propriétaire. Celui-ci, réservé aux migrations, peut encore vider la table ou retirer le trigger. Les tâches créées avant la migration `0010` n'ont pas d'événement pour leur passé.
+- **Nouvelle mutation** : sa story ajoute l'écriture de son événement, et son type si besoin (migration).
+  La référence du run arrivera avec E4, et l'API de lecture en vague 5.
 
 ## Migrations (Alembic)
 
@@ -168,7 +297,32 @@ Un nouveau module de modèles doit être importé dans `migrations/env.py`. `ale
 pas les contraintes `CHECK` : `tests/test_agent_migrations.py` compare la table migrée et le modèle
 dans le catalogue PostgreSQL.
 
-Dans Docker Compose, le service `migrate` exécute `alembic upgrade head` avant l'API et le worker.
+Dans Docker Compose, le service `migrate` exécute `alembic upgrade head`, puis `aicos-db-role`, avant
+l'API et le worker.
+
+### Rôles PostgreSQL (TASK-141)
+
+| Rôle | Utilisé par | Droits |
+|---|---|---|
+| `POSTGRES_USER` | `migrate` seulement | Propriétaire de la base |
+| `aicos_app` | API et worker | Ceux du tableau suivant ; aucun DDL, aucun `DELETE`, ne possède rien |
+
+| Tables | Droits de `aicos_app` |
+|---|---|
+| `agents`, `tasks`, `workers` | Lecture, ajout, modification |
+| `agent_permissions` | Lecture, ajout ; modification des seules colonnes de révocation |
+| `deliverables` | Lecture, ajout ; modification des seules colonnes de validation |
+| `agent_instruction_versions`, `agent_model_configs`, `agent_status_events`, `audit_log`, `task_events` | Lecture, ajout |
+| `business_units`, `llm_models`, `llm_providers` | Lecture |
+| `alembic_version`, `schema_info` | Aucun |
+
+- La migration `0009` crée le rôle et donne ses droits. `aicos-db-role` lui donne sa connexion et son mot
+  de passe ; la relancer est sans risque, et c'est ainsi qu'une base existante est mise à niveau.
+- **Nouvelle table** : sa migration accorde elle-même les droits nécessaires (`GRANT … TO aicos_app`), puis
+  `tests/test_db_role.py` les déclare. Ce test échoue si une table est oubliée ou a un droit de trop.
+- Un `SELECT … FOR UPDATE` ou `FOR SHARE` exige un droit de modification sur la table.
+- Dans les tests, l'API, le worker et le repository des tâches n'ont que ces droits. Les autres tests de
+  repository gardent le rôle propriétaire, pour prouver que les triggers refusent aussi ses écritures.
 
 ## Tests
 

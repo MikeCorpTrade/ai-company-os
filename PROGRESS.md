@@ -1,6 +1,6 @@
 # PROGRESS — AI Company OS
 
-*Dernière mise à jour : 2026-12-31. Fichier mis à jour par la commande `/end-of-day`.*
+*Dernière mise à jour : 2027-01-01. Fichier mis à jour par la commande `/end-of-day`.*
 
 ## Objectif du projet
 
@@ -61,32 +61,42 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - **TS-029 — API agents** (PR #44, TASK-038, 072 à 075) : `POST`, `GET` et `PATCH /agents`, `expected_version` obligatoire (409 si périmée), audit en JSON sur la sortie standard.
   - **TASK-059 — Primitives accessibles** avec Base UI (PR #45, TS-078) : 17 composants dans `apps/dashboard/src/components/ui/`, liste et écrans prévus dans le README du dashboard.
 
-- **Vague 2 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #60) : TS-014 — garde du mode local (PR #52), ADR-0020 et TS-020 — statuts runtime (PR #55 et #57), TASK-060 — shell et navigation (PR #56), TASK-063 — liste et fiche des agents (PR #58, sans l'historique, confié à TASK-077), TS-035 — instructions versionnées (PR #59).
+- **Vague 2 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #60) : TS-014 — garde du mode local (PR #52), ADR-0020 et TS-020 — statuts runtime (PR #55 et #57), TASK-060 — shell et navigation (PR #56), TASK-063 — liste et fiche des agents (PR #58, sans l'historique, qui attend TASK-077), TS-035 — instructions versionnées (PR #59).
 - **Vague 3 d'E2 et E34** (2026-12-29), livrée sur `main` (release PR #67) :
   - **TS-036 — Permissions** par capacité et Business Unit (PR #62, TASK-050 à 053).
   - **TS-037 — Modèle LLM par agent** et garde de coût (PR #64, TASK-054 à 056) : catalogue vide, budget externe à 0.
   - **TS-034 — Désactivation, réactivation et suppression** (PR #65, TASK-044 et 076). TASK-045 (travail en cours lors d'une désactivation) attend E3 et E4.
   - **TASK-064 — Écrans de gestion des agents** (PR #63 et #66, TS-081) : création, édition, instructions, modèle, permissions et cycle de vie. L'historique des modèles existe dans l'API, pas encore à l'écran.
   - `make up` reconstruit les images (PR #61).
-- **Maintenance** (2026-12-31), livrée sur `main` (release PR #70) : suivi d'avancement (PR #68) ; `minimatch` 11.0.31 (PR #69, Dependabot), qui corrige GHSA-p9q2-3w37-w9wr. Ce paquet ne sert qu'à ESLint.
+- **Maintenance** (2026-12-31), livrée sur `main` (releases PR #70 et #72) : suivi d'avancement (PR #68 et #71) ; `minimatch` 11.0.31 (PR #69, Dependabot), qui corrige GHSA-p9q2-3w37-w9wr. Ce paquet ne sert qu'à ESLint.
 - **Verdict QA d'E2 et E34** (2026-12-31) : `qa:ok` posé sur les PR #61 à #66 après test du CEO sur `develop` ; TASK-044, TASK-050 à 056, TASK-064 et TASK-076 sont Done dans Notion. Contrôle rejoué par Claude le 2026-12-30 : 674 tests backend, 364 tests Vitest, 61 E2E et 30 tests de primitives verts, plus un contrôle de l'API réelle avec arrêt et relance du worker. Dashboard testé hors Docker, faute de disque.
+- **Vague 4 (E3, E5, E9)** (2026-12-31 au 2027-01-01), `qa:ok` posé à la demande du CEO le 2027-01-01, release vers `main` : PR #87.
+  - **TS-070 — Logs structurés** (PR #75, TASK-138) : JSON, `correlation_id` par requête, secrets masqués.
+  - **TS-021 — Machine à états des tâches** (PR #77, TASK-021 et 022) : matrice de l'ADR-0021, migration 0008 (`business_units`, `tasks`, `deliverables`), livrables, relance par le CEO ou par un agent qui a `tasks.retry`. Sans API ni écran.
+  - **TASK-141 — Rôle PostgreSQL applicatif** (PR #81) : l'API et le worker se connectent en `aicos_app`, sans DDL ni `DELETE` ; migration 0009, commande `aicos-db-role`. Une installation antérieure doit ajouter `POSTGRES_APP_PASSWORD` à son `.env`.
+  - **TS-031 — Contrat LLM et adaptateur OpenAI-compatible** (PR #82, TASK-135) : génération, flux, outils typés, réessais bornés, erreurs normalisées. Aucun fournisseur branché avant TS-030 et TS-032.
+  - **TS-022 — Historique des tâches** (PR #84, TASK-023) : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. API de lecture en vague 5.
+  - **TS-072 — Journal d'audit chaîné** (PR #85, TASK-140) : table `audit_log` (migration 0011) écrite dans la transaction de chaque commande ; `make audit` la vérifie. L'audit a quitté la sortie standard de l'API.
+  - **Revues IA** (PR #83) : le workflow donne aux agents le diff complet dans un fichier. Vérifié sur les PR #84 et #85.
 
 ## Fonctionnalités en cours
 
-Aucun développement en cours : tout le code mergé est livré sur `main`, aucune PR de code n'est ouverte.
+Aucun développement en cours. La vague 5 (E4, puis API et écrans des tâches) attend le feu vert du CEO.
 
-Restes connus d'E2 et E34 :
-- **TASK-045** (E2) : attend les tâches (E3) et les runs (E4).
-- **TASK-077** (E9) : historique d'un agent, retiré de TASK-063 par le PO.
-- **TASK-063** (PR #58) : sans `qa:ok`, en attente du PO sur l'historique.
-- **Acceptation** : les US et TS d'E2 restent à accepter à la main dans Notion (avis de Claude dans « Prochaine tâche »).
+**Vague 4** : contrats dans l'[ADR-0021](docs/adr/0021-task-run-llm-audit-contracts.md), précisés par l'[ADR-0023](docs/adr/0023-po-backlog-corrections.md) ; état, questions au PO et plan dans [docs/vague-4.md](docs/vague-4.md). Comparaison des offres LLM gratuites pour TS-030 : [docs/llm-offres-gratuites.md](docs/llm-offres-gratuites.md).
+
+Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
+- **E2** : les 25 tâches sont Done. US-013 et TS-034 n'attendent plus TASK-045 (passée dans E3) ; à accepter par le PO.
+- **TASK-063** (E34, PR #58) : ne porte plus l'historique, confié à TASK-142 (après TASK-077). Reste le test du CEO et `qa:ok` sur la PR #58.
+- **Reste d'E34** : US-074, US-076, US-077, TS-080, TS-082, TS-083, TS-084, TASK-061, TASK-062 et TASK-065 à 071, non livrés.
+- **Acceptation par le PO** (2026-12-31), Done dans Notion : US-010, US-011, US-012, US-014, US-015, US-016, TS-020, TS-028, TS-029, TS-035, TS-036 et TS-037 (E2) ; US-072, US-073, US-075, TS-078, TS-079 et TS-081 (E34) ; TS-014.
 
 ## Bugs connus
 
 - Aucun bug applicatif bloquant.
-- **Disque de la VM** : 3,8 Go libres le 2026-12-31, au-dessus du seuil d'alerte de 3 Go mais sous la cible de 5 Go (TS-011). Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
+- **Disque de la VM** : 2,7 Go libres le 2026-12-31, sous le seuil d'alerte de 3 Go (cible : 5 Go, TS-011). Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
 - **API sans login** : la garde TS-014 bloque les pages web hostiles, mais tout programme local peut écrire dans l'API, permissions comprises, jusqu'à E1.
-- **Permissions (TS-036)** : les Business Units n'existent pas encore en base ; la migration d'E3 devra vérifier les codes déjà utilisés.
+- **Permissions (TS-036)** : les Business Units existent en base depuis la migration 0008 (TS-021), à partir des codes déjà utilisés ; aucun écran ne permet d'en ajouter.
 - **Audit (TS-029)** : un événement est perdu si l'API s'arrête entre le commit et le log, jusqu'à TS-072. Les textes du profil y figurent tels quels : ne jamais y saisir de secret.
 - **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. Les écrans d'agents l'utilisent depuis TASK-064 ; leurs tests couvrent le focus après annulation et après succès, pas ce cas précis.
 - **Primitives** : 30 tests Chromium, lancés en CI avec la PR #52. Lecteur d'écran, Firefox, Safari et tactile non testés.
@@ -98,20 +108,11 @@ Restes connus d'E2 et E34 :
 
 ## Prochaine tâche à réaliser
 
-1. **CEO** : accepter à la main dans Notion les stories dont tous les critères sont remplis, d'après le contrôle du 2026-12-30 : US-010, US-012, US-014, TS-028, TS-029, TS-035 et TS-036.
-2. **CEO** : donner le feu vert pour la suite ; rien ne démarre avant (consigne du 2026-12-30). Proposition de Claude : cadrer E3 (tâches, à partir de TS-021 et TS-022), dont la plupart des stories n'ont pas encore de critères d'acceptation numérotés, puis E4 (runs).
-3. **CEO** : choisir le fournisseur LLM du MVP (TS-030) ; sans lui, aucun modèle ne peut être attribué.
-4. **PO** :
-   - dire si TASK-063 peut être close sans l'historique (TASK-077) ; si oui, poser `qa:ok` sur la PR #58 ;
-   - US-011, US-015, US-016, TS-020, TS-037, US-013 et TS-034 : accepter en l'état, ou déplacer vers E3 à E6 les critères qui en dépendent ;
-   - DoD d'E2 : elle exige TASK-045, qui attend E3 et E4, alors que la clause de clôture dit ne pas les attendre ;
-   - mettre à jour les « critères encore ouverts » d'US-010 : TS-035, TS-036 et TS-037 sont livrées ;
-   - ajouter les critères absents du miroir (US-072 à 077, TS-078 à 084) ;
-   - TS-028 : citer `responsibilities` dans le CA1 ;
-   - clarifier le thème, présent dans TS-062 et TS-078 ;
-   - décider si un agent est rattaché à une Business Unit ;
-   - traiter les autres écarts de l'audit et créer la story de durcissement de la chaîne d'approvisionnement.
-5. **À confirmer dans Notion** : statut Done des stories E0 et des tâches non nommées par leurs PR (TASK-004, 005, 006, 009, 010).
+1. **Claude** : préparer la vague 5 (TS-023 et TS-024 en premier), sur un nouveau feu vert du CEO.
+2. **PO** : accepter US-013, TS-034 et les stories de la vague 4 (TS-021, TS-022, TS-031, TS-070, TS-072) ; répondre aux questions ouvertes de [docs/vague-4.md](docs/vague-4.md).
+3. **PO, questions plus anciennes** : critères absents du miroir (US-072 à 077, TS-078 à 084), `responsibilities` dans le CA1 de TS-028, thème présent dans TS-062 et TS-078, rattachement d'un agent à une Business Unit, autres écarts de l'audit d'interface, story de durcissement de la chaîne d'approvisionnement.
+4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).
+5. **TS-030** : avant l'activation, confirmer les quotas et les conditions de Cloudflare et de Groq ([liste](docs/llm-offres-gratuites.md)).
 6. **CEO, si souhaité** : premier tag `v0.1.0` sur la pointe de `main`, puis paquets GHCR en Public.
 
 ## Dernières décisions techniques
@@ -155,5 +156,11 @@ Restes connus d'E2 et E34 :
 | 2026-12-29 | La suppression d'un agent est refusée tant qu'il en supervise d'autres | Session CEO, TS-034 |
 | 2026-12-30 | Aucun nouveau développement (E3 compris) sans feu vert du CEO | Session CEO |
 | 2026-12-31 | Verdict QA `qa:ok` sur les PR #61 à #66 ; merges de #68, #69 et release #70 par Claude sur demande du CEO | Session CEO |
+| 2026-12-31 | Acceptation des stories d'E2 et E34 par le PO ; statuts ✅ reportés dans le miroir par Claude, avec l'accord du CEO | Session CEO |
+| 2026-12-31 | Contrats entre E2, E3, E4, E5, E6 et E9 validés par le CEO, avec un rôle PostgreSQL applicatif séparé | ADR-0021 |
+| 2026-12-31 | Fournisseur LLM du MVP : Cloudflare Workers AI en principal, Groq en secours ; choix révisable | Session CEO, `docs/llm-offres-gratuites.md` |
+| 2026-12-31 | Feu vert pour un démarrage contrôlé de la vague 4 | Session CEO |
+| 2026-12-31 | Vague 4 préparée sans code : trois flux au plus, une seule PR avec migration à la fois, E4 en vague 5 | Session CEO, `docs/vague-4.md` |
+| 2027-01-01 | Relance par le CEO ou un agent avec `tasks.retry` ; Business Unit `hq` par défaut ; audit avant/après sur une liste de champs ; désactivation en une transaction, TASK-143 annulée | ADR-0023, session CEO |
 
-**Décisions ouvertes** : fournisseur LLM du MVP (TS-030), licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
+**Décisions ouvertes** : licence du repo public, durcissement pnpm et Dependabot (règles Semgrep exclues).
