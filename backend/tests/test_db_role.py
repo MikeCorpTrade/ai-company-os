@@ -44,12 +44,23 @@ EXPECTED: dict[str, set[str]] = {
     "llm_providers": READ,
     "schema_info": set(),
     "task_events": APPEND,
+    "task_runs": APPEND,
     "tasks": WRITE,
     "workers": WRITE,
 }
 EXPECTED_COLUMNS = {
     "agent_permissions": {"revoked_by", "revoked_at", "revoke_reason"},
     "deliverables": {"review_status", "reviewed_by", "reviewed_at", "review_comment"},
+    "task_runs": {
+        "status",
+        "attempt",
+        "worker_id",
+        "started_at",
+        "finished_at",
+        "stop_requested_at",
+        "stop_requested_by",
+        "stop_reason",
+    },
 }
 
 

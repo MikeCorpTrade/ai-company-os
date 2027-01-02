@@ -168,6 +168,11 @@ class InstructionRepository:
         await self._active_version_id(agent_id)
         return await self._read(agent_id, version_id)
 
+    async def get_active(self, agent_id: UUID) -> InstructionVersion | None:
+        """Version active, à épingler dans un run (TS-023), ou ``None`` si l'agent n'en a pas."""
+        version_id = await self._active_version_id(agent_id)
+        return None if version_id is None else await self._read(agent_id, version_id)
+
     async def list(
         self, agent_id: UUID, *, limit: int, before_number: int | None = None
     ) -> Sequence[InstructionSummary]:

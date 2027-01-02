@@ -49,6 +49,7 @@ lourde à la fois.
 
 ## Questions encore ouvertes pour le PO
 
-1. **TS-026** : les limites de délégation, d'appels LLM, de messages, de sous-tâches et de tokens n'ont plus de story.
+1. **TS-026** : la story existe, mais ses critères ne couvrent plus les limites de délégation, d'appels LLM, de
+   messages, de sous-tâches et de tokens. À trancher avant la PR 6 (TS-032).
 2. **US-024** : écrire qu'un prérequis annulé ne débloque pas la tâche (ADR-0021 §2).
 3. **Tâches manquantes** : TS-030, US-030, US-031 et US-071.

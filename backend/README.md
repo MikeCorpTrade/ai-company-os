@@ -251,7 +251,7 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
 - **Demandeur** : `ceo` (commande de l'API), `agent` (relance seulement), `rule` (règle interne) ou `runtime` (moteur, E4). Toute
   transition absente de la matrice est refusée sans rien modifier.
 - **`blocked → in_progress`** : réservé au moteur, pour reprendre un run lui-même `blocked`. Sinon,
-  la tâche repasse par `assigned`. La présence de ce run sera vérifiée avec TS-023.
+  la tâche repasse par `assigned`. La reprise d'un run et son contrôle arrivent avec TS-024.
 - **Version** : obligatoire pour le CEO et pour un agent ; une version périmée lève `TaskVersionConflictError`.
 - **Motif** : obligatoire pour bloquer, échouer, annuler, rejeter un livrable et relancer.
 - **Assignation** : agent actif, avec `tasks.read` sur la Business Unit de la tâche. Une
@@ -272,6 +272,7 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
 - **Types** : `created`, `assigned`, `cancelled`, `relaunched`, `status_changed` (toute autre
   transition), `deliverable_submitted`, `deliverable_approved` et `deliverable_rejected`. Approuver ou
   rejeter un livrable écrit deux événements : la décision, puis la transition.
+- **Run** : `run_id` désigne le run à l'origine d'une transition du moteur (migration `0012`).
 - **Contenu** : auteur, demandeur, statut et agent avant/après, livrable, version et relances de la
   tâche après la mutation, `correlation_id` s'il existe, heure UTC. L'ordre d'une tâche est celui de `id`.
 - **Données sensibles** : ni titre, ni description, ni contenu de livrable. Le motif passe par
@@ -279,7 +280,32 @@ complétée par l'[ADR-0023 §1](../docs/adr/0023-po-backlog-corrections.md) pou
 - **Ajout seul** : `aicos_app` n'a que `SELECT` et `INSERT`, et un trigger refuse aussi `UPDATE` et
   `DELETE` au propriétaire. Celui-ci, réservé aux migrations, peut encore vider la table ou retirer le trigger. Les tâches créées avant la migration `0010` n'ont pas d'événement pour leur passé.
 - **Nouvelle mutation** : sa story ajoute l'écriture de son événement, et son type si besoin (migration).
-  La référence du run arrivera avec E4, et l'API de lecture en vague 5.
+  L'API de lecture arrive avec US-021.
+
+## Runs (TS-023)
+
+Domaine seulement : US-022 appellera `enqueue` à chaque assignation, et TS-040 branchera le worker.
+D'ici là, **aucun run n'est créé ni pris** hors des tests. Contrat : [ADR-0021 §3 et §4](../docs/adr/0021-task-run-llm-audit-contracts.md).
+
+| Fonction | Rôle |
+|---|---|
+| `aicos.domain.runs.enqueue` | Crée le run d'une tâche assignée. Répétée pour le même agent, elle rend le run existant |
+| `aicos.domain.runs.request_stop` | Clôt le run, ou enregistre la demande s'il tourne ; la première demande est conservée |
+| `aicos.domain.runs.has_active_run` | Vrai tant que la tâche a un run non terminé, en file compris |
+| `aicos.application.run_queue.claim_next_run` | Un worker prend un run ; la tâche passe à `in_progress` dans la même transaction |
+
+- **Assignation d'abord** : `enqueue` exige une tâche `assigned` à cet agent (`TaskNotAssignedError`).
+- **Refus** (`RunRefusedError.code`) : `no_active_instructions`, `instructions_altered` ou `model_<état>`
+  (`model_not_configured`, `model_paid_refused`…). Aucun run n'est créé. Un agent désactivé ou supprimé lève
+  l'erreur d'E2.
+- **Version épinglée** : copiée à la création. `aicos_app` ne peut modifier ni la version, ni la tâche, ni
+  l'agent, ni la priorité d'un run.
+- **Ordre** : priorité décroissante, puis arrivée. Un run attend si son agent n'est pas `idle`, est désactivé
+  ou a déjà un run actif, et si la tâche n'est plus `assigned` à cet agent.
+- **Concurrence** : agent, tâche et run sont verrouillés avec `SKIP LOCKED` ; ce qu'une autre transaction tient est
+  sauté, jamais attendu. Deux index uniques garantissent un run non terminé par tâche et un run actif par agent.
+- **Statut de l'agent** : la prise ne le change pas ; TS-024 (reprise) et TS-040 (`thinking`, `working`) l'écriront.
+- **Dépendances entre tâches** : elles arrivent avec US-024.
 
 ## Migrations (Alembic)
 

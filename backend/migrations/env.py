@@ -13,6 +13,7 @@ from sqlalchemy.schema import SchemaItem
 
 # Chaque module de modèles est importé ici pour que ``metadata`` soit complet.
 import aicos.domain.agents.model
+import aicos.domain.runs.model
 import aicos.domain.tasks.model
 import aicos.domain.workers
 import aicos.governance.audit_chain  # noqa: F401

@@ -584,7 +584,7 @@ E4 possède tout le cycle de vie des runs. E3 ne modifie jamais `task_runs`.
 
 *Textes de Notion au 2026-12-31. DoR, DoD et stratégie de test complètes : dans Notion.*
 
-### TS-023 — File `task_runs` sur PostgreSQL · M · M · ⬜
+### TS-023 — File `task_runs` sur PostgreSQL · M · M · 🟦 PR #89
 Dequeue par `FOR UPDATE SKIP LOCKED`, priorité et ordre FIFO, respect des dépendances. ([ADR-0004](adr/0004-postgres-job-queue.md))
 - **CA1** : dequeue atomique via FOR UPDATE SKIP LOCKED, priorité et ordre FIFO respectés.
 - **CA2** : au moment d'accepter un run, E4 vérifie qu'une version d'instructions active existe pour l'agent ; sinon le run est refusé avec une erreur explicite et aucun run exécutable n'est créé.

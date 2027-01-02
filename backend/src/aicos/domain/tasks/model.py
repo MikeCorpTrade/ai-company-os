@@ -194,6 +194,10 @@ class TaskEvent(Base):
     deliverable_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("deliverables.id", ondelete="RESTRICT")
     )
+    # Run à l'origine de la mutation, quand elle vient du moteur (TS-023).
+    run_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("task_runs.id", ondelete="RESTRICT")
+    )
     reason: Mapped[str | None] = mapped_column(String(MAX_REASON_LENGTH))
     # État de la tâche après la mutation.
     task_version: Mapped[int] = mapped_column(Integer)

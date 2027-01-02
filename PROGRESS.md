@@ -78,6 +78,8 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - **TS-022 — Historique des tâches** (PR #84, TASK-023) : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. API de lecture en vague 5.
   - **TS-072 — Journal d'audit chaîné** (PR #85, TASK-140) : table `audit_log` (migration 0011) écrite dans la transaction de chaque commande ; `make audit` la vérifie. L'audit a quitté la sortie standard de l'API.
   - **Revues IA** (PR #83) : le workflow donne aux agents le diff complet dans un fichier. Vérifié sur les PR #84 et #85.
+- **Vague 5 (E3, E4, E5)**, démarrée le 2027-01-02, pas encore sur `main` :
+  - **TS-023 — File des runs** (PR #89, TASK-024) : table `task_runs` (migration 0012), version d'instructions épinglée, prise atomique, demande d'arrêt. Aucun run créé ni pris avant US-022 et TS-040.
 
 ## Fonctionnalités en cours
 
@@ -96,6 +98,7 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 - Aucun bug applicatif bloquant.
 - **Disque de la VM** : 4,4 Go libres le 2027-01-02, au-dessus du seuil d'alerte de 3 Go (cible : 5 Go, TS-011). Nettoyer avant tout build Docker ([dev-setup.md](docs/dev-setup.md)).
 - **API sans login** : la garde TS-014 bloque les pages web hostiles, mais tout programme local peut écrire dans l'API, permissions comprises, jusqu'à E1.
+- **Textes d'un agent** (profil, instructions, motifs) : ne jamais y saisir de secret. Le masquage ne reconnaît que les formats connus.
 - **Permissions (TS-036)** : les Business Units existent en base depuis la migration 0008 (TS-021), à partir des codes déjà utilisés ; aucun écran ne permet d'en ajouter.
 - **`ConfirmDialog`** (remarque de la revue IA de la PR #45, non reproduite) : le focus peut se perdre s'il est sur « Annuler » quand l'action démarre. Les écrans d'agents l'utilisent depuis TASK-064 ; leurs tests couvrent le focus après annulation et après succès, pas ce cas précis.
 - **Primitives** : 30 tests Chromium, lancés en CI avec la PR #52. Lecteur d'écran, Firefox, Safari et tactile non testés.
@@ -107,7 +110,7 @@ Restes connus d'E2 et E34 (les deux EPICs restent In Progress) :
 
 ## Prochaine tâche à réaliser
 
-1. **Claude** : TS-023 (file `task_runs`), puis TS-024 ([docs/vague-5.md](docs/vague-5.md)).
+1. **Claude** : TS-024 (baux et reprise), puis US-020 ([docs/vague-5.md](docs/vague-5.md)).
 2. **PO** : accepter US-013, TS-034 et les stories de la vague 4 (TS-021, TS-022, TS-031, TS-070, TS-072) ; sortir parent et dépendances du CA2 d'US-020 et du CA4 de TS-023 ; répondre aux questions ouvertes de [docs/vague-5.md](docs/vague-5.md).
 3. **PO, questions plus anciennes** : critères absents du miroir (US-072 à 077, TS-078 à 084), `responsibilities` dans le CA1 de TS-028, thème présent dans TS-062 et TS-078, rattachement d'un agent à une Business Unit, autres écarts de l'audit d'interface, story de durcissement de la chaîne d'approvisionnement.
 4. **À confirmer dans Notion** : statut Done des tâches E0 non nommées par leurs PR (TASK-004, 005, 006, 009, 010). Les stories TS-001 à TS-011 sont Done (vérifié le 2026-12-31).
