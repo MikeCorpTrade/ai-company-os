@@ -62,6 +62,15 @@ class TaskRun(Base):
     stop_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stop_requested_by: Mapped[str | None] = mapped_column(String(120))
     stop_reason: Mapped[str | None] = mapped_column(String(MAX_REASON_LENGTH))
+    # Renouvelé à chaque heartbeat de ``worker_id`` (ADR-0020 §5).
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Échecs comptés ; ``attempt`` compte les prises.
+    failures: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    # Prochain essai. Absent d'un run qui attend autre chose qu'une date.
+    resume_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Dernier échec, conservé même si le run a repris.
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_message: Mapped[str | None] = mapped_column(String(MAX_REASON_LENGTH))
 
     __table_args__ = (
         ForeignKeyConstraint(
@@ -116,5 +125,12 @@ class TaskRun(Base):
             " WHEN status = 'cancelled' THEN stop_requested_at IS NOT NULL ELSE true END",
             name="stop_matches_status",
         ),
+        CheckConstraint(
+            "(status = 'running') = (lease_until IS NOT NULL)", name="lease_matches_status"
+        ),
+        CheckConstraint("failures BETWEEN 0 AND attempt", name="failures_within_attempts"),
+        CheckConstraint("resume_at IS NULL OR status = 'waiting'", name="resume_only_when_waiting"),
+        CheckConstraint("status <> 'failed' OR error_code IS NOT NULL", name="failed_has_error"),
+        CheckConstraint("error_code ~ '^[a-z][a-z0-9_]*$'", name="error_code_format"),
         CheckConstraint(r"stop_reason ~ '\S'", name="stop_reason_not_blank"),
     )

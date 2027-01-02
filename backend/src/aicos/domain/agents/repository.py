@@ -42,7 +42,7 @@ from aicos.domain.agents.profile import (
     reject_foreign_fields,
     validate_profile,
 )
-from aicos.domain.workers import any_worker_alive
+from aicos.domain.workers import agent_worker_alive
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 100
@@ -52,9 +52,9 @@ MAX_SEARCH_LENGTH = 200
 # les objets déjà chargés dans la session.
 _agents = cast(Table, Agent.__table__)
 
-# Statut effectif : sans worker vivant, l'agent est ``offline`` quel que soit le dernier état écrit
-# (ADR-0020). Utilisé par toute lecture, filtre compris.
-effective_status = case((any_worker_alive(), _agents.c.status), else_=AgentStatus.OFFLINE)
+# Statut effectif : si son worker ne répond plus, l'agent est ``offline`` quel que soit le dernier
+# état écrit (ADR-0020). Utilisé par toute lecture, filtre compris.
+effective_status = case((agent_worker_alive(_agents), _agents.c.status), else_=AgentStatus.OFFLINE)
 _state = case(
     (_agents.c.deleted_at.is_not(None), AgentState.DELETED),
     (_agents.c.disabled_at.is_not(None), AgentState.DISABLED),

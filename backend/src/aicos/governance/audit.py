@@ -42,6 +42,7 @@ KEPT_FIELDS = frozenset(
         "restored_from",
         "content_sha256",
         "agent_id",
+        "task_id",
     }
 )
 

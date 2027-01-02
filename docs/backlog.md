@@ -593,7 +593,7 @@ Dequeue par `FOR UPDATE SKIP LOCKED`, priorité et ordre FIFO, respect des dépe
 - *Dépend de* : TS-035 fournit la référence active et l'identifiant immuable ; contrat d'intégration E2/E4/E6.
 - *Tâches* : TASK-024.
 
-### TS-024 — Baux, heartbeat et reprise · M · M · ⬜
+### TS-024 — Baux, heartbeat et reprise · M · M · 🟦 PR #90
 Baux PostgreSQL avec `lease_until` renouvelé par heartbeat, détection d'expiration, réattribution atomique, backoff exponentiel borné, compteur de tentatives et état terminal `failed` après épuisement.
 - **CA1** : chaque run en cours possède un bail avec `lease_until` et un worker propriétaire identifiable.
 - **CA2** : le worker renouvelle le bail à intervalle défini ; un bail expiré est détecté au-delà d'une marge de tolérance documentée.

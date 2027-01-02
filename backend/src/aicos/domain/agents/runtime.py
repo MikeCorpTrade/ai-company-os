@@ -12,10 +12,18 @@ from aicos.domain.agents.enums import AgentStatus, StatusSource
 from aicos.domain.agents.ids import uuid7
 from aicos.domain.agents.model import Agent
 from aicos.domain.agents.status import change_status
-from aicos.domain.workers import any_worker_alive, heartbeat_deadline, workers
+from aicos.domain.workers import any_worker_alive, heartbeat_deadline, runs, workers
 
 # Sérialise les heartbeats : deux workers de retour ensemble ne constatent la panne qu'une fois.
 _HEARTBEAT_LOCK_KEY = 0x48424541
+
+# Statut d'un agent au retour d'un worker, d'après son run actif (ADR-0020 §2). Un run ``running``
+# attend son propriétaire, ou sa reprise si le bail expire.
+_RESUMED = {
+    "running": AgentStatus.WAITING,
+    "waiting": AgentStatus.WAITING,
+    "blocked": AgentStatus.BLOCKED,
+}
 
 
 async def record_heartbeat(
@@ -52,13 +60,16 @@ async def record_heartbeat(
         )
     )
 
-    for agent_id in await _agent_ids(session, Agent.status == AgentStatus.OFFLINE):
-        # Sans file de runs (TS-023), un agent pris en charge n'a rien à faire. TS-024 calculera
-        # ici ``waiting`` ou ``blocked`` d'après son run actif.
+    offline = await _agent_ids(session, Agent.status == AgentStatus.OFFLINE)
+    active = select(runs.c.agent_id, runs.c.status).where(
+        runs.c.agent_id.in_(offline), runs.c.status.in_(_RESUMED)
+    )
+    run_status: dict[UUID, str] = dict((await session.execute(active)).tuples().all())
+    for agent_id in offline:
         await change_status(
             session,
             agent_id,
-            AgentStatus.IDLE,
+            _RESUMED.get(run_status.get(agent_id, ""), AgentStatus.IDLE),
             source=StatusSource.HEARTBEAT,
             reason="worker_available",
             correlation_id=correlation_id,
