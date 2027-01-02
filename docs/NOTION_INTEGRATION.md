@@ -11,9 +11,9 @@ de projet Notion du workflow diffère).
 |---|---|---|
 | **Notion** | Backlog produit : US, TS, BUG (`NNN`), priorité, périmètre MVP, critères d'acceptation, **statut produit** (« Done » = accepté par le CEO) | Code, branches, résultats de CI |
 | **GitHub** | Code, branches, PR, CI/CD, releases, déploiements, docs d'ingénierie, ADR | Priorités, périmètre, acceptation |
-| **Claude Code** (CTO, nommé par le CEO le 2026-12-29) | Architecture, décisions techniques, qualité, sécurité, tests, docs techniques, livraison par PR ; peut proposer des changements de backlog ; merge seulement sur demande explicite du CEO (ADR-0017) | Décisions produit ; toute écriture dans Notion ; autoriser seul une exposition distante ou multi-utilisateur |
+| **Claude Code** (CTO, nommé par le CEO le 2026-12-29) | Architecture, décisions techniques, qualité, sécurité, tests, docs techniques, livraison par PR ; peut proposer des changements de backlog ; merge ses propres PR dès qu'elles sont vertes (ADR-0024) | Décisions produit ; toute écriture dans Notion ; autoriser seul une exposition distante ou multi-utilisateur |
 | **ChatGPT** (PO) | Roadmap, priorisation, critères d'acceptation, pilotage de la livraison ; seul à créer ou modifier le backlog Notion | Code |
-| **CEO** | Autorité stratégique et arbitrages, merge, releases, réglages du repo, secrets, acceptation finale des US/TS | — |
+| **CEO** | Autorité stratégique et arbitrages, merges réservés (ADR-0024 §3), réglages du repo, secrets, acceptation finale des US/TS | — |
 
 **Règle de conflit :** Notion gagne pour les champs produit (priorité, périmètre, critères,
 Done). GitHub gagne pour les faits d'ingénierie (URL de PR, branche, mergé ou non, CI).
@@ -68,8 +68,8 @@ Quand Claude Code démarre une tâche ou une story Notion, dans cet ordre, avant
    brouillons).
 
 Une fois la tâche démarrée à la demande du CEO, commits et pushs sur sa branche ne demandent pas
-d'accord à chaque fois (jamais sur `develop` ni `main`, jamais de force-push). **Claude ne merge
-que sur demande explicite du CEO dans la session, pour une PR nommée (ADR-0017).**
+d'accord à chaque fois (jamais sur `develop` ni `main`, jamais de force-push). **Claude merge
+ses propres PR dès qu'elles sont vertes, revues IA traitées (ADR-0024).**
 
 Cette section est la règle de référence ; `CLAUDE.md` et `CONTRIBUTING.md` la résument.
 

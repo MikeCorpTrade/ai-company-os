@@ -1,6 +1,6 @@
 # ADR-0019 — Releases `develop → main` par commit de merge
 
-- **Statut** : Accepté
+- **Statut** : Accepté ; la demande du CEO pour chaque release est remplacée par l'[ADR-0024](0024-claude-merges-when-green.md)
 - **Date** : 2026-12-18
 - **Décideur** : CEO
 - **Modifie** : ADR-0013 (« squash-merge uniquement », historique linéaire sur `main`), ADR-0017
