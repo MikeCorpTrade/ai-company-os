@@ -44,7 +44,7 @@ En fin de journée, le CEO lance **`/end-of-day`** : mise à jour de `PROGRESS.m
 - **Vague 3 livrée sur `main`** (PR #67) : TS-036 (permissions), TS-037 (modèle LLM par agent), TS-034 (désactivation et suppression ; TASK-045 est passée dans E3) et TASK-064 (écrans de gestion des agents).
 - **Acceptation par le PO** (2026-12-31) : 12 stories d'E2 et 6 d'E34 sont Done. Restent ouvertes en E2 : US-013 et TS-034, dont le CA5 est corrigé ; à accepter par le PO.
 - **Vague 4 (E3, E5, E9) terminée**, release vers `main` : PR #87. TS-070, TS-021, TASK-141, TS-031, TS-022 et TS-072 ; à accepter par le PO. Bilan : [docs/vague-4.md](docs/vague-4.md), contrats : ADR-0021 et ADR-0023.
-- **Vague 5** (E4, puis API et écrans des tâches) : attend le feu vert du CEO.
+- **Vague 5 en cours** (feu vert du 2027-01-02) : E4 (TS-023, TS-024), API des tâches (US-020 à US-022), TS-032, TS-033 et TASK-045, sans écran. Plan : [docs/vague-5.md](docs/vague-5.md).
 - **Pas encore développée** : E1 (reportée en P1.5). Aucun accès distant ou multi-utilisateur avant elle.
 - **Décisions ouvertes** : licence du repo public.
 - **Détail et prochaines actions** : [PROGRESS.md](PROGRESS.md).
