@@ -220,6 +220,22 @@ async def test_permanent_failure_is_not_retried(session: AsyncSession) -> None:
     assert "sk-abc" not in str(ended.error_message)
 
 
+@pytest.mark.parametrize(("max_failures", "steps"), [(3, ["waiting"]), (1, ["error", "idle"])])
+async def test_worker_lost_before_its_first_call_leaves_an_idle_agent(
+    session: AsyncSession, max_failures: int, steps: list[str]
+) -> None:
+    """La prise ne change pas le statut : la reprise part alors d'un agent ``idle``."""
+    await started(session)
+    await session.execute(text("UPDATE agents SET status = 'idle'"))
+    before = len(await agent_steps(session))
+    await expire(session)
+
+    policy = replace(POLICY, max_failures=max_failures)
+    assert await recover_expired_run(session, uuid7(), policy) is not None
+
+    assert [status for status, _ in (await agent_steps(session))[before:]] == steps
+
+
 async def test_failure_is_recorded_entirely_or_not_at_all(
     session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
