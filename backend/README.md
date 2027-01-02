@@ -294,6 +294,7 @@ D'ici là, **aucun run n'est créé ni pris** hors des tests. Contrat : [ADR-002
 | `aicos.domain.runs.has_active_run` | Vrai tant que la tâche a un run non terminé, en file compris |
 | `aicos.application.run_queue.claim_next_run` | Un worker prend un run ; la tâche passe à `in_progress` dans la même transaction |
 
+- **Assignation d'abord** : `enqueue` exige une tâche `assigned` à cet agent (`TaskNotAssignedError`).
 - **Refus** (`RunRefusedError.code`) : `no_active_instructions`, `instructions_altered` ou `model_<état>`
   (`model_not_configured`, `model_paid_refused`…). Aucun run n'est créé. Un agent désactivé ou supprimé lève
   l'erreur d'E2.
@@ -303,6 +304,7 @@ D'ici là, **aucun run n'est créé ni pris** hors des tests. Contrat : [ADR-002
   ou a déjà un run actif, et si la tâche n'est plus `assigned` à cet agent.
 - **Concurrence** : agent, tâche et run sont verrouillés avec `SKIP LOCKED` ; ce qu'une autre transaction tient est
   sauté, jamais attendu. Deux index uniques garantissent un run non terminé par tâche et un run actif par agent.
+- **Statut de l'agent** : la prise ne le change pas ; TS-024 (reprise) et TS-040 (`thinking`, `working`) l'écriront.
 - **Dépendances entre tâches** : elles arrivent avec US-024.
 
 ## Migrations (Alembic)

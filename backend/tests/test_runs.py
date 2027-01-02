@@ -21,6 +21,7 @@ from aicos.domain.runs import (
     RunRefusedError,
     RunStatus,
     StopOutcome,
+    TaskNotAssignedError,
     enqueue,
     has_active_run,
     request_stop,
@@ -161,6 +162,9 @@ async def test_enqueue_twice_creates_one_run(session: AsyncSession) -> None:
     run = await queued(session, ada)
 
     assert await enqueue(session, run.task_id, ada) == run
+    tasks = TaskRepository(session)
+    task = await move(tasks, await tasks.get(run.task_id), TaskStatus.PENDING)
+    await move(tasks, task, TaskStatus.ASSIGNED, agent_id=bob)
     with pytest.raises(RunNotFinishedError):
         await enqueue(session, run.task_id, bob)
     assert len(await runs(session)) == 1
@@ -169,6 +173,18 @@ async def test_enqueue_twice_creates_one_run(session: AsyncSession) -> None:
     await request_stop(session, run.task_id, actor=CEO, reason="Réassignée.")
     again = await enqueue(session, run.task_id, bob)
     assert (again.agent_id, again.status) == (bob, R.QUEUED)
+
+
+async def test_only_the_assigned_agent_gets_a_run(session: AsyncSession) -> None:
+    ada, bob = await ready_agent(session), await ready_agent(session, "Bob")
+    tasks = TaskRepository(session)
+    assigned = await task_in(tasks, TaskStatus.ASSIGNED, ada)
+    pending = await task_in(tasks, TaskStatus.PENDING, ada)
+
+    for task_id, agent_id in ((assigned.id, bob), (pending.id, ada), (uuid7(), ada)):
+        with pytest.raises(TaskNotAssignedError):
+            await enqueue(session, task_id, agent_id)
+    assert await runs(session) == []
 
 
 # --- Prise (CA1)
@@ -209,7 +225,9 @@ async def test_busy_agent_keeps_its_other_runs_queued(session: AsyncSession) -> 
     agent_id, worker_id = await ready_agent(session), await make_worker(session)
     first, second = await queued(session, agent_id), await queued(session, agent_id)
 
-    assert (await claim_next_run(session, worker_id) or second).id == first.id
+    claimed = await claim_next_run(session, worker_id)
+    assert claimed is not None
+    assert claimed.id == first.id
     for status in (R.RUNNING, R.WAITING, R.BLOCKED):
         await set_status(session, first, status)
         assert await claim_next_run(session, worker_id) is None
@@ -229,7 +247,9 @@ async def test_busy_agent_keeps_its_other_runs_queued(session: AsyncSession) -> 
         text("UPDATE task_runs SET status = 'succeeded', finished_at = now() WHERE id = :id"),
         {"id": first.id},
     )
-    assert (await claim_next_run(session, worker_id) or first).id == second.id
+    claimed = await claim_next_run(session, worker_id)
+    assert claimed is not None
+    assert claimed.id == second.id
 
 
 @pytest.mark.parametrize(
@@ -290,6 +310,13 @@ async def test_queued_run_is_cancelled_at_once(session: AsyncSession) -> None:
     assert again is StopOutcome.NO_RUN
 
 
+async def test_stop_needs_a_reason(session: AsyncSession) -> None:
+    run = await queued(session, await ready_agent(session))
+    with pytest.raises(ValueError, match="motif"):
+        await request_stop(session, run.task_id, actor=CEO, reason="  ")
+    assert await has_active_run(session, run.task_id)
+
+
 async def test_running_run_keeps_the_first_stop_request(session: AsyncSession) -> None:
     run = await queued(session, await ready_agent(session))
     await claim_next_run(session, await make_worker(session))
@@ -302,6 +329,9 @@ async def test_running_run_keeps_the_first_stop_request(session: AsyncSession) -
     assert (stored["status"], stored["stop_reason"]) == (R.RUNNING, "Premier motif.")
     assert await has_active_run(session, run.task_id)
     # En cours d'arrêt : ni nouveau run, ni résultat.
+    tasks = TaskRepository(session)
+    task = await tasks.get(run.task_id)
+    await move(tasks, task, TaskStatus.BLOCKED, TaskStatus.ASSIGNED)
     with pytest.raises(RunNotFinishedError):
         await enqueue(session, run.task_id, run.agent_id)
     with pytest.raises(IntegrityError, match="stop_matches_status"):
@@ -382,6 +412,19 @@ async def test_held_run_is_skipped_without_waiting(committing_engine: AsyncEngin
         assert [run["status"] for run in await runs(session)] == [R.QUEUED, R.RUNNING]
         task: TaskRecord = await TaskRepository(session).get(first.task_id)
         assert task.status is TaskStatus.ASSIGNED
+
+
+async def test_two_claims_for_the_same_agent_never_collide(committing_engine: AsyncEngine) -> None:
+    """Le second worker saute l'agent tenu : ni attente, ni violation de l'index unique."""
+    async with AsyncSession(committing_engine) as session, session.begin():
+        agent_id = await ready_agent(session)
+        for _ in range(2):
+            await queued(session, agent_id)
+        workers = [await make_worker(session) for _ in range(2)]
+
+    async with AsyncSession(committing_engine) as one, AsyncSession(committing_engine) as two:
+        assert await claim_next_run(one, workers[0]) is not None
+        assert await asyncio.wait_for(claim_next_run(two, workers[1]), timeout=5) is None
 
 
 @pytest.mark.parametrize("operation", ["disable", "unassign"])

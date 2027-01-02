@@ -27,7 +27,7 @@ from aicos.domain.agents.instructions import InstructionRepository
 from aicos.domain.agents.model import MAX_REASON_LENGTH, Agent
 from aicos.domain.agents.model_config import usable_model
 from aicos.domain.runs.enums import RunPriority, RunStatus, StopOutcome
-from aicos.domain.runs.errors import RunNotFinishedError, RunRefusedError
+from aicos.domain.runs.errors import RunNotFinishedError, RunRefusedError, TaskNotAssignedError
 from aicos.domain.runs.model import ACTIVE, OPEN, TaskRun
 from aicos.domain.tasks.enums import TaskStatus
 from aicos.domain.tasks.model import Task
@@ -75,12 +75,23 @@ async def enqueue(
 ) -> RunRecord:
     """Crée le run d'une tâche qui vient d'être assignée, et épingle la version d'instructions.
 
-    ``RunRefusedError`` si l'agent ne peut pas travailler : aucun run n'est créé. Répété pour le
-    même agent, l'appel rend le run existant. Un run achevé ne compte pas : une tâche réassignée en
-    obtient un nouveau.
+    ``TaskNotAssignedError`` si la tâche n'est pas ``assigned`` à cet agent : l'assignation, qui
+    contrôle les droits, précède toujours le run.
+    ``RunRefusedError`` si l'agent ne peut pas travailler : aucun run n'est créé.
+    Répété pour le même agent, l'appel rend le run existant. Un run achevé ne compte pas : une tâche
+    réassignée en obtient un nouveau.
     """
     # Le verrou retient aussi un changement de version active ou de modèle.
     await AgentRepository(session).lock_assignable(agent_id)
+
+    # Sérialise aussi deux créations pour la même tâche.
+    assigned = await session.scalar(
+        select(_tasks.c.id)
+        .where(_tasks.c.id == task_id, _assigned_to(agent_id))
+        .with_for_update(key_share=True)
+    )
+    if assigned is None:
+        raise TaskNotAssignedError(task_id, agent_id)
 
     current = await _open_run(session, task_id)
     if current is not None:
@@ -117,7 +128,8 @@ async def claim_next(session: AsyncSession, worker_id: UUID) -> RunRecord | None
     """Passe le premier run disponible à ``running``, au nom de ce worker.
 
     Réservée à ``aicos.application.run_queue``, qui fait avancer la tâche dans la même transaction.
-    Jamais d'attente : ce qu'une autre transaction tient est sauté.
+    Jamais d'attente : ce qu'une autre transaction tient est sauté. Le statut de l'agent ne change
+    pas ici : la boucle d'exécution écrit ``thinking`` au premier appel (TS-040).
     """
     busy = _runs.alias("busy")
     agent_ready = and_(
@@ -126,15 +138,17 @@ async def claim_next(session: AsyncSession, worker_id: UUID) -> RunRecord | None
         _agents.c.deleted_at.is_(None),
     )
     agent_free = ~exists().where(busy.c.agent_id == _agents.c.id, busy.c.status.in_(ACTIVE))
-    task_ready = and_(
-        _tasks.c.status == TaskStatus.ASSIGNED, _tasks.c.assignee_id == _runs.c.agent_id
-    )
     candidates = (
         await session.execute(
             select(_runs.c.id, _runs.c.task_id, _runs.c.agent_id)
             .join(_agents, _agents.c.id == _runs.c.agent_id)
             .join(_tasks, _tasks.c.id == _runs.c.task_id)
-            .where(_runs.c.status == RunStatus.QUEUED, agent_ready, agent_free, task_ready)
+            .where(
+                _runs.c.status == RunStatus.QUEUED,
+                agent_ready,
+                agent_free,
+                _assigned_to(_runs.c.agent_id),
+            )
             .order_by(_runs.c.priority.desc(), _runs.c.created_at, _runs.c.id)
             .limit(_CANDIDATES)
         )
@@ -147,8 +161,7 @@ async def claim_next(session: AsyncSession, worker_id: UUID) -> RunRecord | None
         # Un run ne devient actif que sous le verrou de l'agent : cette lecture est sûre.
         if not await session.scalar(select(agent_free).where(_agents.c.id == agent_id)):
             continue
-        assigned = and_(_tasks.c.status == TaskStatus.ASSIGNED, _tasks.c.assignee_id == agent_id)
-        if not await _lock(session, _tasks, _tasks.c.id == task_id, assigned):
+        if not await _lock(session, _tasks, _tasks.c.id == task_id, _assigned_to(agent_id)):
             continue
         if not await _lock(
             session, _runs, _runs.c.id == run_id, _runs.c.status == RunStatus.QUEUED
@@ -175,7 +188,10 @@ async def request_stop(
     """Arrête le run non terminé de la tâche, ou demande au worker de le faire s'il tourne.
 
     L'appelant a déjà verrouillé l'agent, puis la tâche. Répété, l'appel garde la première demande.
+    Un motif vide lève ``ValueError``.
     """
+    if not reason.strip():
+        raise ValueError("motif d'arrêt obligatoire")
     run = await _open_run(session, task_id, lock=True)
     if run is None:
         return StopOutcome.NO_RUN
@@ -224,11 +240,18 @@ async def _open_run(
 
 
 async def _lock(session: AsyncSession, table: Table, *conditions: ColumnElement[bool]) -> bool:
-    """Verrouille la ligne si elle est libre et remplit encore les conditions."""
+    """Verrouille la ligne si elle est libre et remplit encore les conditions.
+
+    ``key_share=True`` sans ``read`` donne ``FOR NO KEY UPDATE`` : un seul détenteur à la fois.
+    """
     statement = (
         select(table.c.id).where(*conditions).with_for_update(skip_locked=True, key_share=True)
     )
     return await session.scalar(statement) is not None
+
+
+def _assigned_to(agent_id: UUID | ColumnElement[UUID]) -> ColumnElement[bool]:
+    return and_(_tasks.c.status == TaskStatus.ASSIGNED, _tasks.c.assignee_id == agent_id)
 
 
 def _record(row: Any) -> RunRecord:

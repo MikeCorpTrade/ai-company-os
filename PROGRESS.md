@@ -78,6 +78,8 @@ Détails : [docs/architecture/overview.md](docs/architecture/overview.md).
   - **TS-022 — Historique des tâches** (PR #84, TASK-023) : table `task_events` en ajout seul (migration 0010), un événement par mutation dans la même transaction. API de lecture en vague 5.
   - **TS-072 — Journal d'audit chaîné** (PR #85, TASK-140) : table `audit_log` (migration 0011) écrite dans la transaction de chaque commande ; `make audit` la vérifie. L'audit a quitté la sortie standard de l'API.
   - **Revues IA** (PR #83) : le workflow donne aux agents le diff complet dans un fichier. Vérifié sur les PR #84 et #85.
+- **Vague 5 (E3, E4, E5)**, démarrée le 2027-01-02, pas encore sur `main` :
+  - **TS-023 — File des runs** (PR #89, TASK-024) : table `task_runs` (migration 0012), version d'instructions épinglée, prise atomique, demande d'arrêt. Aucun run créé ni pris avant US-022 et TS-040.
 
 ## Fonctionnalités en cours
 
